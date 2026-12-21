@@ -4,6 +4,10 @@ classes:
     name: SecondaryLinkable
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
     doc: Dual-linked intrusive node extending Linkable for secondary cache and LRU queue membership.
+  ae:
+    name: ClientScript
+    provenance: nxt:libs/game/runetek5/script/ClientScript
+    doc: Compiled CS2 client script holding opcodes, integer and string operands, local counts, and switch tables.
   ah:
     name: ParticleEffectorType
     provenance: 592:crossref/archive27-group1
@@ -12,6 +16,18 @@ classes:
     name: BufferedSocket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Asynchronous buffered TCP socket wrapper with a dedicated background writer thread.
+  b:
+    name: GoSubFrame
+    provenance: nxt:libs/game/runetek5/script/GoSubFrame
+    doc: CS2 gosub call-stack frame storing the caller ClientScript, local variable arrays, and program counter.
+  bc:
+    name: SafeModeToolkit
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java software graphics toolkit (toolkit 0) extending ya and backed by SafeModeRasterizer.
+  bf:
+    name: ZoneProt
+    provenance: nxt:protocol/ZoneProt
+    doc: Zone-update sub-packet descriptor dispatched inside UPDATE_ZONE_PARTIAL_ENCLOSED batches.
   bg:
     name: ServerProt
     provenance: nxt:protocol/ServerProt
@@ -20,10 +36,18 @@ classes:
     name: client
     provenance: 592:entry-point
     doc: Main revision 592 game client entry point extending GameShell. Binary name pinned.
+  cu:
+    name: BZip2State
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
+    doc: Mutable block-decompression working state used by BZip2Decompressor when unpacking JS5 archives.
   cw:
     name: IsaacPacket
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Packet subclass adding ISAAC stream-cipher opcode masking and bit-level stream access.
+  dj:
+    name: ClientOptionsBase
+    provenance: nxt:jag::game::ClientOptions
+    doc: Abstract base storing client graphics, window mode, audio, and safe-mode preference fields.
   dp:
     name: Isaac
     provenance: nxt:libs/oldscape/jagex3/Isaac
@@ -32,6 +56,10 @@ classes:
     name: SeqTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
     doc: Cache loader and lookup table for SeqType animation sequence definitions (JS5 archive 20).
+  es:
+    name: SafeModeFloor
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java software terrain and floor renderer extending ta for SafeModeToolkit.
   et:
     name: SignLink
     provenance: 592:signlink-abi
@@ -56,6 +84,18 @@ classes:
     name: LocalizedText
     provenance: nxt:libs/constants/Language
     doc: Localized UI message table holding English, German, French, and Portuguese translations.
+  h:
+    name: BZip2Decompressor
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
+    doc: Static BZip2 block decoder unpacking compressed JS5 cache containers into destination byte arrays.
+  hb:
+    name: TextureLoader
+    provenance: nxt:libs/oldscape/jagex3/dash3d/TextureProvider
+    doc: Cache-backed texture loader implementing ga and caching procedural textures from JS5 archive 9.
+  hk:
+    name: GlPacket
+    provenance: 592:crossref/toolkit-opengl
+    doc: Packet subclass adding IEEE-754 float writers for OpenGL vertex buffer streaming.
   hn:
     name: BrowserBridge
     provenance: 592:crossref/browser-bridge
@@ -76,10 +116,18 @@ classes:
     name: FloType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/FloType
     doc: Floor overlay configuration definition decoded from JS5 archive 2 group 4.
+  it:
+    name: PlayerVarDomain
+    provenance: nxt:libs/game/runetek5/config/PlayerVarDomain
+    doc: Client-side player variable domain storing server-synced and effective varp arrays with VarBitType masking.
   iv:
     name: Packet
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Byte buffer supporting big-endian, little-endian, alt-order, smart, CP1252 string, XTEA (tinyKey), and RSA codecs.
+  jb:
+    name: ClientOptions
+    provenance: nxt:jag::game::ClientOptions
+    doc: Persistent client graphics, audio, and window preferences serialised to jagex_runescape_preferences.dat.
   jg:
     name: BillboardType
     provenance: 592:crossref/archive29-group0
@@ -124,6 +172,10 @@ classes:
     name: SpotAnimType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
     doc: Graphical spot-animation effect definition decoded from JS5 archive 21.
+  nr:
+    name: ScriptRunner
+    provenance: nxt:jag::ScriptRunner
+    doc: Stack-based CS2 bytecode interpreter executing ClientScript hooks and server-triggered scripts.
   o:
     name: GameShell
     provenance: nxt:libs/oldscape/jagex3/javapal/GameShell
@@ -136,6 +188,10 @@ classes:
     name: Js5ResourceProvider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
     doc: Abstract provider supplying JS5 index tables and archive groups from disk or network queues.
+  op:
+    name: HookRequest
+    provenance: nxt:jag::game::HookRequest
+    doc: Queued interface script trigger node binding a source/target Component, argument array, and event coordinates.
   ot:
     name: MidiParser
     provenance: nxt:libs/oldscape/jagex3/midi2/MidiParser
@@ -220,6 +276,10 @@ classes:
     name: Component
     provenance: nxt:libs/ui/Component
     doc: Interface component definition holding layout bounds, visual properties, and CS2 event hooks.
+  vj:
+    name: SubInterface
+    provenance: nxt:jag::SubInterface
+    doc: Mounted child-interface entry stored in the active sub-interface HashTable with interface ID and modal/overlay mode.
   vn:
     name: Js5NetQueue
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
@@ -249,10 +309,82 @@ classes:
     provenance: 592:sw3d-abi
     doc: Abstract graphics Toolkit base class implemented by Safe Mode, sw3d (qa), and OpenGLToolkit (fd). Binary name pinned by sw3d native method descriptors.
 fields:
+  af.L Lsl;:
+    name: IF_BUTTON6
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(66, 8) for interface component option 6 clicks.
+  ak.j Lbg;:
+    name: VARBIT_SMALL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(14, 3) updating a player varbit with a 1-byte value.
+  am.b Lsl;:
+    name: NO_TIMEOUT
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(74, 0) keepalive heartbeat transmitted every 50 idle ticks.
+  ba.z Lbg;:
+    name: VARP_SMALL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(40, 3) updating a player varp with a signed 1-byte value.
+  bf.f Lbg;:
+    name: UPDATE_RUNENERGY
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(18, 1) updating the local player run energy percentage.
+  bw.l Lsl;:
+    name: IF_BUTTON5
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(64, 8) for interface component option 5 clicks.
+  bw.v Lbg;:
+    name: MESSAGE_GAME
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(26, -1) delivering a typed game or chat message to the chatbox.
+  c.d Lbg;:
+    name: REBUILD_REGION
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(59, -2) rebuilding a dynamically constructed instanced scene.
+  cg.n Lbg;:
+    name: LOGOUT
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(33, 0) terminating the active world session and returning to the login screen.
+  dj.F I:
+    name: toolkitMode
+    provenance: 592:crossref/client-options
+    doc: Active graphics toolkit preference (0 Safe Mode, 1 OpenGL, 2 sw3d).
+  dj.H I:
+    name: windowMode
+    provenance: 592:crossref/client-options
+    doc: Preferred display layout mode (1 fixed, 2 resizable).
+  dj.y Z:
+    name: safeMode
+    provenance: 592:crossref/client-options
+    doc: Crash-recovery flag forcing Safe Mode startup when set.
+  dm.o Lbg;:
+    name: NPC_INFO
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(77, -2) synchronising nearby NPCs with standard 12-bit type IDs.
   ed.L Ljava/math/BigInteger;:
     name: rsaExponent
     provenance: 592:protocol/rsa
     doc: RSA public exponent used to encrypt revision 592 login payloads.
+  eh.c Lsl;:
+    name: MOVE_MINIMAPCLICK
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(59, 18) sending a minimap movement walk request.
+  fe.j Lbg;:
+    name: NPC_INFO_LARGE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(95, -2) synchronising nearby NPCs with extended 14-bit type IDs.
+  fg.a Lbg;:
+    name: UPDATE_ZONE_PARTIAL_FOLLOWS
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(28, 3) setting the active 8x8 zone origin for subsequent partial zone packets.
+  fp.e Lbg;:
+    name: UPDATE_INV_PARTIAL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(32, -2) applying incremental slot updates to an item container.
+  hg.f Lsl;:
+    name: IF_BUTTON3
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(62, 8) for interface component option 3 clicks.
   iv.rb I:
     name: pos
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -261,8 +393,124 @@ fields:
     name: data
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Backing byte array holding Packet wire bytes.
+  jk.e Lbg;:
+    name: VARP_LARGE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(79, 6) updating a player varp with a 32-bit integer value.
+  jr.I Lbg;:
+    name: REBUILD_NORMAL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(13, -2) loading a static map-square scene and XTEA region keys.
+  kj.c Lbg;:
+    name: UPDATE_ZONE_FULL_FOLLOWS
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(83, 3) clearing and selecting an 8x8 zone for full state reconstruction.
+  lh.sd Lbg;:
+    name: RUNCLIENTSCRIPT
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(27, -2) invoking a CS2 ClientScript with typed integer and string arguments.
+  lk.w Lsl;:
+    name: IF_BUTTON8
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(28, 8) for interface component option 8 clicks.
+  lk.x Lbg;:
+    name: IF_CLOSESUB
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(44, 6) unmounting a mounted SubInterface from a target component slot.
+  ln.r Lsl;:
+    name: MOVE_GAMECLICK
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(5, 5) sending a 3D scene tile movement walk request.
+  lq.d Lbg;:
+    name: UPDATE_ZONE_PARTIAL_ENCLOSED
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(8, -2) delivering an enclosed batch of ZoneProt updates for an 8x8 zone.
+  m.c Lbg;:
+    name: PLAYER_INFO
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(97, -2) synchronising player positions and extended update blocks (GPI).
+  ms.e Lbg;:
+    name: IF_OPENTOP
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(102, 5) switching the top-level root interface (e.g. 548 fixed or 746 resizable).
+  nf.Z Lbg;:
+    name: SET_MAP_FLAG
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(84, 2) placing or clearing the minimap destination flag coordinates.
+  ob.j Lbg;:
+    name: CLIENT_SETVARC_LARGE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(52, 8) updating a client-side integer variable (varc) with a 32-bit value.
+  oc.u Lbg;:
+    name: CLIENT_SETVARC_SMALL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(12, 5) updating a client-side integer variable (varc) with a 1-byte value.
+  oj.a Lsl;:
+    name: IF_BUTTON7
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(8, 8) for interface component option 7 clicks.
+  pf.i Lbg;:
+    name: IF_OPENSUB
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(22, 9) mounting a child SubInterface into a parent component slot.
   pn.g Ljava/math/BigInteger;:
     name: rsaModulus
     provenance: 592:protocol/rsa
     doc: RSA public modulus used to encrypt revision 592 login payloads.
+  pr.c Lsl;:
+    name: IF_BUTTON1
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(6, 8) for interface component option 1 clicks.
+  qb.A Lbg;:
+    name: IF_SETHIDE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(41, 7) toggling the hidden visibility state of an interface Component.
+  qp.U Lbg;:
+    name: VARBIT_LARGE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(85, 6) updating a player varbit with a 32-bit integer value.
+  rs.zc Lsl;:
+    name: WINDOW_STATUS
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(58, 6) reporting display mode, canvas dimensions, and antialias level.
+  t.m Lbg;:
+    name: UPDATE_STAT
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(9, 6) updating a skill experience total and boosted level.
+  tn.h Lsl;:
+    name: IF_BUTTON2
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(38, 8) for interface component option 2 clicks.
+  tq.f Lbg;:
+    name: UPDATE_INV_FULL
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(11, -2) replacing all slots of an item container.
+  ud.e Lbg;:
+    name: RESET_ANIMS
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(109, 0) resetting active animations across all player and NPC entities.
+  uf.e Lsl;:
+    name: IF_BUTTON9
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(20, 8) for interface component option 9 clicks.
+  ul.A Lbg;:
+    name: RESET_CLIENT_VARCACHE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(94, 0) clearing client-side player varp values on session reset.
+  ul.p Lbg;:
+    name: UPDATE_RUNWEIGHT
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(96, 2) updating the local player carried weight in kilograms.
+  uu.Yc Lsl;:
+    name: IF_BUTTON10
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(70, 8) for interface component option 10 clicks.
+  vq.g Lbg;:
+    name: UPDATE_INV_STOP_TRANSMIT
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(50, 3) clearing and stopping transmission for an item container.
+  w.J Lsl;:
+    name: IF_BUTTON4
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(46, 8) for interface component option 4 clicks.
 methods: {}
