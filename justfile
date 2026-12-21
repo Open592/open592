@@ -43,6 +43,26 @@ docs-dev:
 docs-build:
     pnpm --dir docs-site build
 
+# Start the TypeScript revision 592 HTTP asset server and game server.
+server:
+    node server/src/main.ts
+
+# Verify SHA-256 checksums across the immutable revision 592 binary corpus.
+client-verify *args:
+    node scripts/client.ts verify {{ args }}
+
+# Build the transformed JDK 27 revision 592 client and SignLink archives.
+client-build *args:
+    node scripts/client.ts build {{ args }}
+
+# Decompile transformed revision 592 client classes using Vineflower.
+client-decompile *args:
+    node scripts/client.ts decompile {{ args }}
+
+# Build and launch the revision 592 desktop client on JDK 27.
+client-run *args:
+    node scripts/client.ts run {{ args }}
+
 # Remove build outputs and temporary caches.
 clean:
     node scripts/clean.ts

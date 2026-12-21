@@ -25,19 +25,35 @@ GNU Make depends on POSIX shells and tab-sensitive syntax that diverge subtly be
 
 ## Core Commands
 
-| Command           | Purpose                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `just setup`      | Configure repo-local git settings, hooks, and install pnpm dependencies                                           |
-| `just fmt`        | Auto-format TypeScript, Java, C/C++, `justfile`, JSON, YAML, and Markdown                                         |
-| `just fmt-check`  | Verify formatting across every language without modifying files                                                   |
-| `just lint`       | Run Oxlint (with custom `open592` plugin), Checkstyle, Markdownlint, C/C++ comment linter, and repo policy checks |
-| `just typecheck`  | Run TypeScript 7 (`tsc --noEmit`) across `scripts/` and `server/`                                                 |
-| `just test`       | Execute Vitest and Gradle JUnit/ArchUnit suites                                                                   |
-| `just build`      | Build `server/`, `client/`, `natives/`, and `docs-site/`                                                          |
-| `just check`      | Full verification gate (`fmt-check`, `lint`, `typecheck`, `test`, `docs-build`)                                   |
-| `just docs-dev`   | Serve the live Astro Starlight documentation site locally                                                         |
-| `just docs-build` | Build the static documentation site into `docs-site/dist/`                                                        |
+| Command                    | Purpose                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `just setup`               | Configure repo-local git settings, hooks, and install pnpm dependencies                                             |
+| `just fmt`                 | Auto-format TypeScript, Java, C++23, `justfile`, JSON, YAML, and Markdown                                           |
+| `just fmt-check`           | Verify formatting across every language without modifying files                                                     |
+| `just lint`                | Run Oxlint (with custom `open592` plugin), Checkstyle, Markdownlint, C++23 policy linter, and repo policy checks    |
+| `just typecheck`           | Run TypeScript 7 (`tsc --noEmit`) across `packages/`, `scripts/`, and `server/`                                     |
+| `just test`                | Execute Vitest, Gradle JUnit/ArchUnit, and CTest native test suites                                                 |
+| `just build`               | Build `packages/`, `server/`, `client/`, `natives/` (staged to `natives/build/dist/<os>-<arch>/`), and `docs-site/` |
+| `just check`               | Full verification gate (`fmt-check`, `lint`, `typecheck`, `test`, `docs-build`)                                     |
+| `just server`              | Start the TypeScript revision 592 HTTP asset server (`:8000`) and multiplexed JS5/game server (`:43594`)            |
+| `just client-verify`       | Verify SHA-256 checksums across all 46 entries in the immutable revision 592 binary corpus                          |
+| `just client-build [args]` | Decode `runescape_gl.pack200`, run Stage 3 transforms/validation, and emit `client-transformed.jar` + SignLink JAR  |
+| `just client-decompile`    | Decompile transformed revision 592 client classes with Vineflower 1.12.0                                            |
+| `just client-run [args]`   | Build and launch the revision 592 desktop client on JDK 27 with staged 64-bit native libraries                      |
+| `just docs-dev`            | Serve the live Astro Starlight documentation site locally                                                           |
+| `just docs-build`          | Build the static documentation site into `docs-site/dist/`                                                          |
+
+## Running Locally
+
+Start the server in one terminal and launch the client in another:
+
+```sh
+just server
+just client-run
+```
+
+Environment variables such as `OPEN592_NONFREE_DIR`, `OPEN592_CACHE_DIR`, `OPEN592_LOG_DIR`, `OPEN592_LOG_LEVEL`, and `OPEN592_LOG_CONSOLE` control corpus/cache discovery and unified NDJSON logging across the server, client pipeline, and native libraries.
 
 ## Private Corpus Boundary
 
-Historical revision 592 binaries and cache files live outside this repository in `open592-nonfree`. Build tasks that inspect or unwrap original inputs read from an explicit configured `inputsDir` path and validate SHA-256 digests before touching any bytes.
+Historical revision 592 binaries and cache files live outside this repository in `open592-nonfree`. Build and run tasks locate the corpus via `--nonfree` or `OPEN592_NONFREE_DIR` (falling back to sibling `../open592-nonfree`) and verify all 46 SHA-256 digests in Stage 0 before reading any bytes.

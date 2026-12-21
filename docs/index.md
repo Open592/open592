@@ -18,15 +18,15 @@ hero:
 
 Open592 keeps all clean-room source code, build tooling, native rewrites, and documentation in one repository while isolating immutable historical binaries inside the private `open592-nonfree` corpus.
 
-| Directory    | Stack                     | Responsibility                                                                                        |
-| ------------ | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `packages/`  | TypeScript 7, Node 26 LTS | Shared TypeScript libraries (`@open592/logging`)                                                      |
-| `server/`    | TypeScript 7, Node 26 LTS | Authoritative 600ms tick game server, JS5 file service, and login pipeline                            |
-| `client/`    | Java 27, Gradle 9.9       | Clean-room runtime (`applet`, `pack200`), deterministic deobfuscation pipeline, mappings, and patches |
-| `natives/`   | C++23, CMake              | 64-bit cross-platform rewrites of `jagmisc`, `jaggl`, `browsercontrol`, and `sw3d`                    |
-| `scripts/`   | TypeScript 7, Node 26 LTS | Platform-independent workspace automation and repository policy linters                               |
-| `docs/`      | Markdown                  | Single source of truth for behavioral, structural, and engineering documentation                      |
-| `docs-site/` | Astro Starlight           | Static documentation generator rendering `docs/`                                                      |
+| Directory    | Stack                     | Responsibility                                                                                                                             |
+| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/`  | TypeScript 7, Node 26 LTS | Shared TypeScript libraries (`@open592/logging`)                                                                                           |
+| `server/`    | TypeScript 7, Node 26 LTS | Authoritative 600ms tick game server, JS5 file service, and login pipeline                                                                 |
+| `client/`    | Java 27, Gradle 9.9       | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), deterministic transformation/decompilation pipeline, and desktop launcher |
+| `natives/`   | C++23, CMake              | 64-bit cross-platform rewrites of `jagmisc`, `jaggl`, `browsercontrol`, and `sw3d`                                                         |
+| `scripts/`   | TypeScript 7, Node 26 LTS | Platform-independent workspace automation and repository policy linters                                                                    |
+| `docs/`      | Markdown                  | Single source of truth for behavioral, structural, and engineering documentation                                                           |
+| `docs-site/` | Astro Starlight           | Static documentation generator rendering `docs/`                                                                                           |
 
 ## Supported 64-bit Platforms
 

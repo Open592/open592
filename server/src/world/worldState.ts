@@ -1,0 +1,93 @@
+import type { CacheStore } from "../cache/cacheStore.ts";
+import { TickClock } from "../engine/tickClock.ts";
+import type { XteaKey } from "../engine/xtea.ts";
+import { ClipSource } from "./clipSource.ts";
+import type { GameSession } from "./gameSession.ts";
+import { MAX_PLAYERS } from "./gpi.ts";
+import { Scene } from "./scene.ts";
+
+/** Options configuring shared world data for {@link WorldState}. */
+export interface WorldStateOptions {
+  /** Map-square XTEA keys keyed by {@code (mapX << 8) | mapZ}. */
+  readonly xteaKeys: ReadonlyMap<number, XteaKey>;
+  /** Optional revision-592 cache store enabling live terrain and loc collision maps. */
+  readonly cacheStore?: CacheStore;
+}
+
+/** Shared server world state coordinating XTEA keys, collision caches, player slots, and ticks. */
+export class WorldState {
+  readonly #keys: ReadonlyMap<number, XteaKey>;
+  readonly #clipSource: ClipSource | undefined;
+  readonly #clock = new TickClock();
+  readonly #sessions = new Map<number, GameSession>();
+
+  /** Initializes shared world state and optional cache-backed collision source. */
+  constructor(options: WorldStateOptions) {
+    this.#keys = options.xteaKeys;
+    this.#clipSource =
+      options.cacheStore === undefined
+        ? undefined
+        : new ClipSource(options.cacheStore, options.xteaKeys);
+  }
+
+  /** Deterministic 600ms game tick clock. */
+  get clock(): TickClock {
+    return this.#clock;
+  }
+
+  /** Number of currently active player sessions in the world. */
+  get playerCount(): number {
+    return this.#sessions.size;
+  }
+
+  /** Total number of loaded map-square XTEA keys. */
+  get xteaKeyCount(): number {
+    return this.#keys.size;
+  }
+
+  /** Allocates the lowest free player slot in {@code 1..2047}, or {@code undefined} if full. */
+  allocatePlayerSlot(): number | undefined {
+    for (let slot = 1; slot < MAX_PLAYERS; slot += 1) {
+      if (!this.#sessions.has(slot)) {
+        return slot;
+      }
+    }
+    return undefined;
+  }
+
+  /** Creates a fresh {@link Scene} backed by the world's XTEA keys and collision source. */
+  createScene(): Scene {
+    return new Scene(this.#keys, this.#clipSource);
+  }
+
+  /** Registers an active {@link GameSession} so it receives 600ms world ticks. */
+  registerSession(session: GameSession): void {
+    this.#sessions.set(session.playerIndex, session);
+  }
+
+  /** Removes a disconnected {@link GameSession} and frees its player slot. */
+  unregisterSession(playerIndex: number): void {
+    const existing = this.#sessions.get(playerIndex);
+    if (existing !== undefined) {
+      existing.markClosed();
+      this.#sessions.delete(playerIndex);
+    }
+  }
+
+  /** Advances the deterministic {@link TickClock} by one 600ms cycle and ticks every session. */
+  tick(): number {
+    const currentTick = this.#clock.advance();
+    for (const session of this.#sessions.values()) {
+      session.tick();
+    }
+    return currentTick;
+  }
+
+  /** Marks all active sessions closed during server shutdown. */
+  clearSessions(): void {
+    for (const session of this.#sessions.values()) {
+      session.markClosed();
+    }
+    this.#sessions.clear();
+  }
+}

@@ -3,10 +3,13 @@ package org.open592.runtime.pack200;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.zip.GZIPInputStream;
 
-/** Clean-room container reader for revision 592 header-stripped GZIP Pack200 payloads. */
+/** Clean-room JSR 200 Pack200 archive reader for revision 592 class payloads. */
 public final class Pack200Archive {
 
     private static final byte GZIP_MAGIC_0 = 0x1F;
@@ -50,6 +53,43 @@ public final class Pack200Archive {
             throw new IOException("Decoded payload does not start with Pack200 magic 0xCAFED00D.");
         }
         return unpacked;
+    }
+
+    /**
+     * Restores the stripped GZIP header, decompresses the Pack200 stream, and decodes all class
+     * entries into an unmodifiable insertion-ordered map keyed by internal class entry path.
+     *
+     * @param strippedPayload revision 592 Pack200 payload missing the leading {@code 1F 8B} bytes
+     * @return unmodifiable insertion-ordered map from internal {@code .class} entry path to class
+     *         bytecode
+     * @throws IOException if GZIP decompression or Pack200 decoding fails
+     */
+    public static Map<String, byte[]> unpackStrippedGzip(byte[] strippedPayload)
+            throws IOException {
+        return unpackStream(unwrapStrippedGzip(strippedPayload));
+    }
+
+    /**
+     * Decodes a raw {@code 0xCAFED00D} Pack200 stream (including multi-segment streams) into all
+     * contained JVM class files.
+     *
+     * @param pack200Bytes raw Pack200 archive bytes starting with {@code 0xCAFED00D}
+     * @return unmodifiable insertion-ordered map from internal {@code .class} entry path to class
+     *         bytecode
+     * @throws IOException if the stream is empty, truncated, malformed, or uses unsupported format
+     *             features
+     */
+    public static Map<String, byte[]> unpackStream(byte[] pack200Bytes) throws IOException {
+        Objects.requireNonNull(pack200Bytes, "pack200Bytes");
+        if (pack200Bytes.length < 4) {
+            throw new IOException("Pack200 stream is too short to contain magic header.");
+        }
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        int[] posRef = new int[]{0};
+        while (posRef[0] < pack200Bytes.length) {
+            Pack200SegmentDecoder.decodeSegment(pack200Bytes, posRef, classes);
+        }
+        return Collections.unmodifiableMap(classes);
     }
 
     private static int readBigEndianInt(byte[] data, int offset) {

@@ -1,9 +1,10 @@
 package org.open592.runtime.applet;
 
-import java.net.URI;
+import java.net.URL;
 
 /**
- * Host stub supplying base URIs, launch parameters, and resize callbacks to {@link CompatApplet}.
+ * Host stub supplying base URLs, launch parameters, and resize callbacks to {@link CompatApplet},
+ * replacing the removed {@code java.applet.AppletStub} contract.
  */
 public interface CompatAppletStub {
 
@@ -15,18 +16,18 @@ public interface CompatAppletStub {
     boolean isActive();
 
     /**
-     * Supplies the document base URI configured for the client session.
+     * Supplies the document base URL configured for the client session.
      *
-     * @return configured document base URI
+     * @return configured document base URL
      */
-    URI getDocumentBase();
+    URL getDocumentBase();
 
     /**
-     * Supplies the code base URI configured for asset resolution.
+     * Supplies the code base URL configured for asset resolution.
      *
-     * @return configured code base URI
+     * @return configured code base URL
      */
-    URI getCodeBase();
+    URL getCodeBase();
 
     /**
      * Looks up a launch parameter by key.

@@ -5,5 +5,6 @@ include(
     ":runtime:applet",
     ":runtime:logging",
     ":runtime:pack200",
+    ":runtime:platform",
     ":pipeline",
 )

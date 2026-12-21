@@ -10,7 +10,7 @@ build/
 **/build/
 *.class
 *.jar
-!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
 cmake-build-*/
 .cache/
