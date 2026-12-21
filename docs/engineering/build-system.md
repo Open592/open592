@@ -34,6 +34,7 @@ GNU Make depends on POSIX shells and tab-sensitive syntax that diverge subtly be
 | `just typecheck`                | Run TypeScript 7 (`tsc --noEmit`) across `packages/`, `scripts/`, and `server/`                                     |
 | `just test`                     | Execute Vitest, Gradle JUnit/ArchUnit, and CTest native test suites                                                 |
 | `just build`                    | Build `packages/`, `server/`, `client/`, `natives/` (staged to `natives/build/dist/<os>-<arch>/`), and `docs-site/` |
+| `just build-info`               | Print the canonical `VERSION`, git `HEAD` commit, dirty flag, and SHA-256 dirty checkout hash as JSON               |
 | `just check`                    | Full verification gate (`fmt-check`, `lint`, `typecheck`, `test`, `docs-build`)                                     |
 | `just server`                   | Start the TypeScript revision 592 HTTP asset server (`:8000`) and multiplexed JS5/game server (`:43594`)            |
 | `just client-verify`            | Verify SHA-256 checksums across all 46 entries in the immutable revision 592 binary corpus                          |

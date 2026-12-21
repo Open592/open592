@@ -1,6 +1,7 @@
 import os from "node:os";
 import process from "node:process";
 
+import { getBuildInfo } from "./build-info.ts";
 import { ConsoleSink, RotatingFileSink } from "./sinks.ts";
 import {
   LOG_SCHEMA_VERSION,
@@ -9,6 +10,7 @@ import {
   resolveEffectiveLevel,
 } from "./types.ts";
 import type {
+  BuildInfo,
   LogConfig,
   LogContext,
   LogError,
@@ -34,6 +36,7 @@ export class Logger {
   readonly #context: LogContext;
   readonly #pid: number;
   readonly #host: string;
+  readonly #build: BuildInfo;
 
   /** Constructs a structured logger bound to a service, component, sinks, and optional correlation context. */
   constructor(
@@ -45,6 +48,7 @@ export class Logger {
     context: LogContext = {},
     pid: number = process.pid,
     host: string = os.hostname(),
+    build: BuildInfo = getBuildInfo(),
   ) {
     this.#service = service;
     this.#component = component;
@@ -56,6 +60,7 @@ export class Logger {
     this.#context = context;
     this.#pid = pid;
     this.#host = host;
+    this.#build = build;
   }
 
   /** Returns whether a record at {@code level} passes this logger's active threshold. */
@@ -76,6 +81,7 @@ export class Logger {
       { ...this.#context, ...extraContext },
       this.#pid,
       this.#host,
+      this.#build,
     );
   }
 
@@ -90,6 +96,7 @@ export class Logger {
       { ...this.#context, ...extraContext },
       this.#pid,
       this.#host,
+      this.#build,
     );
   }
 
@@ -110,6 +117,7 @@ export class Logger {
       msg: string;
       pid: number;
       host: string;
+      build: BuildInfo;
       trace_id?: string;
       session_id?: string;
       tick?: number;
@@ -126,6 +134,7 @@ export class Logger {
       msg,
       pid: this.#pid,
       host: this.#host,
+      build: this.#build,
     };
 
     if (this.#context.traceId !== undefined) {
@@ -215,5 +224,15 @@ export function createLogger(
   if (config.consoleMode !== "off") {
     sinks.push(new ConsoleSink(config.consoleMode));
   }
-  return new Logger(config.service, component, config.level, config.overrides, sinks);
+  return new Logger(
+    config.service,
+    component,
+    config.level,
+    config.overrides,
+    sinks,
+    {},
+    process.pid,
+    os.hostname(),
+    config.build ?? getBuildInfo(),
+  );
 }

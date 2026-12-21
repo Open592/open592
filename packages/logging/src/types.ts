@@ -42,6 +42,18 @@ export interface LogContext {
   readonly tick?: number;
 }
 
+/** Build and source-checkout identity embedded in every structured {@link LogRecord}. */
+export interface BuildInfo {
+  /** Semantic project version loaded from the repository {@code VERSION} file. */
+  readonly version: string;
+  /** Full git HEAD commit hash, or {@code "unknown"} outside a git checkout. */
+  readonly commit: string;
+  /** Whether the build checkout contained staged, unstaged, or untracked changes. */
+  readonly dirty: boolean;
+  /** Canonical SHA-256 content hash of the dirty checkout manifest, present only when dirty. */
+  readonly dirty_hash?: string;
+}
+
 /** Canonical v1 NDJSON log record emitted across all Open592 runtimes. */
 export interface LogRecord {
   /** Schema version identifier, always 1. */
@@ -64,6 +76,8 @@ export interface LogRecord {
   readonly pid: number;
   /** Hostname where the process is executing. */
   readonly host: string;
+  /** Build version, git commit, and dirty-checkout identity. */
+  readonly build: BuildInfo;
   /** Optional distributed trace identifier. */
   readonly trace_id?: string;
   /** Optional player or connection session identifier. */
@@ -95,6 +109,8 @@ export interface LogConfig {
   readonly maxFiles: number;
   /** Console sink output format. */
   readonly consoleMode: ConsoleLogMode;
+  /** Optional explicit build identity override; defaults to the active runtime build info. */
+  readonly build?: BuildInfo;
 }
 
 /** Output destination receiving formatted structured log records. */

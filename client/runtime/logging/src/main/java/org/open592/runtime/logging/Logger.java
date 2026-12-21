@@ -21,9 +21,11 @@ public final class Logger implements AutoCloseable {
     private final LogContext context;
     private final long pid;
     private final String host;
+    private final BuildInfo build;
 
     /**
-     * Constructs a logger bound to a configuration, component, sinks, and correlation context.
+     * Constructs a logger bound to a configuration, component, sinks, and correlation context using
+     * {@link BuildInfo#current()}.
      *
      * @param config shared logging configuration
      * @param component dotted subsystem identifier
@@ -34,6 +36,23 @@ public final class Logger implements AutoCloseable {
      */
     public Logger(LogConfig config, String component, List<LogSink> sinks, LogContext context,
             long pid, String host) {
+        this(config, component, sinks, context, pid, host, BuildInfo.current());
+    }
+
+    /**
+     * Constructs a logger bound to a configuration, component, sinks, correlation context, and
+     * explicit build identity.
+     *
+     * @param config shared logging configuration
+     * @param component dotted subsystem identifier
+     * @param sinks output destinations
+     * @param context optional correlation identifiers
+     * @param pid operating system process identifier
+     * @param host host machine name
+     * @param build build identity embedded in emitted records
+     */
+    public Logger(LogConfig config, String component, List<LogSink> sinks, LogContext context,
+            long pid, String host, BuildInfo build) {
         this.config = Objects.requireNonNull(config, "config");
         this.component = Objects.requireNonNull(component, "component");
         this.effectiveSeverity = config.resolveLevel(component).severity();
@@ -41,6 +60,7 @@ public final class Logger implements AutoCloseable {
         this.context = context != null ? context : LogContext.EMPTY;
         this.pid = pid;
         this.host = Objects.requireNonNull(host, "host");
+        this.build = build != null ? build : BuildInfo.current();
     }
 
     /**
@@ -87,7 +107,7 @@ public final class Logger implements AutoCloseable {
                 ? subComponent
                 : this.component + "." + subComponent;
         return new Logger(this.config, nextComponent, this.sinks, this.context.merge(extraContext),
-                this.pid, this.host);
+                this.pid, this.host, this.build);
     }
 
     /**
@@ -98,7 +118,7 @@ public final class Logger implements AutoCloseable {
      */
     public Logger withContext(LogContext extraContext) {
         return new Logger(this.config, this.component, this.sinks, this.context.merge(extraContext),
-                this.pid, this.host);
+                this.pid, this.host, this.build);
     }
 
     /**
@@ -117,7 +137,7 @@ public final class Logger implements AutoCloseable {
         }
         LogRecord record = new LogRecord(LogRecord.SCHEMA_VERSION, Instant.now(), level,
                 this.config.service(), this.component, event, message, this.pid, this.host,
-                this.context, fields, error);
+                this.build, this.context, fields, error);
         String jsonLine = JsonLogEncoder.encode(record);
         for (LogSink sink : this.sinks) {
             sink.write(record, jsonLine);

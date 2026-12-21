@@ -17,13 +17,14 @@ import java.util.Map;
  * @param message human-readable summary message
  * @param pid operating system process identifier
  * @param host host machine name
+ * @param build build version, git commit, and dirty-checkout identity
  * @param context optional correlation identifiers
  * @param fields flat map of primitive event attributes
  * @param error optional structured failure detail
  */
 public record LogRecord(int schema, Instant timestamp, LogLevel level, String service,
-        String component, String event, String message, long pid, String host, LogContext context,
-        Map<String, Object> fields, LogError error) {
+        String component, String event, String message, long pid, String host, BuildInfo build,
+        LogContext context, Map<String, Object> fields, LogError error) {
 
     /** Canonical schema version number for Open592 log records. */
     public static final int SCHEMA_VERSION = 1;
@@ -40,11 +41,13 @@ public record LogRecord(int schema, Instant timestamp, LogLevel level, String se
      * @param message summary message
      * @param pid process ID
      * @param host host name
+     * @param build build identity
      * @param context correlation context
      * @param fields event attributes
      * @param error optional error payload
      */
     public LogRecord {
+        build = build != null ? build : BuildInfo.current();
         context = context != null ? context : LogContext.EMPTY;
         fields = fields == null || fields.isEmpty()
                 ? Map.of()

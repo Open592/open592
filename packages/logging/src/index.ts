@@ -1,3 +1,9 @@
+export {
+  computeBuildInfo,
+  formatBuildTag,
+  getBuildInfo,
+  loadBakedBuildInfo,
+} from "./build-info.ts";
 export { loadLogConfigFromEnv } from "./config.ts";
 export { ServiceLifecycle } from "./lifecycle.ts";
 export { createLogger, formatJsonLine, Logger } from "./logger.ts";
@@ -10,6 +16,7 @@ export {
   resolveEffectiveLevel,
 } from "./types.ts";
 export type {
+  BuildInfo,
   ConsoleLogMode,
   LogConfig,
   LogContext,

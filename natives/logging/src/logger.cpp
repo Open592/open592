@@ -175,17 +175,33 @@ LogConfig load_config_from_env(std::string service) {
     return config;
 }
 
-Logger::Logger(LogConfig config, std::string component, std::vector<std::shared_ptr<LogSink>> sinks,
-               LogContext context)
-    : Logger(std::move(config), std::move(component), std::move(sinks), std::move(context),
-             platform::current_process_id(), platform::current_hostname()) {
+std::string format_build_tag(const BuildInfo& build) {
+    constexpr std::size_t kShortHashLength = 12U;
+    const std::string_view short_commit =
+        build.commit == "unknown" ? std::string_view("unknown")
+                                  : std::string_view(build.commit).substr(0U, kShortHashLength);
+    if (build.dirty && build.dirty_hash.has_value()) {
+        const std::string_view short_dirty =
+            std::string_view(*build.dirty_hash).substr(0U, kShortHashLength);
+        return build.version + "+" + std::string(short_commit) + ".dirty." +
+               std::string(short_dirty);
+    }
+    return build.version + "+" + std::string(short_commit);
 }
 
 Logger::Logger(LogConfig config, std::string component, std::vector<std::shared_ptr<LogSink>> sinks,
-               LogContext context, std::uint32_t pid, std::string host)
+               LogContext context)
+    : Logger(config, std::move(component), std::move(sinks), std::move(context),
+             platform::current_process_id(), platform::current_hostname(),
+             config.build.value_or(current_build_info())) {
+}
+
+Logger::Logger(LogConfig config, std::string component, std::vector<std::shared_ptr<LogSink>> sinks,
+               LogContext context, std::uint32_t pid, std::string host, BuildInfo build)
     : config_(std::move(config)), component_(std::move(component)),
       effective_level_(resolve_effective_level(component_, config_.level, config_.overrides)),
-      sinks_(std::move(sinks)), context_(std::move(context)), pid_(pid), host_(std::move(host)) {
+      sinks_(std::move(sinks)), context_(std::move(context)), pid_(pid), host_(std::move(host)),
+      build_(std::move(build)) {
 }
 
 Logger Logger::create(const LogConfig& config, std::string component) {
@@ -209,11 +225,12 @@ Logger Logger::child(std::string_view sub_component, LogContext extra_context) c
                                            ? std::string(sub_component)
                                            : component_ + "." + std::string(sub_component);
     return Logger(config_, next_component, sinks_, merge_context(context_, extra_context), pid_,
-                  host_);
+                  host_, build_);
 }
 
 Logger Logger::with_context(LogContext extra_context) const {
-    return Logger(config_, component_, sinks_, merge_context(context_, extra_context), pid_, host_);
+    return Logger(config_, component_, sinks_, merge_context(context_, extra_context), pid_, host_,
+                  build_);
 }
 
 void Logger::log(LogLevel level, std::string_view event, std::string_view message,
@@ -232,6 +249,7 @@ void Logger::log(LogLevel level, std::string_view event, std::string_view messag
         .message = std::string(message),
         .pid = pid_,
         .host = host_,
+        .build = build_,
         .context = context_,
         .fields = std::move(fields),
         .error = std::move(error),

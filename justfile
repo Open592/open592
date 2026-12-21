@@ -32,6 +32,10 @@ test:
 build:
     node scripts/build.ts
 
+# Print the canonical project version, git commit, and dirty checkout hash.
+build-info:
+    node scripts/build-info.ts
+
 # Run the full verification suite: format, lint, typecheck, tests, and docs build.
 check: fmt-check lint typecheck test docs-build
 

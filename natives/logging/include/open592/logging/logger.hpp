@@ -84,6 +84,18 @@ struct LogContext {
     std::optional<std::uint64_t> tick;
 };
 
+/** Build and source-checkout identity embedded in every structured {@link LogRecord}. */
+struct BuildInfo {
+    /** Semantic project version loaded from the repository {@code VERSION} file. */
+    std::string version;
+    /** Full git HEAD commit hash, or {@code "unknown"} outside a git checkout. */
+    std::string commit;
+    /** Whether the build checkout had staged, unstaged, or untracked changes. */
+    bool dirty = false;
+    /** Canonical SHA-256 content hash of the dirty checkout manifest, present only when dirty. */
+    std::optional<std::string> dirty_hash;
+};
+
 /** Canonical v1 structured log record emitted by native modules. */
 struct LogRecord {
     /** Fixed schema version identifier (1). */
@@ -104,6 +116,8 @@ struct LogRecord {
     std::uint32_t pid = 0U;
     /** Hostname where the process is executing. */
     std::string host;
+    /** Build version, git commit, and dirty-checkout identity. */
+    BuildInfo build;
     /** Optional correlation identifiers. */
     LogContext context;
     /** Optional flat event attributes. */
@@ -128,7 +142,15 @@ struct LogConfig {
     std::uint32_t max_files = kDefaultMaxFiles;
     /** Console output rendering mode. */
     ConsoleLogMode console_mode = ConsoleLogMode::Pretty;
+    /** Optional explicit build identity override; defaults to {@link current_build_info}. */
+    std::optional<BuildInfo> build;
 };
+
+/** Returns the compile-time build identity embedded into this native library. */
+[[nodiscard]] const BuildInfo& current_build_info() noexcept;
+
+/** Formats a compact SemVer 2.0.0 build tag such as {@code 0.0.1+74e1214a9b2c}. */
+[[nodiscard]] std::string format_build_tag(const BuildInfo& build);
 
 /** Returns the lowercase wire label for {@code level}. */
 [[nodiscard]] std::string_view level_label(LogLevel level) noexcept;
@@ -303,7 +325,7 @@ class Logger final {
 
   private:
     Logger(LogConfig config, std::string component, std::vector<std::shared_ptr<LogSink>> sinks,
-           LogContext context, std::uint32_t pid, std::string host);
+           LogContext context, std::uint32_t pid, std::string host, BuildInfo build);
 
     LogConfig config_;
     std::string component_;
@@ -312,6 +334,7 @@ class Logger final {
     LogContext context_;
     std::uint32_t pid_;
     std::string host_;
+    BuildInfo build_;
 };
 
 /** Standardized lifecycle helper emitting startup, uptime, failure, and shutdown events. */

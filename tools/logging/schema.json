@@ -14,7 +14,8 @@
     "event",
     "msg",
     "pid",
-    "host"
+    "host",
+    "build"
   ],
   "properties": {
     "schema": {
@@ -54,6 +55,43 @@
     "host": {
       "type": "string",
       "minLength": 1
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "commit", "dirty"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dirty": {
+          "type": "boolean"
+        },
+        "dirty_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "if": {
+        "properties": {
+          "dirty": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": ["dirty_hash"]
+      },
+      "else": {
+        "not": {
+          "required": ["dirty_hash"]
+        }
+      }
     },
     "trace_id": {
       "type": "string",

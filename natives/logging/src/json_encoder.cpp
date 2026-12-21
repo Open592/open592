@@ -64,6 +64,15 @@ void append_uint_field(std::string& out, std::string_view key, std::uint64_t val
     out.append(std::to_string(value));
 }
 
+void append_bool_field(std::string& out, std::string_view key, bool value, bool leading_comma) {
+    if (leading_comma) {
+        out.push_back(',');
+    }
+    append_json_string(out, key);
+    out.push_back(':');
+    out.append(value ? "true" : "false");
+}
+
 void append_field_value(std::string& out, const FieldValue& value) {
     std::visit(
         [&out](const auto& item) {
@@ -108,6 +117,15 @@ std::string encode_json_line(const LogRecord& record) {
     append_string_field(out, "msg", record.message, true);
     append_uint_field(out, "pid", record.pid, true);
     append_string_field(out, "host", record.host, true);
+
+    out.append(",\"build\":{");
+    append_string_field(out, "version", record.build.version, false);
+    append_string_field(out, "commit", record.build.commit, true);
+    append_bool_field(out, "dirty", record.build.dirty, true);
+    if (record.build.dirty && record.build.dirty_hash.has_value()) {
+        append_string_field(out, "dirty_hash", *record.build.dirty_hash, true);
+    }
+    out.push_back('}');
 
     if (record.context.trace_id.has_value()) {
         append_string_field(out, "trace_id", *record.context.trace_id, true);

@@ -2,6 +2,7 @@ package org.open592.runtime.logging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -9,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -80,5 +82,44 @@ public final class LoggingTest {
         assertEquals(List.of("service.starting", "service.started", "service.failed",
                 "service.stopping", "service.stopped"), events);
         assertEquals("broken", sink.records().get(2).error().message());
+    }
+
+    /** Verifies bundled build metadata and JSON serialization for clean and dirty builds. */
+    @Test
+    public void embedsBuildMetadataInRecordsAndJson() {
+        BuildInfo bundled = BuildInfo.current();
+        assertEquals("0.0.1", bundled.version());
+        assertTrue(bundled.commit().matches("[0-9a-f]{40}"));
+        if (bundled.dirty()) {
+            assertTrue(bundled.dirtyHash() != null && bundled.dirtyHash().matches("[0-9a-f]{64}"));
+        } else {
+            assertNull(bundled.dirtyHash());
+        }
+
+        Properties props = new Properties();
+        props.setProperty("version", "0.0.1");
+        props.setProperty("commit", "0123456789abcdef0123456789abcdef01234567");
+        props.setProperty("dirty", "true");
+        props.setProperty("dirty_hash", "a".repeat(64));
+        BuildInfo dirtyBuild = BuildInfo.fromProperties(props);
+        assertEquals("0.0.1+0123456789ab.dirty.aaaaaaaaaaaa", dirtyBuild.displayTag());
+
+        BuildInfo cleanBuild = new BuildInfo("0.0.1", "0123456789abcdef0123456789abcdef01234567",
+                false, null);
+        assertEquals("0.0.1+0123456789ab", cleanBuild.displayTag());
+
+        LogConfig config = new LogConfig("client", LogLevel.INFO, Map.of(), null,
+                LogConfig.DEFAULT_MAX_BYTES, LogConfig.DEFAULT_MAX_FILES, ConsoleLogMode.OFF);
+        MemorySink sink = new MemorySink();
+        new Logger(config, "lifecycle", List.of(sink), LogContext.EMPTY, 1L, "host", cleanBuild)
+                .info("build.clean", "Clean build.", Map.of());
+        new Logger(config, "lifecycle", List.of(sink), LogContext.EMPTY, 1L, "host", dirtyBuild)
+                .child("sub", LogContext.EMPTY).info("build.dirty", "Dirty build.", Map.of());
+
+        assertTrue(sink.lines().get(0).contains("\"build\":{\"version\":\"0.0.1\",\"commit\":"
+                + "\"0123456789abcdef0123456789abcdef01234567\",\"dirty\":false}"));
+        assertFalse(sink.lines().get(0).contains("dirty_hash"));
+        assertTrue(sink.lines().get(1)
+                .contains("\"dirty\":true,\"dirty_hash\":\"" + "a".repeat(64) + "\"}"));
     }
 }

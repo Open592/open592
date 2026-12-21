@@ -31,6 +31,16 @@ public final class JsonLogEncoder {
         appendLongField(out, "pid", record.pid(), true);
         appendStringField(out, "host", record.host(), true);
 
+        BuildInfo build = record.build();
+        out.append(",\"build\":{");
+        appendStringField(out, "version", build.version(), false);
+        appendStringField(out, "commit", build.commit(), true);
+        appendBooleanField(out, "dirty", build.dirty(), true);
+        if (build.dirty() && build.dirtyHash() != null) {
+            appendStringField(out, "dirty_hash", build.dirtyHash(), true);
+        }
+        out.append('}');
+
         LogContext ctx = record.context();
         if (ctx.traceId() != null) {
             appendStringField(out, "trace_id", ctx.traceId(), true);
@@ -92,6 +102,15 @@ public final class JsonLogEncoder {
     }
 
     private static void appendLongField(StringBuilder out, String key, long value,
+            boolean leadingComma) {
+        if (leadingComma) {
+            out.append(',');
+        }
+        appendJsonString(out, key);
+        out.append(':').append(value);
+    }
+
+    private static void appendBooleanField(StringBuilder out, String key, boolean value,
             boolean leadingComma) {
         if (leadingComma) {
             out.append(',');

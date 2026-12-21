@@ -80,6 +80,72 @@ bool verify_file_rotation_and_lifecycle() {
     return ok;
 }
 
+bool verify_build_metadata() {
+    const auto& current = open592::logging::current_build_info();
+    if (current.version != "0.0.1" || current.commit.empty()) {
+        return false;
+    }
+    if (current.dirty && (!current.dirty_hash.has_value() || current.dirty_hash->size() != 64U)) {
+        return false;
+    }
+    if (!current.dirty && current.dirty_hash.has_value()) {
+        return false;
+    }
+
+    const open592::logging::BuildInfo clean_build{
+        .version = "0.0.1",
+        .commit = "0123456789abcdef0123456789abcdef01234567",
+        .dirty = false,
+        .dirty_hash = std::nullopt,
+    };
+    const open592::logging::BuildInfo dirty_build{
+        .version = "0.0.1",
+        .commit = "0123456789abcdef0123456789abcdef01234567",
+        .dirty = true,
+        .dirty_hash = std::string(64U, 'a'),
+    };
+
+    if (open592::logging::format_build_tag(clean_build) != "0.0.1+0123456789ab") {
+        return false;
+    }
+    if (open592::logging::format_build_tag(dirty_build) !=
+        "0.0.1+0123456789ab.dirty.aaaaaaaaaaaa") {
+        return false;
+    }
+
+    auto sink = std::make_shared<open592::logging::MemorySink>();
+    open592::logging::LogConfig clean_config{
+        .service = "natives.sw3d",
+        .level = open592::logging::LogLevel::Info,
+        .overrides = {},
+        .log_dir = std::nullopt,
+        .max_bytes = open592::logging::kDefaultMaxBytes,
+        .max_files = open592::logging::kDefaultMaxFiles,
+        .console_mode = open592::logging::ConsoleLogMode::Off,
+        .build = clean_build,
+    };
+    open592::logging::LogConfig dirty_config = clean_config;
+    dirty_config.build = dirty_build;
+
+    const open592::logging::Logger clean_logger(clean_config, "lifecycle", {sink});
+    const open592::logging::Logger dirty_logger(dirty_config, "lifecycle", {sink});
+    clean_logger.info("build.clean", "Clean build.");
+    dirty_logger.child("sub").info("build.dirty", "Dirty build.");
+
+    const auto lines = sink->lines();
+    if (lines.size() != 2U) {
+        return false;
+    }
+    const bool clean_ok =
+        lines[0].find("\"build\":{\"version\":\"0.0.1\",\"commit\":"
+                      "\"0123456789abcdef0123456789abcdef01234567\",\"dirty\":false}") !=
+            std::string::npos &&
+        lines[0].find("dirty_hash") == std::string::npos;
+    const bool dirty_ok = lines[1].find("\"dirty\":true,\"dirty_hash\":\"" + std::string(64U, 'a') +
+                                        "\"}") != std::string::npos;
+    return clean_ok && dirty_ok;
+}
+
 }
 
 int main() {
@@ -87,6 +153,9 @@ int main() {
         return EXIT_FAILURE;
     }
     if (!verify_file_rotation_and_lifecycle()) {
+        return EXIT_FAILURE;
+    }
+    if (!verify_build_metadata()) {
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

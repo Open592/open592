@@ -33,6 +33,12 @@ Each line is one self-contained JSON object terminated by `\n`:
   "msg": "Server initialized.",
   "pid": 14820,
   "host": "dev-win11",
+  "build": {
+    "version": "0.0.1",
+    "commit": "74e1214a3c9e0b1234567890abcdef1234567890",
+    "dirty": true,
+    "dirty_hash": "9f3c2a1b4e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d"
+  },
   "trace_id": "a1b2c3d4e5f60718",
   "session_id": "sess-0001",
   "tick": 0,
@@ -53,9 +59,35 @@ Each line is one self-contained JSON object terminated by `\n`:
 | `event`                            | string          | Stable low-cardinality machine event key for grouping and alerting                                                        |
 | `msg`                              | string          | Concise human-readable summary                                                                                            |
 | `pid` / `host`                     | int / string    | Process ID and hostname for multi-process or clustered deployments                                                        |
+| `build`                            | object          | Build identity (`version`, `commit`, `dirty`, and `dirty_hash` when `dirty` is `true`)                                    |
 | `trace_id` / `session_id` / `tick` | optional        | Top-level correlation columns for tracing across 2,000+ concurrent clients and 600ms ticks                                |
 | `fields`                           | optional object | Flat primitive event attributes (`string`, `number`, `boolean`, `null`)                                                   |
 | `error`                            | optional object | Structured failure detail (`type`, `message`, optional `code`, optional `stack`)                                          |
+
+## Project Version & Build Identity
+
+Every log record embeds a `build` object tying logs from TypeScript, Java 27, and C++23 binaries back to the exact source snapshot that produced them:
+
+- **`build.version`:** Semantic project version sourced from the root `VERSION` file (starting at `0.0.1`), synchronized across `package.json`, Gradle (`client/build.gradle.kts`), and CMake (`natives/CMakeLists.txt`), and enforced by `just lint`.
+- **`build.commit`:** Full 40-character lowercase git `HEAD` commit SHA (`"unknown"` outside a git checkout).
+- **`build.dirty`:** `true` when the build checkout contains any staged, unstaged, or non-ignored untracked changes; `false` on a clean tree.
+- **`build.dirty_hash`:** Omitted when `dirty` is `false`. When `dirty` is `true`, a deterministic 64-character lowercase SHA-256 digest of the canonical `open592-dirty-v1` manifest:
+
+```text
+open592-dirty-v1
+commit <head_sha>
+<XY> <path>[ <- <orig_path>] index=<mode:oid:stage|-> worktree=<file_sha256|missing|dir>
+```
+
+Entries are derived from `git -c core.quotepath=false status --porcelain=v1 --untracked-files=all` (plus `git ls-files --stage` when any path is staged), sorted strictly by UTF-8 code-unit order on `(path, XY, orig_path)`, and hashed without mutating `.git/index` or `.git/objects`.
+
+A single canonical implementation in `packages/logging/src/build-info.ts` (exposed via `scripts/build-info.ts`) feeds all three toolchains so cross-language hash drift is impossible:
+
+- **TypeScript (`@open592/logging`):** Reads a baked `dist/build-info.json` (`scripts/build-info.ts --format json`) when running compiled output (`just build`), or computes live once at startup when executing directly from `src/` (`just server`).
+- **Java 27 (`:runtime:logging`):** Gradle's `generateBuildInfo` task invokes `node scripts/build-info.ts --format properties` to embed `META-INF/open592/build-info.properties` into the JAR, cached in `BuildInfo.current()`.
+- **C++23 (`open592::logging`):** CMake's `open592_generate_build_info` target invokes `node scripts/build-info.ts --format cpp` at build time (rewriting only on change) and compiles `open592::logging::current_build_info()`.
+
+Helper APIs (`formatBuildTag`, `BuildInfo.displayTag()`, `open592::logging::format_build_tag`) also format compact SemVer 2.0.0 tags such as `0.0.1+74e1214a9b2c` or `0.0.1+74e1214a9b2c.dirty.9f3c2a1b4e8d`.
 
 ## Environment Configuration
 
@@ -105,6 +137,10 @@ CREATE TABLE open592_logs (
     msg         String,
     pid         UInt32,
     host        LowCardinality(String),
+    build_version    LowCardinality(String),
+    build_commit     LowCardinality(String),
+    build_dirty      Bool,
+    build_dirty_hash LowCardinality(String) DEFAULT '',
     trace_id    String DEFAULT '',
     session_id  String DEFAULT '',
     tick        Nullable(UInt64),
