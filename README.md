@@ -2,6 +2,8 @@
 
 Clean-room revision 592 game server, deterministic client deobfuscation pipeline, and cross-platform 64-bit native libraries.
 
+![Open592 revision 592 client running live in TzHaar City](docs/assets/screenshot-tzhaar.jpg)
+
 ## Layout
 
 - `server/` — TypeScript 7 (Node 26 LTS) game server, JS5 file server, and login pipeline.
