@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "oxc.oxc-vscode",
+    "skellock.just",
+    "redhat.java",
+    "vscjava.vscode-gradle",
+    "llvm-vs-code-extensions.vscode-clangd",
+    "astro-build.astro-vscode",
+    "DavidAnson.vscode-markdownlint"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@open592/docs-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
+    "astro-mermaid": "2.2.2",
+    "mermaid": "12.4.1"
+  }
+}

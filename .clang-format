@@ -1,0 +1,21 @@
+---
+BasedOnStyle: LLVM
+Standard: Latest
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+SpaceAfterCStyleCast: false
+AlwaysBreakTemplateDeclarations: Yes
+IndentCaseLabels: false
+NamespaceIndentation: None
+FixNamespaceComments: false
+...

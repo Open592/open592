@@ -1,0 +1,12 @@
+{
+  "name": "@open592/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@open592/logging": "workspace:*"
+  }
+}

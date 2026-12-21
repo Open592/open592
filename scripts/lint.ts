@@ -1,0 +1,31 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+import { lintNativeSources } from "./lint-natives.ts";
+import { lintRepositoryPolicies } from "./lint-repo.ts";
+import { resolveGradleWrapper, resolveRepoRoot, runCommand } from "./lib/proc.ts";
+
+/** Runs all language linters, custom AST rules, and comment policy checks. */
+export async function runLint(): Promise<void> {
+  const repoRoot = resolveRepoRoot();
+
+  runCommand("pnpm", ["exec", "oxlint", "--type-aware", "--deny-warnings"], { cwd: repoRoot });
+  runCommand("pnpm", ["exec", "markdownlint-cli2", "README.md", "docs/**/*.md"], {
+    cwd: repoRoot,
+  });
+
+  await lintNativeSources();
+  await lintRepositoryPolicies();
+
+  const clientDir = path.join(repoRoot, "client");
+  const gradlew = resolveGradleWrapper(clientDir);
+  if (existsSync(gradlew)) {
+    runCommand(gradlew, ["checkstyleMain", "checkstyleTest", "--no-daemon"], {
+      cwd: clientDir,
+    });
+  }
+}
+
+if (import.meta.main) {
+  await runLint();
+}

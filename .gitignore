@@ -1,32 +1,55 @@
-# Prerequisites
-*.d
+node_modules/
+.pnpm-store/
+dist/
+out/
+coverage/
+*.tsbuildinfo
 
-# Compiled Object files
+.gradle/
+build/
+**/build/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+cmake-build-*/
+.cache/
+compile_commands.json
+*.d
 *.slo
 *.lo
 *.o
 *.obj
-
-# Precompiled Headers
 *.gch
 *.pch
-
-# Compiled Dynamic libraries
 *.so
 *.dylib
 *.dll
-
-# Fortran module files
 *.mod
 *.smod
-
-# Compiled Static libraries
 *.lai
 *.la
 *.a
 *.lib
-
-# Executables
 *.exe
 *.out
 *.app
+*.pdb
+*.ilk
+*.exp
+
+docs-site/.astro/
+docs-site/dist/
+
+nonfree/
+logs/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

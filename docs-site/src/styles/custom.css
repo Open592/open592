@@ -1,0 +1,13 @@
+:root {
+  --sl-color-accent-low: #2b1414;
+  --sl-color-accent: #b82929;
+  --sl-color-accent-high: #f2b8b8;
+  --sl-font-system:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #fae5e5;
+  --sl-color-accent: #8c1111;
+  --sl-color-accent-high: #470a0a;
+}

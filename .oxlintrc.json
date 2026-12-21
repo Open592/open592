@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import", "node"],
+  "jsPlugins": ["./tools/lint/oxlint-plugin-open592.mjs"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "warn",
+    "perf": "error"
+  },
+  "rules": {
+    "open592/doc-comments-only": "error",
+    "open592/require-public-jsdoc": "error",
+    "open592/no-ts-accessibility": "error",
+    "open592/no-timers-in-engine": "error",
+    "eqeqeq": "error",
+    "no-console": "off",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/consistent-type-assertions": "error",
+    "typescript/consistent-type-exports": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/triple-slash-reference": "error",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "max-lines-per-function": "off",
+    "max-classes-per-file": "off",
+    "unicorn/no-null": "off",
+    "unicorn/no-process-exit": "off",
+    "import/no-relative-parent-imports": "off",
+    "import/max-dependencies": "off"
+  },
+  "overrides": [
+    {
+      "files": ["tools/lint/**/*.mjs", "docs-site/astro.config.mjs"],
+      "rules": {
+        "typescript/explicit-module-boundary-types": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/strict-boolean-expressions": "off"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "client/**",
+    "natives/**",
+    "nonfree/**",
+    "docs-site/.astro/**",
+    "docs-site/dist/**",
+    "server/dist/**",
+    "packages/*/dist/**",
+    "node_modules/**"
+  ]
+}
