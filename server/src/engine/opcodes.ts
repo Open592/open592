@@ -250,8 +250,8 @@ export const SERVER_OPCODES = {
 /** Named revision-592 client-to-server packet opcodes. */
 export const CLIENT_OPCODES = {
   WALK_SCENE: 5,
+  WINDOW_STATUS: 58,
   WALK_MINIMAP: 59,
-  WINDOW_STATUS: 74,
 } as const;
 
 /** Maps client-to-server interface button opcodes to their 1-based option index. */

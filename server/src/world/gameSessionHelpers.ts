@@ -13,6 +13,7 @@ import {
 } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import {
+  buildIfCloseSub,
   buildIfOpenSub,
   buildIfOpenTop,
   buildIfSetHide,
@@ -25,6 +26,7 @@ import {
   buildVarbit,
   buildVarc,
   buildVarp,
+  SUB_INTERFACE_TYPE,
 } from "./packets.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
 
@@ -153,19 +155,33 @@ export function resolveGameframeButtonAction(
   if (interfaceId === 750 && componentId === 1) {
     return { kind: "toggle_run" };
   }
-  if (interfaceId === 261 && componentId === 16) {
-    const slot = frameStyle === "fixed" ? 16 : 7;
+  if (interfaceId === 261 && (componentId === 16 || componentId === 18)) {
+    const slot = frameStyle === "fixed" ? 16 : 8;
+    const modalId =
+      componentId === 16
+        ? GAMEFRAME_INTERFACES.GRAPHICS_OPTIONS
+        : GAMEFRAME_INTERFACES.AUDIO_OPTIONS;
     return {
       kind: "packets",
       packets: [
         buildIfOpenSub(
           rootInterfaceForStyle(frameStyle),
           slot,
-          GAMEFRAME_INTERFACES.GRAPHICS_OPTIONS,
-          1,
+          modalId,
+          SUB_INTERFACE_TYPE.MODAL,
           nextSequence(),
         ),
       ],
+    };
+  }
+  if (
+    (interfaceId === GAMEFRAME_INTERFACES.GRAPHICS_OPTIONS && componentId === 49) ||
+    (interfaceId === GAMEFRAME_INTERFACES.AUDIO_OPTIONS && componentId === 20)
+  ) {
+    const slot = frameStyle === "fixed" ? 16 : 8;
+    return {
+      kind: "packets",
+      packets: [buildIfCloseSub(rootInterfaceForStyle(frameStyle), slot, nextSequence())],
     };
   }
   if (

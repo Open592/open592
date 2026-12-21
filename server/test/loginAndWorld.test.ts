@@ -220,12 +220,9 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
       const clientDecode = new IsaacCipher(keys.map((v) => (v + 50) >>> 0));
       const clientEncode = new IsaacCipher(keys);
 
-      const info = await stream.readExact(10);
-      const infoBuf = new PacketBuffer(info);
+      const infoBuf = new PacketBuffer(await stream.readExact(10));
       infoBuf.skip(6);
-      expect(infoBuf.g2()).toBe(1);
-      expect(infoBuf.g1()).toBe(1);
-      expect(infoBuf.g1()).toBe(1);
+      expect([infoBuf.g2(), infoBuf.g1(), infoBuf.g1()]).toEqual([1, 1, 1]);
 
       const worldPkt = await readServerPacket(stream, clientDecode);
       expect(worldPkt.opcode).toBe(SERVER_OPCODES.REBUILD_NORMAL);
@@ -234,11 +231,12 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
         .windowSquares(LUMBRIDGE_SPAWN.x >>> 3, LUMBRIDGE_SPAWN.z >>> 3).length;
       expect(worldPkt.body.length).toBe(GPI_LOGIN_BLOCK_BYTES + 6 + 16 * expectedSquares);
 
-      const gpiInitBits = new BitReader(worldPkt.body);
-      const packedPos = gpiInitBits.readBits(30);
-      expect(packedPos >>> 28).toBe(LUMBRIDGE_SPAWN.plane);
-      expect((packedPos >>> 14) & 0x3fff).toBe(LUMBRIDGE_SPAWN.x);
-      expect(packedPos & 0x3fff).toBe(LUMBRIDGE_SPAWN.z);
+      const packedPos = new BitReader(worldPkt.body).readBits(30);
+      expect([packedPos >>> 28, (packedPos >>> 14) & 0x3fff, packedPos & 0x3fff]).toEqual([
+        LUMBRIDGE_SPAWN.plane,
+        LUMBRIDGE_SPAWN.x,
+        LUMBRIDGE_SPAWN.z,
+      ]);
 
       const openTop = await readServerPacket(stream, clientDecode);
       expect(openTop.opcode).toBe(SERVER_OPCODES.IF_OPENTOP);
@@ -263,34 +261,37 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
       expect(Buffer.from(firstGpiBody).toString("latin1")).toContain("tester");
 
       const keepalive17 = clientEncode.encodeOpcode(17);
-      const window74 = clientEncode.encodeOpcode(CLIENT_OPCODES.WINDOW_STATUS);
+      const keepalive74 = clientEncode.encodeOpcode(74);
       const walkOp = clientEncode.encodeOpcode(CLIENT_OPCODES.WALK_SCENE);
       const walkBody = new PacketBuffer()
         .p1(0)
         .p2(LUMBRIDGE_SPAWN.x + 1)
         .p2(LUMBRIDGE_SPAWN.z)
         .toUint8Array();
-      sock.write(Buffer.concat([keepalive17, window74, walkOp, walkBody]));
+      sock.write(Buffer.concat([keepalive17, keepalive74, walkOp, walkBody]));
 
-      const flagSet = await readServerPacket(stream, clientDecode);
-      expect(flagSet.opcode).toBe(SERVER_OPCODES.MINIMAP_FLAG);
+      expect((await readServerPacket(stream, clientDecode)).opcode).toBe(
+        SERVER_OPCODES.MINIMAP_FLAG,
+      );
 
       runtime.world.tick();
-      const flagClear = await readServerPacket(stream, clientDecode);
-      expect(flagClear.opcode).toBe(SERVER_OPCODES.MINIMAP_FLAG);
+      expect((await readServerPacket(stream, clientDecode)).opcode).toBe(
+        SERVER_OPCODES.MINIMAP_FLAG,
+      );
       const moveGpi = await readServerPacket(stream, clientDecode);
       expect(moveGpi.opcode).toBe(SERVER_OPCODES.PLAYER_INFO);
       const moveReader = new BitReader(moveGpi.body);
-      expect(moveReader.readBits(1)).toBe(1);
-      expect(moveReader.readBits(1)).toBe(1);
-      expect(moveReader.readBits(2)).toBe(1);
-      expect(moveReader.readBits(3)).toBe(4);
+      expect([
+        moveReader.readBits(1),
+        moveReader.readBits(1),
+        moveReader.readBits(2),
+        moveReader.readBits(3),
+      ]).toEqual([1, 1, 1, 4]);
 
       runtime.world.tick();
       const idleGpi = await readServerPacket(stream, clientDecode);
       expect(idleGpi.opcode).toBe(SERVER_OPCODES.PLAYER_INFO);
-      const idleReader = new BitReader(idleGpi.body);
-      expect(idleReader.readBits(1)).toBe(0);
+      expect(new BitReader(idleGpi.body).readBits(1)).toBe(0);
     } finally {
       sock.destroy();
       await runtime.stop();

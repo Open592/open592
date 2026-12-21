@@ -10,7 +10,7 @@ import {
 import { PacketBuffer } from "../engine/packetBuffer.ts";
 import { concatBytes, frameServerPacket } from "../engine/packetFraming.ts";
 import type { ServerPacket } from "../engine/packetFraming.ts";
-import { VARP_RUN_MODE } from "./gameframe.ts";
+import { frameStyleFromDisplayMode, VARP_RUN_MODE } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import {
   buildGameframePackets,
@@ -57,7 +57,7 @@ export class GameSession {
   readonly #scene: Scene;
   readonly #encodeCipher: IsaacCipher;
   readonly #inbound: InboundPacketReader;
-  readonly #frameStyle: FrameStyle;
+  #frameStyle: FrameStyle;
   readonly #write: PacketWriter;
   readonly #close: () => void;
   readonly #logger: Logger;
@@ -203,6 +203,26 @@ export class GameSession {
   }
 
   #dispatchInbound(opcode: number, body: Uint8Array): void {
+    if (opcode === CLIENT_OPCODES.WINDOW_STATUS) {
+      const buf = new PacketBuffer(body);
+      const displayMode = buf.g1();
+      const width = buf.g2();
+      const height = buf.g2();
+      buf.g1();
+      const nextStyle = frameStyleFromDisplayMode(displayMode);
+      if (nextStyle !== this.#frameStyle) {
+        this.#frameStyle = nextStyle;
+        this.#sendMany(buildGameframePackets(this.#frameStyle, 2, () => this.#nextSequence()));
+        this.#sendMany(buildPlayerStatePackets(this.#profile, this.#movement.runMode, false));
+        this.#logger.info("session.frame_switched", "Switched active gameframe style.", {
+          display_mode: displayMode,
+          frame_style: this.#frameStyle,
+          width,
+          height,
+        });
+      }
+      return;
+    }
     if (opcode === CLIENT_OPCODES.WALK_SCENE || opcode === CLIENT_OPCODES.WALK_MINIMAP) {
       const buf = new PacketBuffer(body);
       const ctrlRun = buf.g1() === 1;

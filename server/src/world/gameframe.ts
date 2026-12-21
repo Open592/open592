@@ -36,7 +36,8 @@ export const GAMEFRAME_INTERFACES = {
   FIXED: 548,
   RESIZABLE: 746,
   WORLD_MAP: 755,
-  GRAPHICS_OPTIONS: 882,
+  GRAPHICS_OPTIONS: 742,
+  AUDIO_OPTIONS: 743,
 } as const;
 
 /** Default active tab index (Inventory = tab 4). */
@@ -119,7 +120,8 @@ const RESIZABLE_TAB_SLOTS: ReadonlyMap<number, number> = new Map<number, number>
 
 const FIXED_EXTRAS: readonly SubInterfacePlacement[] = [
   { parent: 548, component: 143, interfaceId: 752, label: "chatframe" },
-  { parent: 752, component: 7, interfaceId: 137, label: "chatdefault" },
+  { parent: 752, component: 9, interfaceId: 137, label: "chatdefault" },
+  { parent: 548, component: 12, interfaceId: 745, label: "status-icons" },
   { parent: 548, component: 20, interfaceId: 751, label: "chat-buttons" },
   { parent: 548, component: 134, interfaceId: 748, label: "orb-hitpoints" },
   { parent: 548, component: 136, interfaceId: 749, label: "orb-prayer" },
@@ -128,7 +130,9 @@ const FIXED_EXTRAS: readonly SubInterfacePlacement[] = [
 ];
 
 const RESIZABLE_EXTRAS: readonly SubInterfacePlacement[] = [
-  { parent: 746, component: 18, interfaceId: 137, label: "chatdefault" },
+  { parent: 746, component: 18, interfaceId: 752, label: "chatframe" },
+  { parent: 752, component: 9, interfaceId: 137, label: "chatdefault" },
+  { parent: 746, component: 11, interfaceId: 745, label: "status-icons" },
   { parent: 746, component: 15, interfaceId: 751, label: "chat-buttons" },
   { parent: 746, component: 169, interfaceId: 748, label: "orb-hitpoints" },
   { parent: 746, component: 170, interfaceId: 749, label: "orb-prayer" },
@@ -192,16 +196,9 @@ export function subInterfacesForStyle(style: FrameStyle): readonly SubInterfaceP
 }
 
 /** Returns {@code IF_SETHIDE} panel overrides needed for a fresh session in {@code style}. */
-export function panelHideRulesForStyle(style: FrameStyle): readonly PanelHideRule[] {
-  const shared: PanelHideRule[] = [
+export function panelHideRulesForStyle(_style: FrameStyle): readonly PanelHideRule[] {
+  return [
     { interfaceId: 891, component: 5, hidden: true },
     { interfaceId: 891, component: 6, hidden: false },
   ];
-  if (style === "fixed") {
-    shared.push(
-      { interfaceId: 752, component: 8, hidden: true },
-      { interfaceId: 752, component: 7, hidden: false },
-    );
-  }
-  return shared;
 }
