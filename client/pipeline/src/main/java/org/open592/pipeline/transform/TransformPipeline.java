@@ -4,6 +4,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.open592.pipeline.deob.BitShiftTransformer;
+import org.open592.pipeline.deob.BitwiseComparisonTransformer;
+import org.open592.pipeline.deob.ClassLiteralTransformer;
+import org.open592.pipeline.deob.ControlFlowTransformer;
+import org.open592.pipeline.deob.CounterFieldTransformer;
+import org.open592.pipeline.deob.DeadCodeTransformer;
+import org.open592.pipeline.deob.ExceptionObfuscationTransformer;
+import org.open592.pipeline.deob.ExceptionTracingTransformer;
+import org.open592.pipeline.deob.MonitorTransformer;
+import org.open592.pipeline.deob.OpaquePredicateTransformer;
+import org.open592.pipeline.deob.RedundantGotoTransformer;
+import org.open592.pipeline.deob.ShadowingDisambiguatorTransformer;
+import org.open592.pipeline.mapping.MappingRemapperTransformer;
+import org.open592.pipeline.mapping.MappingRepository;
+import org.open592.pipeline.mapping.MappingSet;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.NativeAbiGuard;
 import org.open592.runtime.logging.Logger;
@@ -74,6 +89,65 @@ public final class TransformPipeline {
                 new ModernJavaVersionPatchTransformer(), new NativeLoaderPatchTransformer(),
                 new HostCheckPatchTransformer(), new RsaKeyPatchTransformer()),
                 new NativeAbiGuard());
+    }
+
+    /**
+     * Builds the full Stage 3 compatibility plus behavior-preserving ZKM 4.5.0 deobfuscation
+     * pipeline without symbol remapping.
+     *
+     * @return deobfuscation Stage 3 pipeline
+     */
+    public static TransformPipeline deobfuscated() {
+        return deobfuscated(MappingRepository.empty());
+    }
+
+    /**
+     * Builds the full Stage 3 compatibility plus ZKM 4.5.0 deobfuscation pipeline applying an
+     * optional single-library {@link MappingSet}.
+     *
+     * @param mappings optional mapping set (may be {@code null} or empty)
+     * @return deobfuscation and remapping Stage 3 pipeline
+     */
+    public static TransformPipeline deobfuscated(MappingSet mappings) {
+        MappingRepository repo = mappings == null || mappings.isEmpty()
+                ? MappingRepository.empty()
+                : MappingRepository.of(mappings);
+        return deobfuscated(repo);
+    }
+
+    /**
+     * Builds the full Stage 3 compatibility plus ZKM 4.5.0 deobfuscation pipeline applying an
+     * optional multi-library {@link MappingRepository}.
+     *
+     * @param mappings optional multi-library mapping repository (may be {@code null} or empty)
+     * @return deobfuscation and remapping Stage 3 pipeline
+     */
+    public static TransformPipeline deobfuscated(MappingRepository mappings) {
+        List<BytecodeTransformer> steps = new ArrayList<>();
+        steps.add(new JsrInlinerTransformer());
+        steps.add(new AppletMigrationTransformer());
+        steps.add(new JsObjectMigrationTransformer());
+        steps.add(new ModernJavaVersionPatchTransformer());
+        steps.add(new NativeLoaderPatchTransformer());
+        steps.add(new HostCheckPatchTransformer());
+        steps.add(new RsaKeyPatchTransformer());
+        steps.add(new OpaquePredicateTransformer());
+        steps.add(new ExceptionObfuscationTransformer());
+        steps.add(new ExceptionTracingTransformer());
+        steps.add(new MonitorTransformer());
+        steps.add(new DeadCodeTransformer());
+        steps.add(new ClassLiteralTransformer());
+        steps.add(new ControlFlowTransformer());
+        steps.add(new RedundantGotoTransformer());
+        steps.add(new DeadCodeTransformer());
+        steps.add(new BitwiseComparisonTransformer());
+        steps.add(new BitShiftTransformer());
+        steps.add(new CounterFieldTransformer());
+        if (mappings != null && !mappings.isEmpty()) {
+            steps.add(new MappingRemapperTransformer(mappings));
+        }
+        steps.add(new ShadowingDisambiguatorTransformer());
+        return new TransformPipeline(steps, new NativeAbiGuard());
     }
 
     /**

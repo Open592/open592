@@ -29,7 +29,7 @@ Instead of bundling third-party compatibility libraries or shipping compile-only
 
 ## Stage 3 Bytecode Transformers
 
-`TransformPipeline.standard()` applies seven deterministic ASM 9.11.1 passes protected by `NativeAbiGuard` and validated via `CheckClassAdapter` and `BasicVerifier`:
+`TransformPipeline.standard()` applies seven deterministic ASM 9.11.1 compatibility passes protected by `NativeAbiGuard` and validated via `CheckClassAdapter` and `BasicVerifier`:
 
 1. **`bytecode.jsr-inliner`:** Inlines legacy `JSR`/`RET` subroutines using ASM `JSRInlinerAdapter` for JDK 27 bytecode verification.
 2. **`lifecycle.compat-applet`:** Migrates the entire `java.applet.*` type closure to `org.open592.runtime.applet.Compat*`.
@@ -39,10 +39,24 @@ Instead of bundling third-party compatibility libraries or shipping compile-only
 6. **`platform.host-check`:** Routes `client!o` document-base origin validation to `ClientLaunchConfig.isAllowedHost`.
 7. **`protocol.rsa-key`:** Substitutes the 2010 `BigInteger` RSA exponent (`ed.L`) and modulus (`pn.g`) constants with the configured development or deployment server keypair (or preserves the originals with `--preserve-rsa`).
 
+### Behavior-Preserving ZKM 4.5.0 Deobfuscation & Remapping
+
+`TransformPipeline.deobfuscated(MappingRepository)` layers twelve behavior-preserving ZKM 4.5.0 bytecode cleanup passes (`org.open592.pipeline.deob.*`) and hierarchy-aware remapping (`mapping.remap`) on top of the compatibility chain without altering revision 592 gameplay semantics:
+
+- **Control-flow & exception cleanup:** `OpaquePredicateTransformer`, `ExceptionObfuscationTransformer`, `ExceptionTracingTransformer`, `MonitorTransformer`, `DeadCodeTransformer`, `ControlFlowTransformer`, and `RedundantGotoTransformer` reduce Vineflower 1.12.0 decompilation errors from 55+ down to **0 errors** across all 537 client classes and 7 SignLink classes.
+- **Expression & symbol normalization:** `ClassLiteralTransformer`, `BitwiseComparisonTransformer`, `BitShiftTransformer`, `CounterFieldTransformer`, and `ShadowingDisambiguatorTransformer` normalize legacy Java 1.4/ZKM idioms and disambiguate JLS shadowing and same-arity null overload collisions.
+- **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (62 structurally verified classes + 4 fields with NXT provenance) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
+
+## Stage 4–6 Decompilation, AST Normalization & JDK 27 Recompilation
+
+- **Stage 4 (`VineflowerDecompiler`):** Decompiles all 537 client classes and 7 SignLink classes with tuned 2010-bytecode options and Open592 runtime context libraries.
+- **Stage 5 (`AstPostProcessor`):** Parses every emitted `.java` file with JavaParser 3.29.0, strips non-doc decompiler comments, injects Javadoc + provenance from `MappingSet`, and fixes Vineflower JLS §15.26.2 narrow-integer local bugs (widening compound-mutated and fabricated-cast `byte`/`short` locals back to `int`).
+- **Stage 6 (`SourceCompiler`):** Compiles all 537 client sources and 7 SignLink sources with `javac --release 27` (0 compile errors) into deterministic `client-recompiled.jar` and `signlink-recompiled.jar`, verified live on JDK 27 with `jagmisc` and `sw3d`.
+
 ## Isolated SignLink and Client Class Loading
 
-`PipelineRunner` emits both `client-transformed.jar` (537 client classes) and `signlink-transformed.jar` (the 7 transformed signed SignLink classes `et`, `f`, `g`, `of`, `qn`, `qt`, `rp` from `loader.jar`). At launch, `PipelineRunner` mirrors revision 592's two-tier isolation: `et`, `of`, `qn`, `qt`, and `rp` delegate to the SignLink class loader while `client!f` and `client!g` remain isolated from `loader!f` and `loader!g`. `ClassLoaderNativeBridge` is defined directly inside the client class loader so `System.load` binds `jaggl` and `jagmisc` to the exact class loader defining the native JNI classes with zero `--add-opens` flags.
+`PipelineRunner` emits paired client and SignLink archives (`client-transformed.jar` + `signlink-transformed.jar`, or `client-recompiled.jar` + `signlink-recompiled.jar`). At launch, `PipelineRunner` mirrors revision 592's two-tier isolation: shared SignLink ABI types (`et`/`SignLink`, `of`/`MonotonicClock`, `qn`/`AudioPlayer`, `qt`/`SignLinkTask`, `rp`/`BufferedFile`) delegate to the SignLink class loader while `client!f` and `client!g` remain isolated from `loader!f` and `loader!g`. `ClassLoaderNativeBridge` is defined directly inside the client class loader so `System.load` binds `jaggl`, `jagmisc`, and `sw3d` to the exact class loader defining the native JNI classes with zero `--add-opens` flags.
 
 ## Native ABI Protection
 
-All 18 native-bearing client classes (363 native methods), `nativeid`/`peer` `long` handles, `qa` JNI callbacks (`R`, `sa`, `ha`, `SA`), and the 4 `nativeadvert/browsercontrol` viewer methods are protected by `NativeAbiGuard` snapshots before and after every bytecode transformer executes.
+All 18 native-bearing client classes (363 native methods), `jaggl/memory/NativeBuffer`, the 8 `sw3d` native-descriptor-referenced types (`ba`, `c`, `ga`, `ma`, `t`, `ta`, `u`, `ya`), `nativeid`/`peer` `long` handles, `qa` JNI callbacks (`R`, `sa`, `ha`, `SA`), and the 4 `nativeadvert/browsercontrol` viewer methods are protected by `NativeAbiGuard` snapshots before and after every bytecode transformer and remapping pass.

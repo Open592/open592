@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -320,6 +321,51 @@ public final class NativeAbiGuard {
             return true;
         }
         return "peer".equals(fieldName) && PEER_FIELD_CLASSES.contains(internalName);
+    }
+
+    /**
+     * Collects all non-JDK internal class names appearing as parameter or return types in any
+     * {@code native} method descriptor within {@code libraryName} of {@code model}. Renaming any of
+     * these classes would mutate a native method's JVM descriptor and break JNI bindings.
+     *
+     * @param model bytecode model to scan
+     * @param libraryName component library name to inspect
+     * @return immutable sorted set of internal class names pinned by native descriptors
+     */
+    public Set<String> collectNativeDescriptorTypes(BytecodeModel model, String libraryName) {
+        Objects.requireNonNull(model, "model");
+        Objects.requireNonNull(libraryName, "libraryName");
+        Optional<Library> libraryOpt = model.findLibrary(libraryName);
+        if (libraryOpt.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> pinned = new TreeSet<>();
+        for (ClassEntry entry : libraryOpt.get().entries()) {
+            for (MethodNode method : entry.classNode().methods) {
+                if ((method.access & Opcodes.ACC_NATIVE) == 0) {
+                    continue;
+                }
+                collectDescriptorType(Type.getReturnType(method.desc), pinned);
+                for (Type argType : Type.getArgumentTypes(method.desc)) {
+                    collectDescriptorType(argType, pinned);
+                }
+            }
+        }
+        return Collections.unmodifiableSet(pinned);
+    }
+
+    private static void collectDescriptorType(Type type, Set<String> target) {
+        Type base = type;
+        while (base.getSort() == Type.ARRAY) {
+            base = base.getElementType();
+        }
+        if (base.getSort() == Type.OBJECT) {
+            String internalName = base.getInternalName();
+            if (!internalName.startsWith("java/") && !internalName.startsWith("javax/")
+                    && !internalName.startsWith("org/open592/")) {
+                target.add(internalName);
+            }
+        }
     }
 
     private void verifyClientContracts(BytecodeModel model, Snapshot baseline,

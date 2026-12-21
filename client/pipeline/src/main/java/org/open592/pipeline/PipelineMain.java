@@ -2,6 +2,7 @@ package org.open592.pipeline;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +12,9 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import org.open592.pipeline.decompile.DecompileOptions;
 import org.open592.pipeline.decompile.DecompileResult;
+import org.open592.pipeline.decompile.RecompileReport;
+import org.open592.pipeline.mapping.MappingRepository;
+import org.open592.pipeline.mapping.MappingValidator;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.stage0.VerifiedCorpus;
 import org.open592.runtime.applet.DesktopAppletHost;
@@ -73,6 +77,22 @@ public final class PipelineMain {
                     runDecompile(runner, flags, logger);
                     lifecycle.markStarted(Map.of("command", command));
                 }
+                case "deob" -> {
+                    runDeob(runner, flags, logger);
+                    lifecycle.markStarted(Map.of("command", command));
+                }
+                case "recompile" -> {
+                    runRecompile(runner, flags, logger);
+                    lifecycle.markStarted(Map.of("command", command));
+                }
+                case "validate-mappings" -> {
+                    int status = runValidateMappings(runner, flags, logger);
+                    lifecycle.markStarted(Map.of("command", command));
+                    if (status != 0) {
+                        lifecycle.stop("validation-failed", Map.of("command", command));
+                        return status;
+                    }
+                }
                 case "build" -> {
                     runBuild(runner, flags, logger);
                     lifecycle.markStarted(Map.of("command", command));
@@ -123,6 +143,67 @@ public final class PipelineMain {
                         result.outputDirectory().toString()));
     }
 
+    private static void runDeob(PipelineRunner runner, Map<String, String> flags, Logger logger)
+            throws IOException {
+        Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
+        Path outDir = requirePathFlag(flags, "--out");
+        String libraryName = flags.getOrDefault("--library", BytecodeModel.LIB_CLIENT);
+        MappingRepository mappings = loadOptionalMappings(flags);
+        DecompileOptions.Builder optionsBuilder = DecompileOptions.builder();
+        String sliceRaw = flags.get("--slice");
+        if (sliceRaw != null && !sliceRaw.isBlank()) {
+            optionsBuilder.includeClasses(parseCommaList(sliceRaw));
+        }
+        DecompileResult result = runner.deobfuscateAndDecompile(nonfreeRoot, libraryName, outDir,
+                mappings, optionsBuilder.build());
+        logger.info("cli.deob.ok",
+                "Deobfuscated and decompiled revision 592 sources via Vineflower and JavaParser.",
+                Map.of("library", libraryName, "emitted_files", result.classesDecompiled(),
+                        "error_count", result.errorCount(), "output_dir",
+                        result.outputDirectory().toString()));
+    }
+
+    private static void runRecompile(PipelineRunner runner, Map<String, String> flags,
+            Logger logger) throws IOException {
+        Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
+        Path outDir = Path.of(flags.getOrDefault("--out", "build/open592-recompiled"));
+        ClientLaunchConfig config = buildLaunchConfig(flags);
+        MappingRepository mappings = loadOptionalMappings(flags);
+        RecompileReport report = runner.recompile(nonfreeRoot, outDir, config, mappings);
+        logger.info("cli.recompile.ok",
+                "Completed full revision 592 deobfuscation, decompilation, and JDK 27"
+                        + " recompilation.",
+                Map.of("client_jar", report.clientRecompiledJar().toString(), "signlink_jar",
+                        report.signLinkRecompiledJar().toString(), "client_files",
+                        report.clientCompileResult().sourceFileCount(), "signlink_files",
+                        report.signLinkCompileResult().sourceFileCount(), "vineflower_errors",
+                        report.clientDecompileResult().errorCount()
+                                + report.signLinkDecompileResult().errorCount()));
+    }
+
+    private static int runValidateMappings(PipelineRunner runner, Map<String, String> flags,
+            Logger logger) throws IOException {
+        Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
+        Path mappingsDir = requirePathFlag(flags, "--mappings");
+        MappingRepository mappings = MappingRepository.loadDirectory(mappingsDir);
+        MappingValidator.Report report = runner.validateMappings(nonfreeRoot, mappings);
+        if (!report.isValid()) {
+            for (String violation : report.violations()) {
+                System.err.println("Mapping violation: " + violation);
+            }
+            logger.error("cli.validate_mappings.failed",
+                    "Revision 592 mapping validation reported violations.", null,
+                    Map.of("violation_count", report.violations().size(), "mappings_dir",
+                            mappingsDir.toString()));
+            return 1;
+        }
+        logger.info("cli.validate_mappings.ok", "Validated revision 592 mappings cleanly.",
+                Map.of("libraries", mappings.sets().size(), "widening_targets",
+                        report.crossPackageWideningTargets().size(), "mappings_dir",
+                        mappingsDir.toString()));
+        return 0;
+    }
+
     private static void runBuild(PipelineRunner runner, Map<String, String> flags, Logger logger)
             throws IOException {
         Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
@@ -145,16 +226,34 @@ public final class PipelineMain {
     private static void runClient(PipelineRunner runner, Map<String, String> flags, Logger logger,
             ServiceLifecycle lifecycle) throws IOException, InterruptedException {
         Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
-        Path outDir = Path.of(flags.getOrDefault("--out", "build/open592-client"));
+        boolean useRecompiled = flags.containsKey("--recompiled");
+        boolean skipBuild = flags.containsKey("--skip-build");
+        Path outDir = Path.of(flags.getOrDefault("--out",
+                useRecompiled ? "build/open592-recompiled" : "build/open592-client"));
         ClientLaunchConfig config = buildLaunchConfig(flags);
-        PipelineReport report = runner.build(nonfreeRoot, outDir, config, false, null);
+        Path expectedJar = outDir.toAbsolutePath().normalize()
+                .resolve(useRecompiled
+                        ? PipelineRunner.RECOMPILED_CLIENT_JAR
+                        : PipelineRunner.TRANSFORMED_CLIENT_JAR);
+        Path clientJarPath;
+        if (skipBuild && Files.isRegularFile(expectedJar)) {
+            clientJarPath = expectedJar;
+        } else if (useRecompiled) {
+            MappingRepository mappings = loadOptionalMappings(flags);
+            RecompileReport recompiled = runner.recompile(nonfreeRoot, outDir, config, mappings);
+            clientJarPath = recompiled.clientRecompiledJar();
+        } else {
+            PipelineReport report = runner.build(nonfreeRoot, outDir, config, false, null);
+            clientJarPath = report.clientJarPath();
+        }
 
         CountDownLatch shutdownLatch = new CountDownLatch(1);
-        DesktopAppletHost host = runner.launchClient(report.clientJarPath(), config,
+        DesktopAppletHost host = runner.launchClient(clientJarPath, config,
                 shutdownLatch::countDown);
         try {
-            logger.info("cli.run.launched", "Revision 592 client host active.", Map.of("client_jar",
-                    report.clientJarPath().toString(), "state", host.state().name()));
+            logger.info("cli.run.launched", "Revision 592 client host active.",
+                    Map.of("client_jar", clientJarPath.toString(), "recompiled", useRecompiled,
+                            "state", host.state().name()));
             lifecycle.markStarted(Map.of("command", "run", "state", host.state().name()));
             if (host.frame().isPresent()) {
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -253,17 +352,33 @@ public final class PipelineMain {
         return items;
     }
 
+    private static MappingRepository loadOptionalMappings(Map<String, String> flags)
+            throws IOException {
+        String mappingsDir = flags.get("--mappings");
+        if (mappingsDir == null || mappingsDir.isBlank()) {
+            return MappingRepository.empty();
+        }
+        return MappingRepository.loadDirectory(Path.of(mappingsDir));
+    }
+
     private static void printUsage() {
-        System.err.println("Usage: PipelineMain <verify|decompile|build|run> [options]");
-        System.err.println("  verify    --nonfree <dir>");
         System.err.println(
-                "  decompile --nonfree <dir> --out <sourcesDir> [--library client] [--slice a,b]");
+                "Usage: PipelineMain <verify|decompile|deob|recompile|validate-mappings|build|run>"
+                        + " [options]");
+        System.err.println("  verify            --nonfree <dir>");
+        System.err.println("  decompile         --nonfree <dir> --out <sourcesDir>"
+                + " [--library client] [--slice a,b]");
+        System.err.println("  deob              --nonfree <dir> --out <sourcesDir>"
+                + " [--mappings <dir>] [--library client|loader] [--slice a,b]");
         System.err.println(
-                "  build     --nonfree <dir> --out <buildDir> [--decompile] [--slice a,b]");
-        System.err.println(
-                "  run       --nonfree <dir> [--out <buildDir>] [--host 127.0.0.1] [--port 43594]"
-                        + " [--codebase http://127.0.0.1:8000/] [--world 14] [--lang 0]"
-                        + " [--renderer safe|sw3d|opengl] [--natives <dir>]"
-                        + " [--rsa-exponent <dec> --rsa-modulus <dec> | --preserve-rsa]");
+                "  recompile         --nonfree <dir> --out <buildDir>" + " [--mappings <dir>]");
+        System.err.println("  validate-mappings --nonfree <dir> --mappings <dir>");
+        System.err.println("  build             --nonfree <dir> --out <buildDir>"
+                + " [--decompile] [--slice a,b]");
+        System.err.println("  run               --nonfree <dir> [--out <buildDir>] [--recompiled]"
+                + " [--mappings <dir>] [--host 127.0.0.1] [--port 43594]"
+                + " [--codebase http://127.0.0.1:8000/] [--world 14] [--lang 0]"
+                + " [--renderer safe|sw3d|opengl] [--natives <dir>]"
+                + " [--rsa-exponent <dec> --rsa-modulus <dec> | --preserve-rsa]");
     }
 }

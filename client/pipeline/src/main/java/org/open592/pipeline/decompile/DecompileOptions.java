@@ -70,6 +70,8 @@ public final class DecompileOptions {
         private Builder() {
             this.preferences.put(IFernflowerPreferences.DECOMPILE_GENERIC_SIGNATURES, "0");
             this.preferences.put(IFernflowerPreferences.SYNTHETIC_NOT_SET, "1");
+            this.preferences.put(IFernflowerPreferences.REMOVE_SYNTHETIC, "0");
+            this.preferences.put(IFernflowerPreferences.REMOVE_BRIDGE, "1");
             this.preferences.put(IFernflowerPreferences.ASCII_STRING_CHARACTERS, "1");
             this.preferences.put(IFernflowerPreferences.DUMP_BYTECODE_ON_ERROR, "1");
             this.preferences.put(IFernflowerPreferences.NEW_LINE_SEPARATOR, "1");

@@ -18,7 +18,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.open592.pipeline.decompile.DecompileOptions;
 import org.open592.pipeline.decompile.DecompileResult;
+import org.open592.pipeline.decompile.RecompileReport;
 import org.open592.pipeline.decompile.VineflowerDecompiler;
+import org.open592.pipeline.mapping.MappingRepository;
+import org.open592.pipeline.mapping.MappingValidator;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.NativeAbiGuard;
 import org.open592.pipeline.stage0.ContainerReader;
@@ -173,6 +176,100 @@ public final class CorpusPipelineIntegrationTest {
         String loaderGSource = Files.readString(loaderSourcesDir.resolve("g.java"),
                 StandardCharsets.UTF_8);
         assertFalse(loaderGSource.contains("Win32GraphicsDevice"));
+    }
+
+    /**
+     * Runs the complete Stage 3 ZKM deobfuscation, committed {@code client/mappings/} remapping,
+     * ASM validation, double-run determinism, Stage 4 Vineflower decompilation (all 537 client
+     * classes + 7 SignLink classes), Stage 5 JavaParser AST post-processing + Javadoc injection,
+     * and Stage 6 JDK 27 recompilation against the real revision 592 corpus when present.
+     *
+     * @param tempDir temporary output directory managed by JUnit
+     * @throws Exception if any stage fails unexpectedly
+     */
+    @Test
+    public void deobfuscatesRemapsDecompilesAndRecompilesFull592ClientOnJdk27(@TempDir Path tempDir)
+            throws Exception {
+        Optional<Path> nonfreeOpt = locateNonfreeCorpus();
+        Assumptions.assumeTrue(nonfreeOpt.isPresent(),
+                "Skipping full 592 recompilation test: open592-nonfree not found.");
+        Path nonfreeRoot = nonfreeOpt.get();
+
+        Path mappingsDir = locateMappingsDir();
+        MappingRepository mappings = MappingRepository.loadDirectory(mappingsDir);
+        assertFalse(mappings.isEmpty());
+
+        MemorySink sink = new MemorySink();
+        Logger logger = new Logger(
+                new LogConfig("client-pipeline", LogLevel.INFO, Map.of(), null,
+                        LogConfig.DEFAULT_MAX_BYTES, 0, ConsoleLogMode.OFF),
+                "pipeline", List.of(sink), LogContext.EMPTY, 1L, "test-host");
+
+        PipelineRunner runner = new PipelineRunner(logger, Pack200Archive::unpackStrippedGzip);
+        MappingValidator.Report mappingValidation = runner.validateMappings(nonfreeRoot, mappings);
+        assertTrue(mappingValidation.isValid(),
+                () -> "Mapping violations: " + mappingValidation.violations());
+
+        VerifiedCorpus corpus = runner.verifyCorpus(nonfreeRoot);
+        BytecodeModel fullModel = runner.loadModel(corpus);
+        TransformerLab lab = new TransformerLab();
+        TransformContext context = new TransformContext(logger, ClientLaunchConfig.localDefault());
+        TransformerLab.DeterminismReport determinism = lab.verifyDeterminism(fullModel,
+                TransformPipeline.deobfuscated(mappings), context);
+        assertTrue(determinism.deterministic(),
+                () -> "Non-deterministic classes: " + determinism.divergentClasses());
+
+        RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
+                ClientLaunchConfig.localDefault(), mappings);
+        assertTrue(recompiled.bytecodeValidationReport().isValid());
+        assertEquals(537, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(0, recompiled.clientDecompileResult().errorCount());
+        assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
+        assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
+        assertTrue(recompiled.clientAstReport().parseFailures().isEmpty());
+        assertTrue(recompiled.signLinkAstReport().parseFailures().isEmpty());
+        assertTrue(recompiled.clientAstReport().javadocsInjected() > 0);
+        assertTrue(recompiled.clientCompileResult().success());
+        assertEquals(0, recompiled.clientCompileResult().errorCount());
+        assertTrue(recompiled.signLinkCompileResult().success());
+        assertEquals(0, recompiled.signLinkCompileResult().errorCount());
+        assertTrue(Files.isRegularFile(recompiled.clientRecompiledJar()));
+        assertTrue(Files.isRegularFile(recompiled.signLinkRecompiledJar()));
+
+        try (URLClassLoader signlinkLoader = new URLClassLoader(
+                new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
+                CorpusPipelineIntegrationTest.class.getClassLoader());
+                URLClassLoader clientLoader = new URLClassLoader(
+                        new URL[]{recompiled.clientRecompiledJar().toUri().toURL()},
+                        CorpusPipelineIntegrationTest.class.getClassLoader())) {
+            Class<?> recompiledSignLink = Class.forName("SignLink", false, signlinkLoader);
+            assertTrue(Runnable.class.isAssignableFrom(recompiledSignLink));
+
+            Class<?> recompiledClient = Class.forName("client", false, clientLoader);
+            Class<?> recompiledShell = Class.forName("GameShell", false, clientLoader);
+            assertTrue(CompatApplet.class.isAssignableFrom(recompiledClient));
+            assertEquals(recompiledShell, recompiledClient.getSuperclass());
+            assertEquals(CompatApplet.class, recompiledShell.getSuperclass());
+            Class<?> clientSignLink = Class.forName("SignLink", false, clientLoader);
+            assertEquals(void.class,
+                    recompiledClient.getMethod("providesignlink", clientSignLink).getReturnType());
+            assertEquals("Packet", Class.forName("Packet", false, clientLoader).getName());
+            assertEquals("LocType", Class.forName("LocType", false, clientLoader).getName());
+            assertEquals("OpenGLToolkit",
+                    Class.forName("OpenGLToolkit", false, clientLoader).getName());
+        }
+    }
+
+    private static Path locateMappingsDir() {
+        List<Path> candidates = List.of(Path.of("../mappings"), Path.of("mappings"),
+                Path.of("client/mappings"));
+        for (Path candidate : candidates) {
+            Path normalized = candidate.toAbsolutePath().normalize();
+            if (Files.isRegularFile(normalized.resolve("client.yaml"))) {
+                return normalized;
+            }
+        }
+        throw new IllegalStateException("Unable to locate client/mappings directory.");
     }
 
     private static Optional<Path> locateNonfreeCorpus() {

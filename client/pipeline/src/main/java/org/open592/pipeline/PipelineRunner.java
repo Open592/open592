@@ -11,16 +11,28 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+import org.open592.pipeline.ast.AstPostProcessor;
+import org.open592.pipeline.decompile.CompileResult;
 import org.open592.pipeline.decompile.DecompileOptions;
 import org.open592.pipeline.decompile.DecompileResult;
+import org.open592.pipeline.decompile.RecompileReport;
 import org.open592.pipeline.decompile.SourceCompiler;
 import org.open592.pipeline.decompile.VineflowerDecompiler;
+import org.open592.pipeline.mapping.MappingRepository;
+import org.open592.pipeline.mapping.MappingSet;
+import org.open592.pipeline.mapping.MappingValidator;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.Library;
+import org.open592.pipeline.model.NativeAbiGuard;
 import org.open592.pipeline.stage0.ContainerReader;
 import org.open592.pipeline.stage0.InputManifest;
 import org.open592.pipeline.stage0.Pack200Decoder;
@@ -53,10 +65,18 @@ public final class PipelineRunner {
      */
     public static final String TRANSFORMED_SIGNLINK_JAR = "signlink-transformed.jar";
 
+    /** Filename of the Stage 6 recompiled client JAR emitted by {@link #recompile}. */
+    public static final String RECOMPILED_CLIENT_JAR = "client-recompiled.jar";
+
+    /** Filename of the Stage 6 recompiled SignLink JAR emitted by {@link #recompile}. */
+    public static final String RECOMPILED_SIGNLINK_JAR = "signlink-recompiled.jar";
+
     private static final Set<String> SIGNLINK_BUNDLE_CLASSES = Set.of("et", "f", "g", "of", "qn",
             "qt", "rp");
     private static final Set<String> SHARED_SIGNLINK_ABI_CLASSES = Set.of("et", "of", "qn", "qt",
             "rp");
+    private static final Set<String> MAPPED_SIGNLINK_ABI_CLASSES = Set.of("SignLink",
+            "MonotonicClock", "AudioPlayer", "SignLinkTask", "BufferedFile");
 
     private final Logger logger;
     private final Pack200Decoder pack200Decoder;
@@ -192,6 +212,187 @@ public final class PipelineRunner {
     }
 
     /**
+     * Executes Stage 0–5 deobfuscation (compatibility + ZKM 4.5.0 cleaning + optional mappings +
+     * Vineflower + JavaParser AST cleanup and Javadoc injection) for a target component library.
+     *
+     * @param nonfreeRoot root directory of {@code open592-nonfree}
+     * @param libraryName component library to emit ({@code "client"} or {@code "loader"})
+     * @param sourcesDir destination directory for emitted Java sources
+     * @param mappings optional multi-library mapping repository (may be {@code null})
+     * @param options optional Vineflower options
+     * @return decompilation summary
+     * @throws IOException if verification, loading, decompilation, or AST processing fails
+     */
+    public DecompileResult deobfuscateAndDecompile(Path nonfreeRoot, String libraryName,
+            Path sourcesDir, MappingRepository mappings, DecompileOptions options)
+            throws IOException {
+        Objects.requireNonNull(nonfreeRoot, "nonfreeRoot");
+        Objects.requireNonNull(libraryName, "libraryName");
+        Objects.requireNonNull(sourcesDir, "sourcesDir");
+
+        MappingRepository effectiveMappings = mappings != null
+                ? mappings
+                : MappingRepository.empty();
+        VerifiedCorpus corpus = verifyCorpus(nonfreeRoot);
+        BytecodeModel model = loadModel(corpus);
+
+        TransformContext transformContext = new TransformContext(
+                this.logger.child("transform", LogContext.EMPTY),
+                ClientLaunchConfig.localDefault());
+        TransformPipeline.deobfuscated(effectiveMappings).run(model, transformContext);
+
+        TransformerLab.ValidationReport validation = new TransformerLab().validateModel(model);
+        if (!validation.isValid()) {
+            throw new IllegalStateException("Stage 3 deobfuscated bytecode validation failed with "
+                    + validation.errors().size() + " error(s): " + validation.errors().getFirst());
+        }
+
+        Path normalizedOut = sourcesDir.toAbsolutePath().normalize();
+        cleanDirectory(normalizedOut);
+
+        VineflowerDecompiler decompiler = new VineflowerDecompiler(
+                this.logger.child("decompile", LogContext.EMPTY));
+        DecompileOptions effectiveOptions = options != null ? options : DecompileOptions.defaults();
+        DecompileResult result = decompiler.decompile(model, libraryName, normalizedOut,
+                effectiveOptions);
+
+        AstPostProcessor astProcessor = new AstPostProcessor();
+        MappingSet docSet = effectiveMappings.effectiveForLibrary(libraryName);
+        astProcessor.processDirectory(normalizedOut, docSet);
+        return result;
+    }
+
+    /**
+     * Validates a {@link MappingRepository} against the verified Stage 0–2 revision 592 corpus
+     * without mutating any files.
+     *
+     * @param nonfreeRoot root directory of {@code open592-nonfree}
+     * @param mappings mapping repository to validate
+     * @return structured validation report
+     * @throws IOException if corpus verification or loading fails
+     */
+    public MappingValidator.Report validateMappings(Path nonfreeRoot, MappingRepository mappings)
+            throws IOException {
+        Objects.requireNonNull(nonfreeRoot, "nonfreeRoot");
+        Objects.requireNonNull(mappings, "mappings");
+        VerifiedCorpus corpus = verifyCorpus(nonfreeRoot);
+        BytecodeModel model = loadModel(corpus);
+        TransformPipeline.standard().run(model,
+                new TransformContext(this.logger.child("transform", LogContext.EMPTY),
+                        ClientLaunchConfig.localDefault()));
+        return new MappingValidator(new NativeAbiGuard()).validate(model, mappings);
+    }
+
+    /**
+     * Executes the complete Stage 0 through Stage 6 recompilation pipeline: verifies inputs, runs
+     * compatibility + ZKM 4.5.0 deobfuscation + optional remapping, decompiles all 537 client
+     * classes and all 7 SignLink classes via Vineflower, post-processes emitted Java sources via
+     * JavaParser, compiles everything with {@code javac --release 27}, packages deterministic
+     * {@code client-recompiled.jar} and {@code signlink-recompiled.jar}, and validates JNI ABI
+     * invariants on the recompiled bytecode.
+     *
+     * @param nonfreeRoot root directory of {@code open592-nonfree}
+     * @param outputDir build output directory
+     * @param launchConfig client launch configuration
+     * @param mappings optional multi-library mapping repository (may be {@code null})
+     * @return end-to-end recompilation report
+     * @throws IOException if any stage fails
+     */
+    public RecompileReport recompile(Path nonfreeRoot, Path outputDir,
+            ClientLaunchConfig launchConfig, MappingRepository mappings) throws IOException {
+        Objects.requireNonNull(nonfreeRoot, "nonfreeRoot");
+        Objects.requireNonNull(outputDir, "outputDir");
+        Objects.requireNonNull(launchConfig, "launchConfig");
+
+        MappingRepository effectiveMappings = mappings != null
+                ? mappings
+                : MappingRepository.empty();
+        Path normalizedOut = outputDir.toAbsolutePath().normalize();
+        Files.createDirectories(normalizedOut);
+
+        VerifiedCorpus corpus = verifyCorpus(nonfreeRoot);
+        BytecodeModel model = loadModel(corpus);
+        NativeAbiGuard abiGuard = new NativeAbiGuard();
+        NativeAbiGuard.Snapshot originalAbiBaseline = abiGuard.capture(model);
+
+        TransformContext transformContext = new TransformContext(
+                this.logger.child("transform", LogContext.EMPTY), launchConfig);
+        TransformPipeline.Report transformReport = TransformPipeline.deobfuscated(effectiveMappings)
+                .run(model, transformContext);
+
+        TransformerLab lab = new TransformerLab();
+        TransformerLab.ValidationReport validationReport = lab.validateModel(model);
+        if (!validationReport.isValid()) {
+            throw new IllegalStateException("Stage 3 deobfuscated bytecode validation failed with "
+                    + validationReport.errors().size() + " error(s): "
+                    + validationReport.errors().getFirst());
+        }
+
+        Path clientSourcesDir = normalizedOut.resolve("sources/client");
+        Path signlinkSourcesDir = normalizedOut.resolve("sources/signlink");
+        Path clientClassesDir = normalizedOut.resolve("classes/client");
+        Path signlinkClassesDir = normalizedOut.resolve("classes/signlink");
+        cleanDirectory(clientSourcesDir);
+        cleanDirectory(signlinkSourcesDir);
+        cleanDirectory(clientClassesDir);
+        cleanDirectory(signlinkClassesDir);
+
+        VineflowerDecompiler decompiler = new VineflowerDecompiler(
+                this.logger.child("decompile", LogContext.EMPTY));
+        DecompileOptions options = DecompileOptions.defaults();
+
+        DecompileResult clientDecompile = decompiler.decompile(model, BytecodeModel.LIB_CLIENT,
+                clientSourcesDir, options);
+
+        Library loaderLib = model.requireLibrary(BytecodeModel.LIB_LOADER);
+        Library signlinkBundle = extractMappedSignLinkBundle(loaderLib, effectiveMappings);
+        DecompileResult signlinkDecompile = decompiler.decompileLibrary(signlinkBundle,
+                model.classPath(), signlinkSourcesDir, options);
+
+        AstPostProcessor astProcessor = new AstPostProcessor();
+        AstPostProcessor.ProcessReport clientAst = astProcessor.processDirectory(clientSourcesDir,
+                effectiveMappings.effectiveForLibrary(BytecodeModel.LIB_CLIENT));
+        AstPostProcessor.ProcessReport signlinkAst = astProcessor.processDirectory(
+                signlinkSourcesDir,
+                effectiveMappings.effectiveForLibrary(BytecodeModel.LIB_LOADER));
+
+        SourceCompiler compiler = new SourceCompiler(
+                this.logger.child("compile", LogContext.EMPTY));
+        CompileResult signlinkCompile = compiler.compileDirectory(signlinkSourcesDir,
+                signlinkClassesDir, List.of());
+        if (!signlinkCompile.success()) {
+            throw new IllegalStateException("Stage 6 SignLink compilation failed with "
+                    + signlinkCompile.errorCount() + " error(s): "
+                    + String.join("\n", signlinkCompile.diagnostics().stream().limit(25).toList()));
+        }
+
+        CompileResult clientCompile = compiler.compileDirectory(clientSourcesDir, clientClassesDir,
+                List.of());
+        if (!clientCompile.success()) {
+            throw new IllegalStateException("Stage 6 client compilation failed with "
+                    + clientCompile.errorCount() + " error(s): "
+                    + String.join("\n", clientCompile.diagnostics().stream().limit(25).toList()));
+        }
+
+        Path clientJar = compiler.packageClassesJar(clientClassesDir,
+                normalizedOut.resolve(RECOMPILED_CLIENT_JAR), "client");
+        Path signlinkJar = compiler.packageClassesJar(signlinkClassesDir,
+                normalizedOut.resolve(RECOMPILED_SIGNLINK_JAR), null);
+
+        ContainerReader reader = new ContainerReader(this.logger.child("verify", LogContext.EMPTY));
+        BytecodeModel recompiledModel = BytecodeModel.empty();
+        recompiledModel.addLibrary(Library.fromBytecodeMap(BytecodeModel.LIB_CLIENT,
+                reader.readJarClasses(clientJar)));
+        recompiledModel.addLibrary(
+                model.requireLibrary(BytecodeModel.LIB_APPLETVIEWER).copy(model.classPath()));
+        abiGuard.verifyOrThrow(recompiledModel, originalAbiBaseline);
+
+        return new RecompileReport(corpus, transformReport, validationReport, clientDecompile,
+                signlinkDecompile, clientAst, signlinkAst, clientCompile, signlinkCompile,
+                clientJar, signlinkJar);
+    }
+
+    /**
      * Boots a transformed revision 592 client JAR on JDK 27 inside {@link DesktopAppletHost},
      * wiring isolated SignLink and client class loaders, {@link NativeLibraryResolver},
      * {@link HostBrowserBridge}, allowed host origins, and structured NDJSON logging.
@@ -230,14 +431,17 @@ public final class PipelineRunner {
         HostBrowserBridge.setDefaultBridge(bridge);
 
         Path normalizedClientJar = transformedClientJar.toAbsolutePath().normalize();
-        Path signlinkJar = normalizedClientJar.resolveSibling(TRANSFORMED_SIGNLINK_JAR);
+        Path signlinkJar = resolveCompanionSignLinkJar(normalizedClientJar);
+        String signLinkClassName = detectSignLinkClassName(signlinkJar);
+        Set<String> sharedAbiClasses = detectSharedSignLinkAbiClasses(signlinkJar,
+                signLinkClassName);
         URLClassLoader signlinkClassLoader = Files.isRegularFile(signlinkJar)
                 ? new URLClassLoader(new URL[]{signlinkJar.toUri().toURL()},
                         PipelineRunner.class.getClassLoader())
                 : null;
         IsolatedClientClassLoader clientClassLoader = new IsolatedClientClassLoader(
                 new URL[]{normalizedClientJar.toUri().toURL()},
-                PipelineRunner.class.getClassLoader(), signlinkClassLoader);
+                PipelineRunner.class.getClassLoader(), signlinkClassLoader, sharedAbiClasses);
 
         try {
             Consumer<String> clientSystemLoader = createClientNativeLoader(clientClassLoader);
@@ -252,7 +456,8 @@ public final class PipelineRunner {
             }
 
             if (signlinkClassLoader != null) {
-                provideSignLink(clientClass, signlinkClassLoader, applet, launchConfig);
+                provideSignLink(clientClass, signlinkClassLoader, signLinkClassName, applet,
+                        launchConfig);
             }
 
             HostBrowserBridge.registerWindow(applet, bridge);
@@ -313,9 +518,9 @@ public final class PipelineRunner {
     }
 
     private void provideSignLink(Class<?> clientClass, URLClassLoader signlinkClassLoader,
-            CompatApplet applet, ClientLaunchConfig launchConfig)
+            String signLinkClassName, CompatApplet applet, ClientLaunchConfig launchConfig)
             throws ReflectiveOperationException {
-        Class<?> signLinkClass = signlinkClassLoader.loadClass("et");
+        Class<?> signLinkClass = signlinkClassLoader.loadClass(signLinkClassName);
         Object signLink = signLinkClass
                 .getConstructor(CompatApplet.class, int.class, String.class, int.class)
                 .newInstance(applet, launchConfig.modeWhat() + 32, "runescape", 30);
@@ -323,7 +528,67 @@ public final class PipelineRunner {
         provideMethod.invoke(null, signLink);
         this.logger.info("client.signlink.provided",
                 "Initialized isolated revision 592 SignLink instance for client.",
-                Map.of("store_id", launchConfig.modeWhat() + 32, "cache_subdir", "runescape"));
+                Map.of("signlink_class", signLinkClassName, "store_id",
+                        launchConfig.modeWhat() + 32, "cache_subdir", "runescape"));
+    }
+
+    private static Library extractMappedSignLinkBundle(Library loaderLib,
+            MappingRepository mappings) {
+        MappingSet loaderMappings = mappings.effectiveForLibrary(BytecodeModel.LIB_LOADER);
+        Library bundle = new Library(BytecodeModel.LIB_LOADER);
+        for (String originalName : SIGNLINK_BUNDLE_CLASSES) {
+            String effectiveName = loaderMappings.findClass(originalName)
+                    .map(MappingSet.ClassMapping::mappedName).orElse(originalName);
+            loaderLib.find(effectiveName).ifPresent(bundle::put);
+        }
+        return bundle;
+    }
+
+    private static Path resolveCompanionSignLinkJar(Path clientJar) {
+        String fileName = clientJar.getFileName().toString();
+        if (RECOMPILED_CLIENT_JAR.equals(fileName)) {
+            Path recompiledSignLink = clientJar.resolveSibling(RECOMPILED_SIGNLINK_JAR);
+            if (Files.isRegularFile(recompiledSignLink)) {
+                return recompiledSignLink;
+            }
+        }
+        return clientJar.resolveSibling(TRANSFORMED_SIGNLINK_JAR);
+    }
+
+    private static String detectSignLinkClassName(Path signlinkJar) throws IOException {
+        if (!Files.isRegularFile(signlinkJar)) {
+            return "et";
+        }
+        try (JarFile jar = new JarFile(signlinkJar.toFile())) {
+            if (jar.getJarEntry("SignLink.class") != null) {
+                return "SignLink";
+            }
+        }
+        return "et";
+    }
+
+    private static Set<String> detectSharedSignLinkAbiClasses(Path signlinkJar,
+            String signLinkClassName) {
+        if ("SignLink".equals(signLinkClassName)) {
+            return MAPPED_SIGNLINK_ABI_CLASSES;
+        }
+        Set<String> names = new LinkedHashSet<>(SHARED_SIGNLINK_ABI_CLASSES);
+        if (Files.isRegularFile(signlinkJar)) {
+            names.add(signLinkClassName);
+        }
+        return Set.copyOf(names);
+    }
+
+    private static void cleanDirectory(Path directory) throws IOException {
+        if (Files.exists(directory)) {
+            try (Stream<Path> walk = Files.walk(directory)) {
+                List<Path> paths = walk.sorted(Comparator.reverseOrder()).toList();
+                for (Path path : paths) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+        Files.createDirectories(directory);
     }
 
     private static Consumer<String> createClientNativeLoader(
@@ -360,11 +625,13 @@ public final class PipelineRunner {
                 + ".class";
 
         private final ClassLoader signlinkLoader;
+        private final Set<String> sharedSignLinkAbiClasses;
 
         private IsolatedClientClassLoader(URL[] urls, ClassLoader parent,
-                ClassLoader signlinkLoader) {
+                ClassLoader signlinkLoader, Set<String> sharedSignLinkAbiClasses) {
             super("open592-client", urls, parent);
             this.signlinkLoader = signlinkLoader;
+            this.sharedSignLinkAbiClasses = Set.copyOf(sharedSignLinkAbiClasses);
         }
 
         @Override
@@ -375,7 +642,7 @@ public final class PipelineRunner {
                     if (NATIVE_BRIDGE_NAME.equals(name)) {
                         loaded = defineNativeBridge();
                     } else if (this.signlinkLoader != null
-                            && SHARED_SIGNLINK_ABI_CLASSES.contains(name)) {
+                            && this.sharedSignLinkAbiClasses.contains(name)) {
                         loaded = this.signlinkLoader.loadClass(name);
                     } else {
                         loaded = super.loadClass(name, false);

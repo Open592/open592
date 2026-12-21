@@ -59,6 +59,18 @@ client-build *args:
 client-decompile *args:
     node scripts/client.ts decompile {{ args }}
 
+# Deobfuscate, remap, and emit clean revision 592 Java sources with Javadoc.
+client-deob *args:
+    node scripts/client.ts deob {{ args }}
+
+# Run the full Stage 0-6 deobfuscation, decompilation, and JDK 27 recompilation pipeline.
+client-recompile *args:
+    node scripts/client.ts recompile {{ args }}
+
+# Validate revision 592 YAML mappings against bytecode and NativeAbiGuard rules.
+client-validate-mappings *args:
+    node scripts/client.ts validate-mappings {{ args }}
+
 # Build and launch the revision 592 desktop client on JDK 27.
 client-run *args:
     node scripts/client.ts run {{ args }}

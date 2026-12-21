@@ -1,14 +1,18 @@
 package org.open592.pipeline.decompile;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,7 +28,10 @@ import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.ClassEntry;
 import org.open592.pipeline.model.ClassPath;
 import org.open592.pipeline.model.Library;
+import org.open592.runtime.applet.CompatApplet;
 import org.open592.runtime.logging.Logger;
+import org.open592.runtime.pack200.Pack200Archive;
+import org.open592.runtime.platform.HostPlatform;
 
 /**
  * Stage 4 decompiler executing pinned Vineflower 1.12.0 directly over in-memory transformed
@@ -105,8 +112,10 @@ public final class VineflowerDecompiler {
 
         long startNanos = System.nanoTime();
         AtomicInteger errorCounter = new AtomicInteger();
+        List<String> errorMessages = Collections.synchronizedList(new ArrayList<>());
         DirectorySourceSaver saver = new DirectorySourceSaver(normalizedOut);
-        BridgedFernflowerLogger vfLogger = new BridgedFernflowerLogger(this.logger, errorCounter);
+        BridgedFernflowerLogger vfLogger = new BridgedFernflowerLogger(this.logger, errorCounter,
+                errorMessages);
 
         Fernflower engine = new Fernflower(saver, options.toVineflowerPreferences(), vfLogger);
         try {
@@ -115,6 +124,7 @@ public final class VineflowerDecompiler {
                 engine.addLibrary(new InMemoryContextSource(library.name() + "-context",
                         contextLibraryClasses));
             }
+            addRuntimeContextLibraries(engine, this.logger);
             engine.decompileContext();
         } finally {
             engine.clearContext();
@@ -130,6 +140,37 @@ public final class VineflowerDecompiler {
         }
         return new DecompileResult(normalizedOut, emittedFiles.size(), errorCounter.get(),
                 emittedFiles, durationMillis);
+    }
+
+    private static void addRuntimeContextLibraries(Fernflower engine, Logger logger) {
+        Set<File> locations = new LinkedHashSet<>();
+        addCodeSourceFile(CompatApplet.class, locations, logger);
+        addCodeSourceFile(HostPlatform.class, locations, logger);
+        addCodeSourceFile(Logger.class, locations, logger);
+        addCodeSourceFile(Pack200Archive.class, locations, logger);
+        for (File location : locations) {
+            if (location.exists()) {
+                engine.addLibrary(location);
+            }
+        }
+    }
+
+    private static void addCodeSourceFile(Class<?> type, Set<File> locations, Logger logger) {
+        CodeSource codeSource = type.getProtectionDomain().getCodeSource();
+        if (codeSource == null || codeSource.getLocation() == null) {
+            return;
+        }
+        try {
+            locations.add(Path.of(codeSource.getLocation().toURI()).toAbsolutePath().normalize()
+                    .toFile());
+        } catch (URISyntaxException | IllegalArgumentException exception) {
+            if (logger != null) {
+                logger.warn("decompile.context.unresolved",
+                        "Skipped non-filesystem runtime context location during decompilation.",
+                        Map.of("type", type.getName(), "reason",
+                                exception.getMessage() != null ? exception.getMessage() : ""));
+            }
+        }
     }
 
     private static final class InMemoryContextSource implements IContextSource {
@@ -280,10 +321,13 @@ public final class VineflowerDecompiler {
 
         private final Logger logger;
         private final AtomicInteger errors;
+        private final List<String> errorMessages;
 
-        private BridgedFernflowerLogger(Logger logger, AtomicInteger errors) {
+        private BridgedFernflowerLogger(Logger logger, AtomicInteger errors,
+                List<String> errorMessages) {
             this.logger = logger;
             this.errors = errors;
+            this.errorMessages = errorMessages;
         }
 
         @Override
@@ -295,6 +339,7 @@ public final class VineflowerDecompiler {
         public void writeMessage(String message, Severity severity, Throwable throwable) {
             if (severity == Severity.ERROR) {
                 this.errors.incrementAndGet();
+                this.errorMessages.add(throwable != null ? message + ": " + throwable : message);
                 if (this.logger != null) {
                     this.logger.error("decompile.vineflower.error", message, throwable, Map.of());
                 }

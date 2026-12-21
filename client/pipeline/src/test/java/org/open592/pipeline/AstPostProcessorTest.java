@@ -1,0 +1,165 @@
+package org.open592.pipeline;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.open592.pipeline.ast.AstPostProcessor;
+import org.open592.pipeline.decompile.CompileResult;
+import org.open592.pipeline.decompile.SourceCompiler;
+import org.open592.pipeline.mapping.MappingSet;
+import org.open592.pipeline.model.BytecodeModel;
+
+/**
+ * Unit tests for Stage 5 {@link AstPostProcessor} verifying non-Javadoc comment stripping, Javadoc
+ * injection with provenance, overload matching, and JDK 27 compile-readiness.
+ */
+public final class AstPostProcessorTest {
+
+    /**
+     * Strips inline and block comments from emitted Java source, injects mapped Javadoc comments,
+     * and verifies the result compiles cleanly with {@code javac --release 27}.
+     *
+     * @param tempDir temporary test workspace
+     * @throws Exception if file I/O or compilation fails
+     */
+    @Test
+    public void stripsNonDocCommentsInjectsJavadocAndCompiles(@TempDir Path tempDir)
+            throws Exception {
+        Path srcDir = Files.createDirectories(tempDir.resolve("src"));
+        Path classesDir = tempDir.resolve("classes");
+        Files.writeString(srcDir.resolve("PacketSample.java"), """
+                // Decompiler banner comment
+                public final class PacketSample {
+                    /* Synthetic field comment */
+                    public int pos;
+
+                    public int g1() {
+                        // inline comment inside method
+                        return this.pos++;
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+
+        MappingSet mappings = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putClass("iv", "PacketSample", "nxt:jagex3/Packet", "Byte buffer packet codec.")
+                .putField(new MappingSet.FieldMapping("iv", "rb", "I", "pos", "nxt:jagex3/Packet",
+                        "Current cursor position."))
+                .putMethod(new MappingSet.MethodMapping("iv", "a", "()I", "g1", Map.of(),
+                        "nxt:jagex3/Packet", "Reads an unsigned byte."))
+                .build();
+
+        AstPostProcessor processor = new AstPostProcessor();
+        AstPostProcessor.ProcessReport report = processor.processDirectory(srcDir, mappings);
+        assertEquals(1, report.filesProcessed());
+        assertEquals(1, report.filesModified());
+        assertEquals(3, report.commentsStripped());
+        assertEquals(3, report.javadocsInjected());
+        assertTrue(report.parseFailures().isEmpty());
+
+        String output = Files.readString(srcDir.resolve("PacketSample.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(output.contains("// Decompiler banner comment"));
+        assertFalse(output.contains("/* Synthetic field comment */"));
+        assertFalse(output.contains("// inline comment inside method"));
+        assertTrue(output.contains("Byte buffer packet codec."));
+        assertTrue(output.contains("Current cursor position."));
+        assertTrue(output.contains("Reads an unsigned byte."));
+        assertTrue(output.contains("nxt:jagex3/Packet"));
+
+        CompileResult compile = new SourceCompiler(null).compileDirectory(srcDir, classesDir,
+                List.of());
+        assertTrue(compile.success(), () -> "Compile errors: " + compile.diagnostics());
+    }
+
+    /**
+     * Widens narrow {@code byte}/{@code short} local variables mutated by compound assignments or
+     * increment operators back to {@code int} so JLS implicit narrowing cannot corrupt 32-bit
+     * bytecode loops.
+     */
+    @Test
+    public void widensCompoundMutatedByteAndShortLocalsToInt() {
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource("""
+                final class HashCapacitySample {
+                    static int capacity(int target) {
+                        byte cap = 1;
+                        while (target >= cap) {
+                            cap <<= 1;
+                        }
+                        byte unchanged = 5;
+                        return cap + unchanged;
+                    }
+                }
+                """, null);
+
+        assertTrue(output.contains("int cap = 1;"), () -> "Expected int cap in:\n" + output);
+        assertTrue(output.contains("byte unchanged = 5;"),
+                () -> "Expected unmutated byte unchanged in:\n" + output);
+    }
+
+    /**
+     * Unwraps fabricated narrow casts on literal-initialized {@code byte}/{@code short} local
+     * variables that are not stored into narrow sinks (such as Huffman/Vorbis tree indices).
+     */
+    @Test
+    public void unwrapsFabricatedNarrowCastLocalsToInt() {
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource("""
+                final class TreeWalkSample {
+                    int[] tree = new int[2048];
+                    int walk(boolean bit) {
+                        byte index = 0;
+                        while (this.tree[index] >= 0) {
+                            index = (byte) (bit ? this.tree[index] : index + 1);
+                        }
+                        return ~this.tree[index];
+                    }
+                }
+                """, null);
+
+        assertTrue(output.contains("int index = 0;"), () -> "Expected int index in:\n" + output);
+        assertFalse(output.contains("(byte)"),
+                () -> "Expected fabricated (byte) cast removed in:\n" + output);
+    }
+
+    /**
+     * Unwraps fabricated narrow casts stored into {@code int[]} arrays while preserving genuine
+     * narrow locals stored into {@code byte[]} arrays.
+     */
+    @Test
+    public void distinguishesWideIntArrayTargetsFromNarrowByteArraySinks() {
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource("""
+                final class GroundTextureSample {
+                    void populate(boolean flag, int texA, int texB) {
+                        int[] textures = new int[4];
+                        byte texId = -1;
+                        if (flag) {
+                            texId = (byte) (texA > 0 ? texA : texB);
+                        }
+                        textures[0] = texId;
+                        byte[] raw = new byte[4];
+                        byte delta = 0;
+                        for (int i = 0; i < 4; i++) {
+                            delta += 1;
+                            raw[i] = delta;
+                        }
+                    }
+                }
+                """, null);
+
+        assertTrue(output.contains("int texId = -1;"), () -> "Expected int texId in:\n" + output);
+        assertFalse(output.contains("(byte)"),
+                () -> "Expected fabricated (byte) cast removed in:\n" + output);
+        assertTrue(output.contains("byte delta = 0;"),
+                () -> "Expected byte delta preserved for byte[] sink in:\n" + output);
+    }
+}

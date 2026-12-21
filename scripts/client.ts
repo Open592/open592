@@ -33,11 +33,30 @@ function ensureStagedNatives(repoRoot: string): string {
   return distDir;
 }
 
+function resolveDefaultOutDir(
+  clientDir: string,
+  command: string,
+  forwardArgs: readonly string[],
+): string | undefined {
+  if (command === "decompile" || command === "deob") {
+    return path.join(clientDir, "build", "open592-sources");
+  }
+  if (command === "recompile" || (command === "run" && hasFlag(forwardArgs, "--recompiled"))) {
+    return path.join(clientDir, "build", "open592-recompiled");
+  }
+  if (command === "build" || command === "run") {
+    return path.join(clientDir, "build", "open592-client");
+  }
+  return undefined;
+}
+
 /** Installs and invokes the JDK 27 Open592 client pipeline CLI with workspace defaults. */
 export function runClientPipeline(rawArgs: readonly string[]): void {
   const command = rawArgs[0];
   if (command === undefined || command.trim().length === 0) {
-    throw new Error("Usage: node scripts/client.ts <verify|decompile|build|run> [options]");
+    throw new Error(
+      "Usage: node scripts/client.ts <verify|decompile|deob|recompile|validate-mappings|build|run> [options]",
+    );
   }
 
   const repoRoot = resolveRepoRoot();
@@ -50,15 +69,19 @@ export function runClientPipeline(rawArgs: readonly string[]): void {
     forwardArgs.push("--nonfree", resolveDefaultNonfreeDir(repoRoot));
   }
 
-  if (
-    (command === "build" || command === "decompile" || command === "run") &&
-    !hasFlag(forwardArgs, "--out")
-  ) {
-    const defaultOut =
-      command === "decompile"
-        ? path.join(clientDir, "build", "open592-sources")
-        : path.join(clientDir, "build", "open592-client");
+  const defaultOut = resolveDefaultOutDir(clientDir, command, forwardArgs);
+  if (defaultOut !== undefined && !hasFlag(forwardArgs, "--out")) {
     forwardArgs.push("--out", defaultOut);
+  }
+
+  const needsMappings =
+    command === "deob" ||
+    command === "recompile" ||
+    command === "validate-mappings" ||
+    (command === "run" && hasFlag(forwardArgs, "--recompiled"));
+  const defaultMappingsDir = path.join(clientDir, "mappings");
+  if (needsMappings && !hasFlag(forwardArgs, "--mappings") && existsSync(defaultMappingsDir)) {
+    forwardArgs.push("--mappings", defaultMappingsDir);
   }
 
   if (command === "run" && !hasFlag(forwardArgs, "--natives")) {

@@ -21,4 +21,9 @@ dependencies {
     implementation("org.ow2.asm:asm-util:9.11.1")
     implementation("org.vineflower:vineflower:1.12.0")
     implementation("com.github.javaparser:javaparser-core:3.29.0")
+    implementation("org.yaml:snakeyaml:2.4")
+}
+
+tasks.named<Test>("test") {
+    maxHeapSize = "2g"
 }

@@ -1,0 +1,32 @@
+library: signlink
+classes:
+  et:
+    name: SignLink
+    provenance: 592:signlink-abi
+    doc: Isolated platform service worker thread handling cache files, sockets, threads, display modes, and native libraries.
+  f:
+    name: SignLinkCursorHelper
+    provenance: 592:signlink-helper
+    doc: AWT Robot and custom-cursor helper instantiated by SignLink for hardware cursor management.
+  g:
+    name: SignLinkDisplayMode
+    provenance: 592:signlink-helper
+    doc: Fullscreen GraphicsDevice and DisplayMode manager used by SignLink.
+  of:
+    name: MonotonicClock
+    provenance: nxt:libs/oldscape/jagex3/safetime
+    doc: Synchronized monotonic millisecond clock preventing backward wall-clock drift.
+  qn:
+    name: AudioPlayer
+    provenance: 592:signlink-abi
+    doc: PCM audio output contract implemented by SignLink's Java Sound mixer adapter.
+  qt:
+    name: SignLinkTask
+    provenance: 592:signlink-abi
+    doc: Asynchronous SignLink request node tracking opcode, payload, completion state, and result value.
+  rp:
+    name: BufferedFile
+    provenance: 592:signlink-abi
+    doc: Bounded RandomAccessFile wrapper backing cache dat2/idx files and preferences.
+fields: {}
+methods: {}

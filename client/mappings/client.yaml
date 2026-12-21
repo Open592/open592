@@ -1,0 +1,268 @@
+library: client
+classes:
+  ac:
+    name: SecondaryLinkable
+    provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
+    doc: Dual-linked intrusive node extending Linkable for secondary cache and LRU queue membership.
+  ah:
+    name: ParticleEffectorType
+    provenance: 592:crossref/archive27-group1
+    doc: Particle effector configuration definition decoded from JS5 archive 27 group 1.
+  al:
+    name: BufferedSocket
+    provenance: nxt:libs/oldscape/jagex3/BufferedSocket
+    doc: Asynchronous buffered TCP socket wrapper with a dedicated background writer thread.
+  bg:
+    name: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound server-to-client packet descriptor pairing revision 592 opcode IDs with wire sizes.
+  client:
+    name: client
+    provenance: 592:entry-point
+    doc: Main revision 592 game client entry point extending GameShell. Binary name pinned.
+  cw:
+    name: IsaacPacket
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Packet subclass adding ISAAC stream-cipher opcode masking and bit-level stream access.
+  dp:
+    name: Isaac
+    provenance: nxt:libs/oldscape/jagex3/Isaac
+    doc: ISAAC cryptographic pseudorandom number generator used to mask packet opcodes.
+  du:
+    name: SeqTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Cache loader and lookup table for SeqType animation sequence definitions (JS5 archive 20).
+  et:
+    name: SignLink
+    provenance: 592:signlink-abi
+    doc: Platform service worker thread handling sockets, cache files, threads, audio, and native loading.
+  fa:
+    name: SoftLruHashTable
+    provenance: nxt:libs/oldscape/jagex3/datastructure/LRUCache
+    doc: Soft-reference-backed LRU cache pairing a HashTable with a SecondaryLinkedList queue.
+  fd:
+    name: OpenGLToolkit
+    provenance: 592:crossref/toolkit-opengl
+    doc: Hardware-accelerated OpenGL 2.1 graphics toolkit backed by jaggl JNI bindings.
+  fn:
+    name: CursorType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/CursorType
+    doc: Custom mouse cursor configuration definition decoded from JS5 archive 2 group 33.
+  fs:
+    name: Js5
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5
+    doc: JS5 archive accessor managing group/file unpacking, hash lookups, and memory caching.
+  gk:
+    name: LocalizedText
+    provenance: nxt:libs/constants/Language
+    doc: Localized UI message table holding English, German, French, and Portuguese translations.
+  hn:
+    name: BrowserBridge
+    provenance: 592:crossref/browser-bridge
+    doc: Static bridge forwarding browser JavaScript calls (zap, unzap, loggedout, resizing) to HostBrowserBridge.
+  hv:
+    name: QuestType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: Quest metadata and requirement definition decoded from JS5 archive 2 group 35.
+  ib:
+    name: HashTable
+    provenance: nxt:libs/oldscape/jagex3/datastructure/HashTable
+    doc: Open-chaining intrusive hash table indexing Linkable nodes by 64-bit keys.
+  in:
+    name: IdkTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Cache loader and lookup table for IdkType character-customisation kit definitions.
+  is:
+    name: FloType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/FloType
+    doc: Floor overlay configuration definition decoded from JS5 archive 2 group 4.
+  iv:
+    name: Packet
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Byte buffer supporting big-endian, little-endian, alt-order, smart, CP1252 string, XTEA (tinyKey), and RSA codecs.
+  jg:
+    name: BillboardType
+    provenance: 592:crossref/archive29-group0
+    doc: Particle billboard configuration definition decoded from JS5 archive 29 group 0.
+  jq:
+    name: RawModel
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Unlit raw 3D model mesh decoded from JS5 archive 7 prior to toolkit lighting and upload.
+  jv:
+    name: ParticleEmitterType
+    provenance: 592:crossref/archive27-group0
+    doc: Particle emitter configuration definition decoded from JS5 archive 27 group 0.
+  kb:
+    name: FloTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/FloType
+    doc: Cache loader and lookup table for FloType floor overlay definitions.
+  ki:
+    name: VarBitType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/VarBitType
+    doc: Bit-range view definition mapping a packed slice of a player variable (varp) from JS5 archive 22.
+  lh:
+    name: PlayerEntity
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: World player entity extending PathingEntity with appearance, combat level, and display name state.
+  lp:
+    name: SeqType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Animation sequence definition decoded from JS5 archive 20.
+  mp:
+    name: BasType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Base animation set definition (idle, walk, run, turn poses) decoded from JS5 archive 2 group 32.
+  nb:
+    name: MidiTrack
+    provenance: nxt:libs/oldscape/jagex3/midi2/MidiFile
+    doc: Compressed Jagex MIDI track container decoded from JS5 music and jingle archives.
+  nf:
+    name: MapElementType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/MapElementType
+    doc: World map and minimap marker definition (mel) decoded from JS5 archive 2 group 36.
+  nm:
+    name: SpotAnimType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
+    doc: Graphical spot-animation effect definition decoded from JS5 archive 21.
+  o:
+    name: GameShell
+    provenance: nxt:libs/oldscape/jagex3/javapal/GameShell
+    doc: Abstract applet shell managing the 20 ms game-step scheduler, AWT canvas lifecycle, and focus/window events.
+  of:
+    name: MonotonicClock
+    provenance: nxt:libs/oldscape/jagex3/safetime
+    doc: Monotonic millisecond clock preventing backward wall-clock jumps in the 20 ms game loop.
+  oi:
+    name: Js5ResourceProvider
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
+    doc: Abstract provider supplying JS5 index tables and archive groups from disk or network queues.
+  ot:
+    name: MidiParser
+    provenance: nxt:libs/oldscape/jagex3/midi2/MidiParser
+    doc: Multi-track MIDI event stream parser tracking delta times and per-track playback cursors.
+  pd:
+    name: IdkType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Identikit character-customisation part definition decoded from JS5 archive 2 group 3.
+  pu:
+    name: LightType
+    provenance: 592:crossref/archive2-group31
+    doc: Dynamic scene light definition decoded from JS5 archive 2 group 31.
+  qa:
+    name: qa
+    provenance: 592:sw3d-abi
+    doc: Native sw3d software 3D toolkit implementation. Binary name and 4 JNI callbacks pinned by sw3d ABI.
+  qj:
+    name: SpotAnimTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
+    doc: Cache loader and lookup table for SpotAnimType definitions (JS5 archive 21).
+  qn:
+    name: AudioPlayer
+    provenance: 592:signlink-abi
+    doc: SignLink PCM audio output interface feeding signed 16-bit little-endian samples to Java Sound.
+  qt:
+    name: SignLinkTask
+    provenance: 592:signlink-abi
+    doc: Asynchronous request handle submitted to SignLink carrying request type, arguments, status, and result.
+  qv:
+    name: SafeModeRasterizer
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java software 3D triangle rasterizer backing Safe Mode (toolkit 0).
+  r:
+    name: PathingEntity
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Shared abstract superclass for PlayerEntity and NpcEntity managing routes, facing, animations, and hitmarks.
+  rd:
+    name: LocType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/LocType
+    doc: World scenery object (loc) configuration definition decoded from JS5 archive 16.
+  ro:
+    name: ObjTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/ObjType
+    doc: Cache loader and lookup table for ObjType item definitions (JS5 archive 19).
+  rp:
+    name: BufferedFile
+    provenance: 592:signlink-abi
+    doc: Bounded RandomAccessFile wrapper used for main_file_cache and preference storage.
+  rs:
+    name: NpcEntity
+    provenance: nxt:libs/game/runetek5/scene/entities/NPCEntity
+    doc: World NPC entity extending PathingEntity and referencing its NpcType definition.
+  rt:
+    name: Js5Index
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
+    doc: Decoded JS5 archive reference table storing group/file IDs, CRCs, versions, and name hashes.
+  rv:
+    name: ObjType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/ObjType
+    doc: Item (obj) configuration definition decoded from JS5 archive 19.
+  sl:
+    name: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound client-to-server packet descriptor pairing revision 592 opcode IDs with wire sizes.
+  t:
+    name: t
+    provenance: 592:sw3d-abi
+    doc: Abstract lit 3D Model base class. Binary name pinned by sw3d native method descriptors.
+  ta:
+    name: ta
+    provenance: 592:sw3d-abi
+    doc: Abstract Terrain/Floor base class. Binary name pinned by sw3d native method descriptors.
+  tn:
+    name: SecondaryLinkedList
+    provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
+    doc: Intrusive circular doubly-linked list over SecondaryLinkable nodes.
+  uk:
+    name: NpcTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/NPCType
+    doc: Cache loader and lookup table for NpcType definitions (JS5 archive 18).
+  uu:
+    name: Component
+    provenance: nxt:libs/ui/Component
+    doc: Interface component definition holding layout bounds, visual properties, and CS2 event hooks.
+  vn:
+    name: Js5NetQueue
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
+    doc: Network queue multiplexing urgent and prefetch JS5 cache download requests over BufferedSocket.
+  vu:
+    name: Linkable
+    provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
+    doc: Intrusive doubly-linked list node carrying a 64-bit lookup key.
+  wf:
+    name: LocTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/LocType
+    doc: Cache loader and lookup table for LocType scenery definitions (JS5 archive 16).
+  wh:
+    name: NpcType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/NPCType
+    doc: Non-player character (NPC) configuration definition decoded from JS5 archive 18.
+  wj:
+    name: World
+    provenance: nxt:libs/oldscape/jagex3/dash3d/World
+    doc: Active scene terrain and map-square container managing tile flags, heights, and lights.
+  wn:
+    name: MapSquare
+    provenance: nxt:libs/game/runetek5/scene/entities/MapSquare
+    doc: Decoded 64x64 tile map-square subclass extending World with landscape and loc placement logic.
+  ya:
+    name: ya
+    provenance: 592:sw3d-abi
+    doc: Abstract graphics Toolkit base class implemented by Safe Mode, sw3d (qa), and OpenGLToolkit (fd). Binary name pinned by sw3d native method descriptors.
+fields:
+  ed.L Ljava/math/BigInteger;:
+    name: rsaExponent
+    provenance: 592:protocol/rsa
+    doc: RSA public exponent used to encrypt revision 592 login payloads.
+  iv.rb I:
+    name: pos
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Current read/write byte cursor inside the Packet backing array.
+  iv.z [B:
+    name: data
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Backing byte array holding Packet wire bytes.
+  pn.g Ljava/math/BigInteger;:
+    name: rsaModulus
+    provenance: 592:protocol/rsa
+    doc: RSA public modulus used to encrypt revision 592 login payloads.
+methods: {}
