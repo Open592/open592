@@ -1,8 +1,15 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { glob } from "node:fs/promises";
 import path from "node:path";
 
 import { resolveRepoRoot } from "./lib/proc.ts";
+
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+const VERSIONED_PACKAGE_MANIFESTS = [
+  "package.json",
+  "packages/logging/package.json",
+  "server/package.json",
+] as const;
 
 /** Violation reported by the repository policy linter. */
 export interface RepoPolicyViolation {
@@ -119,10 +126,60 @@ async function checkCmakeFiles(repoRoot: string): Promise<readonly RepoPolicyVio
   return violations;
 }
 
+function checkVersionSync(repoRoot: string): readonly RepoPolicyViolation[] {
+  const violations: RepoPolicyViolation[] = [];
+  const versionPath = path.join(repoRoot, "VERSION");
+  if (!existsSync(versionPath)) {
+    violations.push({
+      file: "VERSION",
+      line: 1,
+      message: "Root VERSION file is required as the single source of truth for project version.",
+    });
+    return violations;
+  }
+  const rawVersion = readFileSync(versionPath, "utf8");
+  if (rawVersion.includes("\r")) {
+    violations.push({
+      file: "VERSION",
+      line: 1,
+      message: "CRLF line ending is forbidden in VERSION.",
+    });
+  }
+  const version = rawVersion.trim();
+  if (!SEMVER_PATTERN.test(version)) {
+    violations.push({
+      file: "VERSION",
+      line: 1,
+      message: `VERSION must be a valid semantic version (found '${version}').`,
+    });
+    return violations;
+  }
+
+  for (const manifestRel of VERSIONED_PACKAGE_MANIFESTS) {
+    const manifestPath = path.join(repoRoot, manifestRel);
+    if (!existsSync(manifestPath)) {
+      continue;
+    }
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const pkgVersion: unknown =
+      typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "version") : undefined;
+    if (pkgVersion !== version) {
+      violations.push({
+        file: manifestRel,
+        line: 1,
+        message: `Package version '${String(pkgVersion)}' must match root VERSION '${version}'.`,
+      });
+    }
+  }
+
+  return violations;
+}
+
 /** Verifies cross-repository conventions including justfile docs, CMake hygiene, and LF endings. */
 export async function lintRepositoryPolicies(): Promise<void> {
   const repoRoot = resolveRepoRoot();
   const violations: RepoPolicyViolation[] = [
+    ...checkVersionSync(repoRoot),
     ...checkJustfile(repoRoot),
     ...(await checkDocs(repoRoot)),
     ...(await checkCmakeFiles(repoRoot)),

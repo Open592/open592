@@ -13,13 +13,15 @@ val errorProneVersion = "2.54.0"
 val junitBomVersion = "6.1.3"
 val archUnitVersion = "1.5.1"
 
+val projectVersion = rootProject.file("../VERSION").readText().trim()
+
 subprojects {
     if (project.subprojects.isNotEmpty()) {
         return@subprojects
     }
 
     group = "org.open592"
-    version = "0.1.0-SNAPSHOT"
+    version = projectVersion
 
     apply(plugin = "java-library")
     apply(plugin = "checkstyle")
