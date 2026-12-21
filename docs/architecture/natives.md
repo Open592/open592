@@ -29,13 +29,13 @@ CMake selects the active platform files at configure time via `open592_add_platf
 
 Revision 592 originally depended on 32-bit Windows native libraries. Open592 replaces them with clean-room 64-bit C++23 libraries:
 
-| Tier              | Library          | JNI Surface               | Status & Platform Backend                                                                                                          |
-| ----------------- | ---------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Tier 0            | _(None)_         | Pure Java (`toolkit 0`)   | Active — Safe Mode software rasterizer; runs immediately on all targets                                                            |
-| Tier 1            | `jagmisc`        | 6 methods                 | Implemented & verified on Windows 11 x64 — monotonic time, physical RAM (`win32`, `linux`, `macos`), ICMP ping, NDJSON logging     |
-| Tier 1            | `jaggl`          | 175 methods               | Implemented & verified live on Windows 11 x64 — OpenGL 1.2–2.1 + `NativeHeap` + JAWT (`win32` WGL, `linux` GLX, `macos` CALayer)   |
-| Tier 1 (optional) | `browsercontrol` | 4 methods                 | Planned — viewer advert container capability stub                                                                                  |
-| Tier 2            | `sw3d`           | 182 methods + 4 callbacks | Planned — Standard Detail software 3D rasterizer (`toolkit 2`), tracked separately so it never blocks Safe Mode or OpenGL gameplay |
+| Tier              | Library          | JNI Surface               | Status & Platform Backend                                                                                                                                     |
+| ----------------- | ---------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tier 0            | _(None)_         | Pure Java (`toolkit 0`)   | Active — Safe Mode software rasterizer; runs immediately on all targets                                                                                       |
+| Tier 1            | `jagmisc`        | 6 methods                 | Implemented & verified on Windows 11 x64 — monotonic time, physical RAM (`win32`, `linux`, `macos`), ICMP ping, NDJSON logging                                |
+| Tier 1            | `jaggl`          | 175 methods               | Implemented & verified live on Windows 11 x64 — OpenGL 1.2–2.1 + `NativeHeap` + JAWT (`win32` WGL, `linux` GLX, `macos` CALayer)                              |
+| Tier 1 (optional) | `browsercontrol` | 4 methods                 | Planned — viewer advert container capability stub                                                                                                             |
+| Tier 2            | `sw3d`           | 182 methods + 4 callbacks | Implemented & verified live on Windows 11 x64 — Standard Detail software 3D rasterizer (`toolkit 2`), 14 JNI classes + 4 `qa` callbacks, JAWT GDI/X11/CALayer |
 
 ## Pointer Safety
 
