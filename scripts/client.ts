@@ -27,7 +27,9 @@ function ensureStagedNatives(repoRoot: string): string {
   const buildDir = path.join(nativesDir, "build");
   const distDir = path.join(buildDir, "dist");
   if (!existsSync(distDir) && existsSync(path.join(nativesDir, "CMakeLists.txt"))) {
-    runCommand("cmake", ["-S", nativesDir, "-B", buildDir], { cwd: repoRoot });
+    runCommand("cmake", ["-S", nativesDir, "-B", buildDir, "-DCMAKE_BUILD_TYPE=Release"], {
+      cwd: repoRoot,
+    });
     runCommand("cmake", ["--build", buildDir, "--config", "Release"], { cwd: repoRoot });
   }
   return distDir;

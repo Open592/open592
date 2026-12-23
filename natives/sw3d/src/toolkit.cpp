@@ -88,7 +88,36 @@ void SoftwareToolkit::set_callbacks(ToolkitCallbacks callbacks) noexcept {
     callbacks_ = std::move(callbacks);
 }
 
+void SoftwareToolkit::register_surface(SoftwareSurface* surface) {
+    if (surface == nullptr) {
+        return;
+    }
+    if (std::find(registered_surfaces_.begin(), registered_surfaces_.end(), surface) ==
+        registered_surfaces_.end()) {
+        registered_surfaces_.push_back(surface);
+    }
+}
+
+void SoftwareToolkit::unregister_surface(SoftwareSurface* surface) noexcept {
+    if (surface == nullptr) {
+        return;
+    }
+    std::erase(registered_surfaces_, surface);
+    if (active_surface_ == surface) {
+        active_surface_ = nullptr;
+    }
+}
+
 void SoftwareToolkit::shutdown() noexcept {
+    if (active_surface_ != nullptr) {
+        active_surface_->release();
+    }
+    for (SoftwareSurface* surface : registered_surfaces_) {
+        if (surface != nullptr) {
+            surface->release();
+        }
+    }
+    registered_surfaces_.clear();
     active_surface_ = nullptr;
     active_heap_ = nullptr;
     std::scoped_lock lock{texture_mutex_};

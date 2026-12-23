@@ -643,9 +643,11 @@ JNIEXPORT void JNICALL Java_za_r(JNIEnv* env, jobject self, jobject qa_obj, jobj
     auto* old_peer = read_peer<SurfacePeer>(env, self, PeerKind::Za);
     if (old_peer != nullptr) {
         write_peer<SurfacePeer>(env, self, PeerKind::Za, nullptr);
-        if (auto tk = old_peer->toolkit_weak.lock();
-            tk != nullptr && tk->active_surface() == old_peer->surface.get()) {
-            tk->bind_surface(nullptr);
+        if (auto tk = old_peer->toolkit_weak.lock(); tk != nullptr) {
+            tk->unregister_surface(old_peer->surface.get());
+        }
+        if (old_peer->surface != nullptr) {
+            old_peer->surface->release();
         }
         if (old_peer->canvas_ref != nullptr) {
             env->DeleteWeakGlobalRef(old_peer->canvas_ref);
@@ -662,6 +664,9 @@ JNIEXPORT void JNICALL Java_za_r(JNIEnv* env, jobject self, jobject qa_obj, jobj
     }
     peer->surface = std::make_unique<SoftwareSurface>(width, height,
                                                       create_platform_presenter(std::move(logger)));
+    if (tk_peer != nullptr && tk_peer->toolkit != nullptr) {
+        tk_peer->toolkit->register_surface(peer->surface.get());
+    }
     if (canvas != nullptr) {
         peer->canvas_ref = env->NewWeakGlobalRef(canvas);
     }
@@ -722,9 +727,8 @@ JNIEXPORT void JNICALL Java_za_ca(JNIEnv* env, jobject self) {
         return;
     }
     write_peer<SurfacePeer>(env, self, PeerKind::Za, nullptr);
-    if (auto tk = peer->toolkit_weak.lock();
-        tk != nullptr && tk->active_surface() == peer->surface.get()) {
-        tk->bind_surface(nullptr);
+    if (auto tk = peer->toolkit_weak.lock(); tk != nullptr) {
+        tk->unregister_surface(peer->surface.get());
     }
     if (peer->surface != nullptr) {
         peer->surface->release();

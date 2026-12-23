@@ -170,6 +170,12 @@ class SoftwareToolkit final {
     /** Shuts down toolkit state (called from {@code qa.FA()}). */
     void shutdown() noexcept;
 
+    /** Registers a surface owned by this toolkit so shutdown releases its presenter. */
+    void register_surface(SoftwareSurface* surface);
+
+    /** Unregisters a previously registered surface prior to destruction. */
+    void unregister_surface(SoftwareSurface* surface) noexcept;
+
     /** Binds or unbinds the active render target {@link SoftwareSurface}. */
     void bind_surface(SoftwareSurface* surface) noexcept;
 
@@ -522,6 +528,7 @@ class SoftwareToolkit final {
 
     std::int32_t last_texture_tick_ = 0;
     mutable std::mutex texture_mutex_;
+    std::vector<SoftwareSurface*> registered_surfaces_;
     std::unordered_map<std::int16_t, TextureMaterial> textures_;
     std::vector<ActivePointLight> point_lights_;
 

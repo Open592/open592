@@ -28,6 +28,10 @@ struct NativeSurfaceTarget final {
     std::uintptr_t device = 0U;
     /** Optional surface layers host pointer ({@code id<JAWT_SurfaceLayers>} on macOS). */
     std::uintptr_t layer_host = 0U;
+    /** Horizontal offset of the canvas relative to the window content area in logical pixels. */
+    std::int32_t x = 0;
+    /** Vertical offset of the canvas relative to the window content area in logical pixels. */
+    std::int32_t y = 0;
     /** Native drawable width in pixels as reported by JAWT. */
     std::int32_t width = 0;
     /** Native drawable height in pixels as reported by JAWT. */

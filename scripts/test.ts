@@ -18,7 +18,9 @@ export function runTests(): void {
   const nativesDir = path.join(repoRoot, "natives");
   if (existsSync(path.join(nativesDir, "CMakeLists.txt"))) {
     const buildDir = path.join(nativesDir, "build");
-    runCommand("cmake", ["-S", nativesDir, "-B", buildDir], { cwd: repoRoot });
+    runCommand("cmake", ["-S", nativesDir, "-B", buildDir, "-DCMAKE_BUILD_TYPE=Release"], {
+      cwd: repoRoot,
+    });
     runCommand("cmake", ["--build", buildDir, "--config", "Release"], { cwd: repoRoot });
     runCommand("ctest", ["--test-dir", buildDir, "-C", "Release", "--output-on-failure"], {
       cwd: repoRoot,
