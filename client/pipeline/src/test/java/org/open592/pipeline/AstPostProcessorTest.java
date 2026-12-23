@@ -162,4 +162,53 @@ public final class AstPostProcessorTest {
         assertTrue(output.contains("byte delta = 0;"),
                 () -> "Expected byte delta preserved for byte[] sink in:\n" + output);
     }
+
+    /**
+     * Injects Javadocs onto overloaded constructors ({@code <init>}) by exact parameter type and
+     * onto methods whose dummy parameters were removed or reordered in Stage 3.
+     */
+    @Test
+    public void injectsJavadocsOnOverloadedConstructorsAndDummyStrippedMethods() {
+        MappingSet mappings = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putClass("ni", "Packet", "nxt:jagex3/Packet", "Byte packet buffer.")
+                .putMethod(new MappingSet.MethodMapping("ni", "<init>", "(I)V", "<init>", "",
+                        Map.of(0, "capacity"), List.of(), "nxt:jagex3/Packet",
+                        "Allocates a Packet with the requested capacity."))
+                .putMethod(new MappingSet.MethodMapping("ni", "<init>", "([B)V", "<init>", "",
+                        Map.of(0, "data"), List.of(), "nxt:jagex3/Packet",
+                        "Wraps an existing backing byte array."))
+                .putMethod(new MappingSet.MethodMapping("ni", "g", "(B)I", "g2", "", Map.of(),
+                        List.of(), "nxt:jagex3/Packet", "Reads an unsigned big-endian 16-bit int."))
+                .putMethod(new MappingSet.MethodMapping("ni", "a", "(IZ[BI)V", "pArrayBuffer", "",
+                        Map.of(2, "src", 0, "offset", 3, "length"), List.of(2, 0, 3, 1),
+                        "nxt:jagex3/Packet", "Copies a byte slice into the packet buffer."))
+                .build();
+
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource("""
+                final class Packet {
+                    Packet(int capacity) {
+                    }
+
+                    Packet(byte[] data) {
+                    }
+
+                    final int g2() {
+                        return 0;
+                    }
+
+                    final void pArrayBuffer(byte[] src, int offset, int length) {
+                    }
+                }
+                """, mappings);
+
+        assertTrue(output.contains("Allocates a Packet with the requested capacity."),
+                () -> "Missing int ctor Javadoc in:\n" + output);
+        assertTrue(output.contains("Wraps an existing backing byte array."),
+                () -> "Missing byte[] ctor Javadoc in:\n" + output);
+        assertTrue(output.contains("Reads an unsigned big-endian 16-bit int."),
+                () -> "Missing dummy-stripped g2 Javadoc in:\n" + output);
+        assertTrue(output.contains("Copies a byte slice into the packet buffer."),
+                () -> "Missing reordered+stripped pArrayBuffer Javadoc in:\n" + output);
+    }
 }

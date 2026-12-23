@@ -8,12 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.open592.pipeline.decompile.DecompileOptions;
+import org.open592.pipeline.decompile.VineflowerDecompiler;
 import org.open592.pipeline.mapping.MappingHarvester;
 import org.open592.pipeline.mapping.MappingRemapperTransformer;
 import org.open592.pipeline.mapping.MappingRepository;
@@ -356,6 +359,207 @@ public final class MappingEngineTest {
                 .build();
         assertThrows(MappingValidationException.class,
                 () -> new MappingRemapperTransformer(moveInstanceMethod).transform(model.copy(),
+                        TransformContext.defaults()));
+    }
+
+    /**
+     * Verifies constructor ({@code <init>}) and method argument renaming (via
+     * {@code LocalVariableTable} and {@code MethodParameters}), override parameter-name
+     * propagation, and side-effect-safe declarative {@code param_order} permutation on both pure
+     * and side-effecting call sites.
+     *
+     * @param tempDir temporary test directory
+     * @throws Exception if decompilation or reflection invocation fails
+     */
+    @Test
+    public void renamesAndReordersConstructorAndMethodArgumentsPreservingEvaluationOrder(
+            @TempDir Path tempDir) throws Exception {
+        ClassWriter itemCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        itemCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "it", null, "java/lang/Object", null);
+        itemCw.visitField(Opcodes.ACC_PUBLIC, "label", "Ljava/lang/String;", null, null).visitEnd();
+        itemCw.visitField(Opcodes.ACC_PUBLIC, "count", "I", null, null).visitEnd();
+        MethodVisitor ctor = itemCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>",
+                "(ILjava/lang/String;)V", null, null);
+        ctor.visitCode();
+        ctor.visitVarInsn(Opcodes.ALOAD, 0);
+        ctor.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        ctor.visitVarInsn(Opcodes.ALOAD, 0);
+        ctor.visitVarInsn(Opcodes.ALOAD, 2);
+        ctor.visitFieldInsn(Opcodes.PUTFIELD, "it", "label", "Ljava/lang/String;");
+        ctor.visitVarInsn(Opcodes.ALOAD, 0);
+        ctor.visitVarInsn(Opcodes.ILOAD, 1);
+        ctor.visitFieldInsn(Opcodes.PUTFIELD, "it", "count", "I");
+        ctor.visitInsn(Opcodes.RETURN);
+        ctor.visitMaxs(0, 0);
+        ctor.visitEnd();
+        MethodVisitor combine = itemCw.visitMethod(Opcodes.ACC_PUBLIC, "f", "(II)I", null, null);
+        combine.visitCode();
+        combine.visitVarInsn(Opcodes.ILOAD, 1);
+        combine.visitIntInsn(Opcodes.BIPUSH, 10);
+        combine.visitInsn(Opcodes.IMUL);
+        combine.visitVarInsn(Opcodes.ILOAD, 2);
+        combine.visitInsn(Opcodes.IADD);
+        combine.visitInsn(Opcodes.IRETURN);
+        combine.visitMaxs(0, 0);
+        combine.visitEnd();
+        MethodVisitor partial = itemCw.visitMethod(Opcodes.ACC_PUBLIC, "p", "(II)I", null, null);
+        partial.visitCode();
+        partial.visitVarInsn(Opcodes.ILOAD, 1);
+        partial.visitVarInsn(Opcodes.ILOAD, 2);
+        partial.visitInsn(Opcodes.IADD);
+        partial.visitInsn(Opcodes.IRETURN);
+        partial.visitMaxs(0, 0);
+        partial.visitEnd();
+        itemCw.visitEnd();
+
+        ClassWriter callerCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        callerCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "Caller", null, "java/lang/Object", null);
+        callerCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "seq", "I", null, null)
+                .visitEnd();
+        MethodVisitor nextVal = callerCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "next", "()I", null, null);
+        nextVal.visitCode();
+        nextVal.visitFieldInsn(Opcodes.GETSTATIC, "Caller", "seq", "I");
+        nextVal.visitInsn(Opcodes.ICONST_1);
+        nextVal.visitInsn(Opcodes.IADD);
+        nextVal.visitInsn(Opcodes.DUP);
+        nextVal.visitFieldInsn(Opcodes.PUTSTATIC, "Caller", "seq", "I");
+        nextVal.visitInsn(Opcodes.IRETURN);
+        nextVal.visitMaxs(0, 0);
+        nextVal.visitEnd();
+        MethodVisitor runTest = callerCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "runOrdered", "()Ljava/lang/String;", null, null);
+        runTest.visitCode();
+        runTest.visitInsn(Opcodes.ICONST_0);
+        runTest.visitFieldInsn(Opcodes.PUTSTATIC, "Caller", "seq", "I");
+        runTest.visitTypeInsn(Opcodes.NEW, "it");
+        runTest.visitInsn(Opcodes.DUP);
+        runTest.visitIntInsn(Opcodes.BIPUSH, 42);
+        runTest.visitLdcInsn("sword");
+        runTest.visitMethodInsn(Opcodes.INVOKESPECIAL, "it", "<init>", "(ILjava/lang/String;)V",
+                false);
+        runTest.visitVarInsn(Opcodes.ASTORE, 0);
+        runTest.visitVarInsn(Opcodes.ALOAD, 0);
+        runTest.visitMethodInsn(Opcodes.INVOKESTATIC, "Caller", "next", "()I", false);
+        runTest.visitMethodInsn(Opcodes.INVOKESTATIC, "Caller", "next", "()I", false);
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "it", "f", "(II)I", false);
+        runTest.visitVarInsn(Opcodes.ISTORE, 1);
+        runTest.visitTypeInsn(Opcodes.NEW, "java/lang/StringBuilder");
+        runTest.visitInsn(Opcodes.DUP);
+        runTest.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/StringBuilder", "<init>", "()V",
+                false);
+        runTest.visitVarInsn(Opcodes.ALOAD, 0);
+        runTest.visitFieldInsn(Opcodes.GETFIELD, "it", "label", "Ljava/lang/String;");
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append",
+                "(Ljava/lang/String;)Ljava/lang/StringBuilder;", false);
+        runTest.visitLdcInsn(":");
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append",
+                "(Ljava/lang/String;)Ljava/lang/StringBuilder;", false);
+        runTest.visitVarInsn(Opcodes.ALOAD, 0);
+        runTest.visitFieldInsn(Opcodes.GETFIELD, "it", "count", "I");
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append",
+                "(I)Ljava/lang/StringBuilder;", false);
+        runTest.visitLdcInsn(":");
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append",
+                "(Ljava/lang/String;)Ljava/lang/StringBuilder;", false);
+        runTest.visitVarInsn(Opcodes.ILOAD, 1);
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append",
+                "(I)Ljava/lang/StringBuilder;", false);
+        runTest.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "toString",
+                "()Ljava/lang/String;", false);
+        runTest.visitInsn(Opcodes.ARETURN);
+        runTest.visitMaxs(0, 0);
+        runTest.visitEnd();
+        callerCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(itemCw.toByteArray());
+        lib.putBytes(callerCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet mappings = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putClass("it", "ItemEntry", "test", "Item entry.")
+                .putMethod(new MappingSet.MethodMapping("it", "<init>", "(ILjava/lang/String;)V",
+                        "<init>", "", Map.of(0, "quantity", 1, "itemName"), List.of(1, 0), "test",
+                        "Creates an item entry."))
+                .putMethod(new MappingSet.MethodMapping("it", "f", "(II)I", "combine", "",
+                        Map.of(0, "tens", 1, "ones"), List.of(1, 0), "test",
+                        "Combines swapped digits."))
+                .putMethod(new MappingSet.MethodMapping("it", "p", "(II)I", "addPartial", "",
+                        Map.of(1, "right"), List.of(), "test", "Adds with partial arg naming."))
+                .build();
+
+        String yaml = mappings.toYaml();
+        MappingSet roundTripped = MappingSet.parseYaml(yaml, BytecodeModel.LIB_CLIENT);
+        assertEquals(List.of(1, 0),
+                roundTripped.findMethod("it", "<init>", "(ILjava/lang/String;)V").orElseThrow()
+                        .parameterOrder());
+
+        new MappingRemapperTransformer(roundTripped).transform(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        Path srcDir = tempDir.resolve("src");
+        Path classesDir = tempDir.resolve("classes");
+        new VineflowerDecompiler(null).decompile(model, BytecodeModel.LIB_CLIENT, srcDir,
+                DecompileOptions.defaults());
+        String itemSrc = Files.readString(srcDir.resolve("ItemEntry.java"), StandardCharsets.UTF_8);
+        assertTrue(itemSrc.contains("public ItemEntry(String itemName, int quantity)"),
+                () -> "Unexpected ItemEntry source:\n" + itemSrc);
+        assertTrue(itemSrc.contains("public int combine(int ones, int tens)"),
+                () -> "Unexpected ItemEntry source:\n" + itemSrc);
+        assertTrue(itemSrc.contains("public int addPartial(int var1, int right)"),
+                () -> "Unexpected ItemEntry partial arg source:\n" + itemSrc);
+        assertTrue(new org.open592.pipeline.decompile.SourceCompiler(null)
+                .compileDirectory(srcDir, classesDir, List.of()).success());
+
+        Map<String, byte[]> compiled = Map.of("ItemEntry",
+                lib.require("ItemEntry").toBytecode(model.classPath()), "Caller",
+                lib.require("Caller").toBytecode(model.classPath()));
+        Class<?> callerClass = new InMemoryClassLoader(compiled).loadClass("Caller");
+        assertEquals("sword:42:12", callerClass.getMethod("runOrdered").invoke(null));
+    }
+
+    /**
+     * Verifies {@link MappingRemapperTransformer} rejects duplicate parameter names and invalid
+     * {@code param_order} permutations.
+     */
+    @Test
+    public void rejectsDuplicateParameterNamesAndInvalidParamOrder() {
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(synthesizeBaseClass());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet invalidOrder = MappingSet
+                .builder(BytecodeModel.LIB_CLIENT).putMethod(new MappingSet.MethodMapping("aa", "m",
+                        "(I)I", "compute", "", Map.of(0, "delta"), List.of(0, 1), "bad", ""))
+                .build();
+        assertThrows(MappingValidationException.class,
+                () -> new MappingRemapperTransformer(invalidOrder).transform(model.copy(),
+                        TransformContext.defaults()));
+
+        ClassWriter twoArgCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        twoArgCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "Pair", null, "java/lang/Object", null);
+        MethodVisitor pairMethod = twoArgCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "sum", "(II)I", null, null);
+        pairMethod.visitCode();
+        pairMethod.visitVarInsn(Opcodes.ILOAD, 0);
+        pairMethod.visitVarInsn(Opcodes.ILOAD, 1);
+        pairMethod.visitInsn(Opcodes.IADD);
+        pairMethod.visitInsn(Opcodes.IRETURN);
+        pairMethod.visitMaxs(0, 0);
+        pairMethod.visitEnd();
+        twoArgCw.visitEnd();
+
+        Library pairLib = new Library(BytecodeModel.LIB_CLIENT);
+        pairLib.putBytes(twoArgCw.toByteArray());
+        BytecodeModel pairModel = BytecodeModel.fromLibrary(pairLib);
+
+        MappingSet duplicateArgs = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putMethod(new MappingSet.MethodMapping("Pair", "sum", "(II)I", "sum", "",
+                        Map.of(0, "same", 1, "same"), List.of(), "bad", ""))
+                .build();
+        assertThrows(MappingValidationException.class,
+                () -> new MappingRemapperTransformer(duplicateArgs).transform(pairModel,
                         TransformContext.defaults()));
     }
 

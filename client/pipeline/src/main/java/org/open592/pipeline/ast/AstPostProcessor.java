@@ -6,6 +6,7 @@ import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.CallableDeclaration;
+import com.github.javaparser.ast.body.ConstructorDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.InitializerDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
@@ -115,6 +116,7 @@ public final class AstPostProcessor {
         }
         Collections.sort(javaFiles);
 
+        Map<String, String> classRenameMap = indexClassRenames(mappings);
         Map<String, MappingSet.ClassMapping> classDocsByMapped = indexClassMappings(mappings);
         Map<String, List<MappingSet.FieldMapping>> fieldDocsByMappedOwner = indexFieldMappings(
                 mappings);
@@ -138,8 +140,8 @@ public final class AstPostProcessor {
             CompilationUnit unit = parsed.getResult().get();
             int strippedInFile = stripNonDocComments(unit);
             int fixesInFile = applyCompileFixes(unit);
-            int docsInFile = injectJavadocs(unit, classDocsByMapped, fieldDocsByMappedOwner,
-                    methodDocsByMappedOwner);
+            int docsInFile = injectJavadocs(unit, classRenameMap, classDocsByMapped,
+                    fieldDocsByMappedOwner, methodDocsByMappedOwner);
 
             commentsStripped += strippedInFile;
             compileFixes += fixesInFile;
@@ -172,8 +174,8 @@ public final class AstPostProcessor {
         CompilationUnit unit = parsed.getResult().get();
         stripNonDocComments(unit);
         applyCompileFixes(unit);
-        injectJavadocs(unit, indexClassMappings(mappings), indexFieldMappings(mappings),
-                indexMethodMappings(mappings));
+        injectJavadocs(unit, indexClassRenames(mappings), indexClassMappings(mappings),
+                indexFieldMappings(mappings), indexMethodMappings(mappings));
         return normalizeLineEndings(unit.toString());
     }
 
@@ -518,7 +520,7 @@ public final class AstPostProcessor {
         return identity.containsKey(right);
     }
 
-    private static int injectJavadocs(CompilationUnit unit,
+    private static int injectJavadocs(CompilationUnit unit, Map<String, String> classRenameMap,
             Map<String, MappingSet.ClassMapping> classDocs,
             Map<String, List<MappingSet.FieldMapping>> fieldDocs,
             Map<String, List<MappingSet.MethodMapping>> methodDocs) {
@@ -559,22 +561,171 @@ public final class AstPostProcessor {
             List<MappingSet.MethodMapping> ownerMethods = methodDocs.getOrDefault(mappedInternal,
                     List.of());
             if (!ownerMethods.isEmpty()) {
+                for (ConstructorDeclaration ctorDecl : type.getConstructors()) {
+                    MappingSet.MethodMapping matched = matchCallableMapping(ctorDecl, "<init>",
+                            ownerMethods, classRenameMap);
+                    if (matched != null && hasDocumentation(matched.doc(), matched.provenance())) {
+                        setJavadoc(ctorDecl, formatJavadoc(matched.doc(), matched.provenance()));
+                        injected++;
+                    }
+                }
                 for (MethodDeclaration methodDecl : type.getMethods()) {
-                    for (MappingSet.MethodMapping mm : ownerMethods) {
-                        int expectedArity = org.objectweb.asm.Type
-                                .getArgumentTypes(mm.originalDescriptor()).length;
-                        if (mm.mappedName().equals(methodDecl.getNameAsString())
-                                && expectedArity == methodDecl.getParameters().size()
-                                && hasDocumentation(mm.doc(), mm.provenance())) {
-                            setJavadoc(methodDecl, formatJavadoc(mm.doc(), mm.provenance()));
-                            injected++;
-                            break;
-                        }
+                    MappingSet.MethodMapping matched = matchCallableMapping(methodDecl,
+                            methodDecl.getNameAsString(), ownerMethods, classRenameMap);
+                    if (matched != null && hasDocumentation(matched.doc(), matched.provenance())) {
+                        setJavadoc(methodDecl, formatJavadoc(matched.doc(), matched.provenance()));
+                        injected++;
                     }
                 }
             }
         }
         return injected;
+    }
+
+    private static MappingSet.MethodMapping matchCallableMapping(CallableDeclaration<?> decl,
+            String targetName, List<MappingSet.MethodMapping> candidates,
+            Map<String, String> classRenameMap) {
+        List<String> actualTypes = new ArrayList<>(decl.getParameters().size());
+        for (Parameter param : decl.getParameters()) {
+            actualTypes.add(normalizeAstType(param.getType()));
+        }
+
+        MappingSet.MethodMapping best = null;
+        int bestScore = Integer.MAX_VALUE;
+        boolean ambiguous = false;
+
+        for (MappingSet.MethodMapping mm : candidates) {
+            if (!targetName.equals(mm.mappedName())
+                    || !hasDocumentation(mm.doc(), mm.provenance())) {
+                continue;
+            }
+            List<String> expectedTypes = expectedSimpleTypes(mm, classRenameMap);
+            int score = matchParameterTypeScore(actualTypes, expectedTypes);
+            if (score < 0) {
+                continue;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = mm;
+                ambiguous = false;
+            } else if (score == bestScore) {
+                ambiguous = true;
+            }
+        }
+        return ambiguous ? null : best;
+    }
+
+    private static List<String> expectedSimpleTypes(MappingSet.MethodMapping mm,
+            Map<String, String> classRenameMap) {
+        org.objectweb.asm.Type[] origArgs = org.objectweb.asm.Type
+                .getArgumentTypes(mm.originalDescriptor());
+        List<String> result = new ArrayList<>(origArgs.length);
+        if (mm.hasParameterOrder() && mm.parameterOrder().size() == origArgs.length) {
+            for (int idx : mm.parameterOrder()) {
+                result.add(asmTypeToSimpleName(origArgs[idx], classRenameMap));
+            }
+        } else {
+            for (org.objectweb.asm.Type arg : origArgs) {
+                result.add(asmTypeToSimpleName(arg, classRenameMap));
+            }
+        }
+        return result;
+    }
+
+    private static int matchParameterTypeScore(List<String> actual, List<String> expected) {
+        if (actual.equals(expected)) {
+            return 0;
+        }
+        if (actual.size() >= expected.size()) {
+            return -1;
+        }
+        int actualIdx = 0;
+        int skippedDummy = 0;
+        for (String expectedType : expected) {
+            if (actualIdx < actual.size() && actual.get(actualIdx).equals(expectedType)) {
+                actualIdx++;
+            } else if (isDummyCandidatePrimitive(expectedType)) {
+                skippedDummy++;
+            } else {
+                return -1;
+            }
+        }
+        return actualIdx == actual.size() ? skippedDummy : -1;
+    }
+
+    private static boolean isDummyCandidatePrimitive(String simpleType) {
+        return "byte".equals(simpleType) || "short".equals(simpleType) || "int".equals(simpleType)
+                || "boolean".equals(simpleType);
+    }
+
+    private static String asmTypeToSimpleName(org.objectweb.asm.Type type,
+            Map<String, String> classRenameMap) {
+        int dims = 0;
+        org.objectweb.asm.Type elem = type;
+        while (elem.getSort() == org.objectweb.asm.Type.ARRAY) {
+            dims++;
+            elem = elem.getElementType();
+        }
+        String base = switch (elem.getSort()) {
+            case org.objectweb.asm.Type.BOOLEAN -> "boolean";
+            case org.objectweb.asm.Type.BYTE -> "byte";
+            case org.objectweb.asm.Type.CHAR -> "char";
+            case org.objectweb.asm.Type.SHORT -> "short";
+            case org.objectweb.asm.Type.INT -> "int";
+            case org.objectweb.asm.Type.LONG -> "long";
+            case org.objectweb.asm.Type.FLOAT -> "float";
+            case org.objectweb.asm.Type.DOUBLE -> "double";
+            case org.objectweb.asm.Type.OBJECT -> {
+                String internal = elem.getInternalName();
+                String mapped = classRenameMap.getOrDefault(internal, internal);
+                int slash = mapped.lastIndexOf('/');
+                yield slash >= 0 ? mapped.substring(slash + 1) : mapped;
+            }
+            default -> elem.getClassName();
+        };
+        if (dims == 0) {
+            return base;
+        }
+        StringBuilder sb = new StringBuilder(base);
+        for (int i = 0; i < dims; i++) {
+            sb.append("[]");
+        }
+        return sb.toString();
+    }
+
+    private static String normalizeAstType(Type type) {
+        int dims = 0;
+        Type cursor = type;
+        while (cursor.isArrayType()) {
+            dims++;
+            cursor = cursor.getElementType();
+        }
+        String raw = cursor.asString();
+        int generics = raw.indexOf('<');
+        if (generics >= 0) {
+            raw = raw.substring(0, generics);
+        }
+        int dot = raw.lastIndexOf('.');
+        String base = dot >= 0 ? raw.substring(dot + 1) : raw;
+        if (dims == 0) {
+            return base;
+        }
+        StringBuilder sb = new StringBuilder(base);
+        for (int i = 0; i < dims; i++) {
+            sb.append("[]");
+        }
+        return sb.toString();
+    }
+
+    private static Map<String, String> indexClassRenames(MappingSet mappings) {
+        if (mappings == null || mappings.classes().isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> renames = new HashMap<>();
+        for (MappingSet.ClassMapping cm : mappings.classes().values()) {
+            renames.put(cm.originalName(), cm.mappedName());
+        }
+        return Collections.unmodifiableMap(renames);
     }
 
     private static Map<String, MappingSet.ClassMapping> indexClassMappings(MappingSet mappings) {

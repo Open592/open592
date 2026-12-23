@@ -331,8 +331,11 @@ public final class MappingValidator {
             Map<String, String> effectiveClassNames, List<String> violations) {
         String libName = library.name();
         Map<String, String> mappedToOriginalClass = invertClassMap(effectiveClassNames);
+        Set<String> reflectedClasses = collectReflectiveClassLiterals(library);
         MethodHierarchy hierarchy = MethodHierarchy.build(library);
         Map<MethodHierarchy.MemberKey, String> partitionTargetName = new HashMap<>();
+        Map<MethodHierarchy.MemberKey, Map<Integer, String>> partitionParamNames = new HashMap<>();
+        Map<MethodHierarchy.MemberKey, List<Integer>> partitionParamOrders = new HashMap<>();
         Map<String, Set<String>> targetMethodsByOwner = new HashMap<>();
 
         for (MappingSet.MethodMapping mapping : mappings.methods().values()) {
@@ -365,6 +368,7 @@ public final class MappingValidator {
             }
 
             int argCount = Type.getArgumentTypes(mapping.originalDescriptor()).length;
+            Set<String> seenArgNames = new HashSet<>();
             for (Map.Entry<Integer, String> arg : mapping.arguments().entrySet()) {
                 if (arg.getKey() < 0 || arg.getKey() >= argCount) {
                     violations.add(libName + "!" + mapping.key() + ": argument index "
@@ -372,7 +376,36 @@ public final class MappingValidator {
                 } else if (!isValidJavaIdentifier(arg.getValue())) {
                     violations.add(libName + "!" + mapping.key() + ": invalid Java parameter name '"
                             + arg.getValue() + "'.");
+                } else if (!seenArgNames.add(arg.getValue())) {
+                    violations.add(libName + "!" + mapping.key() + ": duplicate parameter name '"
+                            + arg.getValue() + "'.");
                 }
+            }
+
+            boolean isVirtual = (method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                    && !"<init>".equals(mapping.originalName())
+                    && !"<clinit>".equals(mapping.originalName());
+
+            if (isVirtual && !mapping.arguments().isEmpty()) {
+                MethodHierarchy.MemberKey key = new MethodHierarchy.MemberKey(
+                        mapping.originalOwner(), mapping.originalName(),
+                        mapping.originalDescriptor());
+                MethodHierarchy.MemberKey root = hierarchy.findRoot(key);
+                Map<Integer, String> priorArgs = partitionParamNames.computeIfAbsent(root,
+                        ignored -> new HashMap<>());
+                for (Map.Entry<Integer, String> arg : mapping.arguments().entrySet()) {
+                    String existing = priorArgs.putIfAbsent(arg.getKey(), arg.getValue());
+                    if (existing != null && !existing.equals(arg.getValue())) {
+                        violations.add(libName + "!" + mapping.key()
+                                + ": conflicting override parameter name at index " + arg.getKey()
+                                + " ('" + existing + "' vs '" + arg.getValue() + "').");
+                    }
+                }
+            }
+
+            if (mapping.hasParameterOrder()) {
+                validateParameterOrder(libName, library, hierarchy, reflectedClasses, mapping,
+                        method, argCount, isVirtual, partitionParamOrders, violations);
             }
 
             if (mapping.isRelocated()) {
@@ -406,8 +439,13 @@ public final class MappingValidator {
                         effectiveClassNames, mappedToOriginalClass, violations)) {
                     continue;
                 }
+                String reorderedOrigDesc = mapping.hasParameterOrder()
+                        && isValidPermutation(mapping.parameterOrder(), argCount)
+                                ? permuteDescriptor(mapping.originalDescriptor(),
+                                        mapping.parameterOrder())
+                                : mapping.originalDescriptor();
                 String targetSig = mapping.mappedName()
-                        + remapDescriptor(mapping.originalDescriptor(), effectiveClassNames);
+                        + remapDescriptor(reorderedOrigDesc, effectiveClassNames);
                 Set<String> seen = targetMethodsByOwner.computeIfAbsent(mapping.targetOwner(),
                         ignored -> new HashSet<>());
                 if (!seen.add(targetSig)) {
@@ -434,7 +472,7 @@ public final class MappingValidator {
                 continue;
             }
 
-            if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0) {
+            if (isVirtual) {
                 MethodHierarchy.MemberKey key = new MethodHierarchy.MemberKey(
                         mapping.originalOwner(), mapping.originalName(),
                         mapping.originalDescriptor());
@@ -467,6 +505,192 @@ public final class MappingValidator {
                 }
             }
         }
+
+        validateReorderedMethodCollisions(libName, library, mappings, effectiveClassNames,
+                hierarchy, partitionTargetName, partitionParamOrders, violations);
+    }
+
+    private void validateParameterOrder(String libName, Library library, MethodHierarchy hierarchy,
+            Set<String> reflectedClasses, MappingSet.MethodMapping mapping, MethodNode method,
+            int argCount, boolean isVirtual,
+            Map<MethodHierarchy.MemberKey, List<Integer>> partitionParamOrders,
+            List<String> violations) {
+        if (!isValidPermutation(mapping.parameterOrder(), argCount)) {
+            violations
+                    .add(libName + "!" + mapping.key() + ": param_order " + mapping.parameterOrder()
+                            + " must be a permutation of 0.." + (argCount - 1) + ".");
+            return;
+        }
+        if ((method.access & Opcodes.ACC_NATIVE) != 0) {
+            violations.add(
+                    libName + "!" + mapping.key() + ": native methods cannot specify param_order.");
+            return;
+        }
+        if ("<clinit>".equals(mapping.originalName())) {
+            violations
+                    .add(libName + "!" + mapping.key() + ": <clinit> cannot specify param_order.");
+            return;
+        }
+        if ("<init>".equals(mapping.originalName())) {
+            if (PINNED_ENTRY_CLASSES.contains(mapping.originalOwner())
+                    || MappingRepository.SHARED_SIGNLINK_CLASSES.contains(mapping.originalOwner())
+                    || this.abiGuard.isProtectedClass(libName, mapping.originalOwner())
+                    || reflectedClasses.contains(mapping.originalOwner())) {
+                violations.add(libName + "!" + mapping.key()
+                        + ": constructor on pinned, JNI, SignLink ABI, or reflectively loaded"
+                        + " class cannot specify param_order.");
+                return;
+            }
+        } else if (PINNED_ENTRY_METHODS.contains(mapping.originalName())) {
+            violations.add(libName + "!" + mapping.key()
+                    + ": pinned entry/lifecycle method cannot specify param_order.");
+            return;
+        }
+        if (this.abiGuard.isProtectedMethod(libName, mapping.originalOwner(),
+                mapping.originalName(), mapping.originalDescriptor(), method.access)) {
+            violations.add(libName + "!" + mapping.key()
+                    + ": protected JNI/callback method cannot specify param_order.");
+            return;
+        }
+        if (MappingRepository.SHARED_SIGNLINK_CLASSES.contains(mapping.originalOwner())) {
+            violations.add(libName + "!" + mapping.key()
+                    + ": shared SignLink ABI method cannot specify param_order.");
+            return;
+        }
+        if (isVirtual) {
+            MethodHierarchy.MemberKey key = new MethodHierarchy.MemberKey(mapping.originalOwner(),
+                    mapping.originalName(), mapping.originalDescriptor());
+            MethodHierarchy.MemberKey root = hierarchy.findRoot(key);
+            for (MethodHierarchy.MemberKey member : hierarchy.partitionOf(key)) {
+                if (!library.contains(member.owner())) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": cannot reorder parameters on method overriding external/JDK"
+                            + " method " + member.owner() + "." + member.name()
+                            + member.descriptor() + ".");
+                    return;
+                }
+                if (MappingRepository.SHARED_SIGNLINK_CLASSES.contains(member.owner())) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": cannot reorder parameters in hierarchy containing SignLink ABI"
+                            + " class '" + member.owner() + "'.");
+                    return;
+                }
+                ClassNode memberClass = library.require(member.owner()).classNode();
+                MethodNode memberMethod = findMethod(memberClass, member.name(),
+                        member.descriptor());
+                if (memberMethod != null && ((memberMethod.access & Opcodes.ACC_NATIVE) != 0
+                        || this.abiGuard.isProtectedMethod(libName, member.owner(), member.name(),
+                                member.descriptor(), memberMethod.access))) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": cannot reorder parameters in hierarchy containing native or"
+                            + " protected method " + member.owner() + "." + member.name()
+                            + member.descriptor() + ".");
+                    return;
+                }
+            }
+            List<Integer> priorOrder = partitionParamOrders.putIfAbsent(root,
+                    mapping.parameterOrder());
+            if (priorOrder != null && !priorOrder.equals(mapping.parameterOrder())) {
+                violations.add(libName + "!" + mapping.key() + ": conflicting override param_order "
+                        + priorOrder + " vs " + mapping.parameterOrder() + ".");
+            }
+        }
+    }
+
+    private static void validateReorderedMethodCollisions(String libName, Library library,
+            MappingSet mappings, Map<String, String> effectiveClassNames, MethodHierarchy hierarchy,
+            Map<MethodHierarchy.MemberKey, String> partitionTargetName,
+            Map<MethodHierarchy.MemberKey, List<Integer>> partitionParamOrders,
+            List<String> violations) {
+        Map<String, Set<String>> signaturesByMappedOwner = new HashMap<>();
+        boolean anyReordered = false;
+        for (MappingSet.MethodMapping mm : mappings.methods().values()) {
+            if (mm.hasParameterOrder()) {
+                anyReordered = true;
+                break;
+            }
+        }
+        if (!anyReordered) {
+            return;
+        }
+        for (ClassEntry entry : library.entries()) {
+            ClassNode node = entry.classNode();
+            for (MethodNode method : node.methods) {
+                Optional<MappingSet.MethodMapping> directOpt = mappings.findMethod(node.name,
+                        method.name, method.desc);
+                String mappedOwner = directOpt.map(m -> m.effectiveMappedOwner(mappings))
+                        .orElseGet(() -> effectiveClassNames.getOrDefault(node.name, node.name));
+                boolean isVirtual = (method.access
+                        & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                        && !"<init>".equals(method.name) && !"<clinit>".equals(method.name);
+                String mappedName = method.name;
+                List<Integer> order = List.of();
+                if (isVirtual) {
+                    MethodHierarchy.MemberKey root = hierarchy.findRoot(
+                            new MethodHierarchy.MemberKey(node.name, method.name, method.desc));
+                    mappedName = partitionTargetName.getOrDefault(root, method.name);
+                    order = partitionParamOrders.getOrDefault(root, List.of());
+                } else if (directOpt.isPresent()) {
+                    mappedName = directOpt.get().mappedName();
+                    order = directOpt.get().parameterOrder();
+                }
+                int argCount = Type.getArgumentTypes(method.desc).length;
+                String reorderedOrigDesc = !order.isEmpty() && isValidPermutation(order, argCount)
+                        ? permuteDescriptor(method.desc, order)
+                        : method.desc;
+                String finalSig = mappedName + parameterDescriptor(
+                        remapDescriptor(reorderedOrigDesc, effectiveClassNames));
+                Set<String> seen = signaturesByMappedOwner.computeIfAbsent(mappedOwner,
+                        ignored -> new HashSet<>());
+                if (!seen.add(finalSig)) {
+                    violations.add(libName + "!" + mappedOwner
+                            + ": parameter reordering causes duplicate method signature '"
+                            + finalSig + "'.");
+                }
+            }
+        }
+    }
+
+    static boolean isValidPermutation(List<Integer> order, int argCount) {
+        if (order.size() != argCount) {
+            return false;
+        }
+        boolean[] seen = new boolean[argCount];
+        for (int idx : order) {
+            if (idx < 0 || idx >= argCount || seen[idx]) {
+                return false;
+            }
+            seen[idx] = true;
+        }
+        return true;
+    }
+
+    static String permuteDescriptor(String methodDescriptor, List<Integer> order) {
+        Type[] args = Type.getArgumentTypes(methodDescriptor);
+        Type ret = Type.getReturnType(methodDescriptor);
+        Type[] reordered = new Type[order.size()];
+        for (int i = 0; i < order.size(); i++) {
+            reordered[i] = args[order.get(i)];
+        }
+        return Type.getMethodDescriptor(ret, reordered);
+    }
+
+    private static Set<String> collectReflectiveClassLiterals(Library library) {
+        Set<String> reflected = new HashSet<>();
+        for (ClassEntry entry : library.entries()) {
+            for (MethodNode method : entry.classNode().methods) {
+                for (AbstractInsnNode insn = method.instructions
+                        .getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String literal) {
+                        String internal = literal.replace('.', '/');
+                        if (library.contains(internal)) {
+                            reflected.add(internal);
+                        }
+                    }
+                }
+            }
+        }
+        return reflected;
     }
 
     private static void validatePackageMoves(Library library,
@@ -685,6 +909,11 @@ public final class MappingValidator {
             inverted.put(entry.getValue(), entry.getKey());
         }
         return inverted;
+    }
+
+    static String parameterDescriptor(String methodDescriptor) {
+        int closeParen = methodDescriptor.indexOf(')');
+        return closeParen >= 0 ? methodDescriptor.substring(0, closeParen + 1) : methodDescriptor;
     }
 
     static String remapDescriptor(String descriptor, Map<String, String> classMap) {

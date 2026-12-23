@@ -16,7 +16,9 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.ParameterNode;
@@ -155,7 +157,10 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
         MethodHierarchy hierarchy = MethodHierarchy.build(library);
         Map<MethodHierarchy.MemberKey, String> virtualMethodRenames = new HashMap<>();
         Map<String, String> directMethodRenames = new HashMap<>();
+        Map<MethodHierarchy.MemberKey, Map<Integer, String>> virtualParamNames = new HashMap<>();
+        Map<MethodHierarchy.MemberKey, List<Integer>> virtualParamOrders = new HashMap<>();
         List<StaticMemberRelocator.MethodRelocation> methodRelocations = new ArrayList<>();
+        List<ParameterRewriter.RewritePlan> pendingReorders = new ArrayList<>();
         for (MappingSet.MethodMapping mm : mappings.methods().values()) {
             if (!library.contains(mm.originalOwner())) {
                 continue;
@@ -166,6 +171,20 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
             if (node == null) {
                 continue;
             }
+            boolean isVirtual = (node.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                    && !"<init>".equals(mm.originalName()) && !"<clinit>".equals(mm.originalName());
+            if (isVirtual && !mm.arguments().isEmpty()) {
+                MethodHierarchy.MemberKey root = hierarchy.findRoot(new MethodHierarchy.MemberKey(
+                        mm.originalOwner(), mm.originalName(), mm.originalDescriptor()));
+                virtualParamNames.computeIfAbsent(root, ignored -> new HashMap<>())
+                        .putAll(mm.arguments());
+            }
+            if (isVirtual && mm.hasParameterOrder()) {
+                MethodHierarchy.MemberKey root = hierarchy.findRoot(new MethodHierarchy.MemberKey(
+                        mm.originalOwner(), mm.originalName(), mm.originalDescriptor()));
+                virtualParamOrders.put(root, mm.parameterOrder());
+            }
+
             String remappedName = mm.mappedName();
             if (mm.isRelocated()) {
                 String sourceMappedOwner = classMap.getOrDefault(mm.originalOwner(),
@@ -184,12 +203,21 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
                                     remappedName, mappedDesc, mm.targetOwner(), mm.mappedName()));
                 }
             }
+            if (mm.hasParameterOrder() && !isVirtual) {
+                String finalOwner = mm.effectiveMappedOwner(mappings);
+                String mappedDesc = MappingValidator.remapDescriptor(mm.originalDescriptor(),
+                        classMap);
+                List<Integer> perm = mm.parameterOrder();
+                String reorderedDesc = ParameterRewriter.buildNewDescriptor(mappedDesc, perm);
+                if (!isIdentityOrder(perm)) {
+                    pendingReorders.add(new ParameterRewriter.RewritePlan(finalOwner,
+                            mm.mappedName(), mappedDesc, reorderedDesc, perm, false));
+                }
+            }
             if (mm.originalName().equals(remappedName)) {
                 continue;
             }
-            if ((node.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
-                    && !"<init>".equals(mm.originalName())
-                    && !"<clinit>".equals(mm.originalName())) {
+            if (isVirtual) {
                 MethodHierarchy.MemberKey root = hierarchy.findRoot(new MethodHierarchy.MemberKey(
                         mm.originalOwner(), mm.originalName(), mm.originalDescriptor()));
                 virtualMethodRenames.put(root, remappedName);
@@ -198,17 +226,39 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
             }
         }
 
+        for (Map.Entry<MethodHierarchy.MemberKey, List<Integer>> orderEntry : virtualParamOrders
+                .entrySet()) {
+            List<Integer> perm = orderEntry.getValue();
+            if (isIdentityOrder(perm)) {
+                continue;
+            }
+            MethodHierarchy.MemberKey root = orderEntry.getKey();
+            String mappedName = virtualMethodRenames.getOrDefault(root, root.name());
+            String mappedDesc = MappingValidator.remapDescriptor(root.descriptor(), classMap);
+            String reorderedDesc = ParameterRewriter.buildNewDescriptor(mappedDesc, perm);
+            for (MethodHierarchy.MemberKey member : hierarchy.partitionOf(root)) {
+                if (!library.contains(member.owner())) {
+                    continue;
+                }
+                String mappedOwner = classMap.getOrDefault(member.owner(), member.owner());
+                pendingReorders.add(new ParameterRewriter.RewritePlan(mappedOwner, mappedName,
+                        mappedDesc, reorderedDesc, perm, true));
+            }
+        }
+
         Set<String> classForNameHelpers = findClassForNameHelpers(library);
         widenVerifiedCrossPackageAccess(library, classMap);
-        applyParameterNames(library, mappings);
+        int paramNamedHits = applyParameterNames(library, mappings, hierarchy, virtualParamNames,
+                modifiedClasses);
 
         boolean hasRemaps = !classMap.isEmpty() || !fieldMap.isEmpty()
                 || !virtualMethodRenames.isEmpty() || !directMethodRenames.isEmpty();
-        if (!hasRemaps && fieldRelocations.isEmpty() && methodRelocations.isEmpty()) {
-            return 0;
+        if (!hasRemaps && fieldRelocations.isEmpty() && methodRelocations.isEmpty()
+                && pendingReorders.isEmpty()) {
+            return paramNamedHits;
         }
 
-        int totalSites = 0;
+        int totalSites = paramNamedHits;
         if (hasRemaps) {
             List<ClassEntry> originalEntries = new ArrayList<>(library.entries());
             Map<String, ClassEntry> remappedEntries = new HashMap<>();
@@ -228,7 +278,10 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
                 if (totalClassHits > 0 || !entry.internalName().equals(newInternalName)) {
                     entry.replaceNode(remappedNode);
                     totalSites += Math.max(1, totalClassHits);
-                    modifiedClasses.add(library.name() + "!" + newInternalName);
+                    String qualified = library.name() + "!" + newInternalName;
+                    if (!modifiedClasses.contains(qualified)) {
+                        modifiedClasses.add(qualified);
+                    }
                 }
                 remappedEntries.put(newInternalName, entry);
             }
@@ -246,6 +299,7 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
 
         totalSites += StaticMemberRelocator.relocate(library, fieldRelocations, methodRelocations,
                 abiGuard, modifiedClasses);
+        totalSites += ParameterRewriter.apply(library, pendingReorders, modifiedClasses);
 
         return totalSites;
     }
@@ -276,32 +330,140 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
         return false;
     }
 
-    private static void applyParameterNames(Library library, MappingSet mappings) {
-        for (MappingSet.MethodMapping mm : mappings.methods().values()) {
-            if (mm.arguments().isEmpty() || !library.contains(mm.originalOwner())) {
-                continue;
+    private static int applyParameterNames(Library library, MappingSet mappings,
+            MethodHierarchy hierarchy,
+            Map<MethodHierarchy.MemberKey, Map<Integer, String>> virtualParamNames,
+            List<String> modifiedClasses) {
+        int namedMethods = 0;
+        for (ClassEntry entry : library.entries()) {
+            ClassNode classNode = entry.classNode();
+            int classHits = 0;
+            for (MethodNode method : classNode.methods) {
+                Map<Integer, String> effectiveArgs = new HashMap<>();
+                boolean isVirtual = (method.access
+                        & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                        && !"<init>".equals(method.name) && !"<clinit>".equals(method.name);
+                if (isVirtual) {
+                    MethodHierarchy.MemberKey root = hierarchy
+                            .findRoot(new MethodHierarchy.MemberKey(classNode.name, method.name,
+                                    method.desc));
+                    Map<Integer, String> inherited = virtualParamNames.get(root);
+                    if (inherited != null) {
+                        effectiveArgs.putAll(inherited);
+                    }
+                }
+                mappings.findMethod(classNode.name, method.name, method.desc)
+                        .ifPresent(mm -> effectiveArgs.putAll(mm.arguments()));
+                if (effectiveArgs.isEmpty()) {
+                    continue;
+                }
+                if (attachParameterNames(classNode.name, method, effectiveArgs)) {
+                    classHits++;
+                }
             }
-            MethodNode method = MappingValidator.findMethod(
-                    library.require(mm.originalOwner()).classNode(), mm.originalName(),
-                    mm.originalDescriptor());
-            if (method == null) {
-                continue;
-            }
-            int argCount = Type.getArgumentTypes(method.desc).length;
-            if (method.parameters == null) {
-                method.parameters = new ArrayList<>(argCount);
-            }
-            while (method.parameters.size() < argCount) {
-                int idx = method.parameters.size();
-                method.parameters.add(new ParameterNode("arg" + idx, 0));
-            }
-            for (Map.Entry<Integer, String> arg : mm.arguments().entrySet()) {
-                int idx = arg.getKey();
-                if (idx >= 0 && idx < argCount) {
-                    method.parameters.set(idx, new ParameterNode(arg.getValue(), 0));
+            if (classHits > 0) {
+                namedMethods += classHits;
+                if (!modifiedClasses.contains(entry.qualifiedId())) {
+                    modifiedClasses.add(entry.qualifiedId());
                 }
             }
         }
+        return namedMethods;
+    }
+
+    private static boolean attachParameterNames(String ownerInternalName, MethodNode method,
+            Map<Integer, String> argNames) {
+        Type[] argTypes = Type.getArgumentTypes(method.desc);
+        if (argTypes.length == 0) {
+            return false;
+        }
+        boolean hasCode = (method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0
+                && method.instructions.size() > 0;
+
+        boolean hasValidArg = false;
+        for (int idx : argNames.keySet()) {
+            if (idx >= 0 && idx < argTypes.length) {
+                hasValidArg = true;
+                break;
+            }
+        }
+        if (!hasValidArg) {
+            return false;
+        }
+
+        if (!hasCode) {
+            if (method.parameters == null) {
+                method.parameters = new ArrayList<>(argTypes.length);
+            }
+            while (method.parameters.size() < argTypes.length) {
+                method.parameters.add(new ParameterNode(null, 0));
+            }
+            for (Map.Entry<Integer, String> entry : argNames.entrySet()) {
+                int idx = entry.getKey();
+                if (idx >= 0 && idx < argTypes.length) {
+                    method.parameters.set(idx, new ParameterNode(entry.getValue(), 0));
+                }
+            }
+            return true;
+        }
+
+        method.parameters = null;
+
+        LabelNode startLabel;
+        if (method.instructions.getFirst() instanceof LabelNode firstLabel) {
+            startLabel = firstLabel;
+        } else {
+            startLabel = new LabelNode();
+            method.instructions.insert(startLabel);
+        }
+        LabelNode endLabel;
+        if (method.instructions.getLast() instanceof LabelNode lastLabel) {
+            endLabel = lastLabel;
+        } else {
+            endLabel = new LabelNode();
+            method.instructions.add(endLabel);
+        }
+
+        if (method.localVariables == null) {
+            method.localVariables = new ArrayList<>();
+        }
+        boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
+        Set<Integer> replacedSlots = new HashSet<>();
+        if (!isStatic) {
+            replacedSlots.add(0);
+        }
+        int[] slotByArgIdx = new int[argTypes.length];
+        int slot = isStatic ? 0 : 1;
+        for (int i = 0; i < argTypes.length; i++) {
+            slotByArgIdx[i] = slot;
+            if (argNames.containsKey(i)) {
+                replacedSlots.add(slot);
+            }
+            slot += argTypes[i].getSize();
+        }
+        method.localVariables.removeIf(lv -> replacedSlots.contains(lv.index));
+
+        if (!isStatic) {
+            method.localVariables.add(new LocalVariableNode("this", "L" + ownerInternalName + ";",
+                    null, startLabel, endLabel, 0));
+        }
+        for (int i = 0; i < argTypes.length; i++) {
+            String mappedArg = argNames.get(i);
+            if (mappedArg != null) {
+                method.localVariables.add(new LocalVariableNode(mappedArg,
+                        argTypes[i].getDescriptor(), null, startLabel, endLabel, slotByArgIdx[i]));
+            }
+        }
+        return true;
+    }
+
+    private static boolean isIdentityOrder(List<Integer> perm) {
+        for (int i = 0; i < perm.size(); i++) {
+            if (perm.get(i) != i) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void widenVerifiedCrossPackageAccess(Library library,

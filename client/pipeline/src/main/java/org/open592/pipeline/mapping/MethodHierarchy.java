@@ -17,9 +17,20 @@ import org.objectweb.asm.tree.MethodNode;
 import org.open592.pipeline.model.ClassEntry;
 import org.open592.pipeline.model.Library;
 
-final class MethodHierarchy {
+/**
+ * Disjoint-set override hierarchy over non-static, non-private methods in a {@link Library},
+ * linking overrides across internal superclasses, interfaces, and external/JDK supertypes.
+ */
+public final class MethodHierarchy {
 
-    record MemberKey(String owner, String name, String descriptor) {
+    /**
+     * Method identity key within an override hierarchy partition.
+     *
+     * @param owner declaring class internal name
+     * @param name method name
+     * @param descriptor JVM method descriptor
+     */
+    public record MemberKey(String owner, String name, String descriptor) {
     }
 
     private final Map<MemberKey, MemberKey> parent = new HashMap<>();
@@ -28,7 +39,13 @@ final class MethodHierarchy {
     private MethodHierarchy() {
     }
 
-    static MethodHierarchy build(Library library) {
+    /**
+     * Builds the virtual method override hierarchy for {@code library}.
+     *
+     * @param library component library
+     * @return constructed override hierarchy
+     */
+    public static MethodHierarchy build(Library library) {
         MethodHierarchy hierarchy = new MethodHierarchy();
 
         for (ClassEntry entry : library.entries()) {
@@ -59,7 +76,13 @@ final class MethodHierarchy {
         return hierarchy;
     }
 
-    MemberKey findRoot(MemberKey key) {
+    /**
+     * Finds the canonical root representative for {@code key}'s override partition.
+     *
+     * @param key member key
+     * @return partition root
+     */
+    public MemberKey findRoot(MemberKey key) {
         MemberKey existing = this.parent.get(key);
         if (existing == null) {
             return key;
@@ -77,7 +100,13 @@ final class MethodHierarchy {
         return cursor;
     }
 
-    Set<MemberKey> partitionOf(MemberKey key) {
+    /**
+     * Returns all members sharing {@code key}'s override partition.
+     *
+     * @param key member key
+     * @return unmodifiable partition members
+     */
+    public Set<MemberKey> partitionOf(MemberKey key) {
         MemberKey root = findRoot(key);
         Set<MemberKey> members = new HashSet<>();
         for (MemberKey candidate : this.parent.keySet()) {
@@ -91,7 +120,15 @@ final class MethodHierarchy {
         return Collections.unmodifiableSet(members);
     }
 
-    MemberKey resolveInHierarchy(String owner, String name, String descriptor) {
+    /**
+     * Resolves a virtual call targeting {@code owner.name(descriptor)} to its partition root.
+     *
+     * @param owner call receiver owner internal name
+     * @param name method name
+     * @param descriptor method descriptor
+     * @return partition root, or {@code null} when not declared in {@code library}
+     */
+    public MemberKey resolveInHierarchy(String owner, String name, String descriptor) {
         MemberKey direct = new MemberKey(owner, name, descriptor);
         if (this.parent.containsKey(direct)) {
             return findRoot(direct);

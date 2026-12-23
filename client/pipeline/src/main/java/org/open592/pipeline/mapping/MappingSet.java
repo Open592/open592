@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -136,24 +138,28 @@ public final class MappingSet {
     }
 
     /**
-     * Method rename, optional static-member relocation, parameter naming, and documentation entry.
+     * Method or constructor rename, optional static-member relocation, parameter naming, optional
+     * parameter permutation, and documentation entry.
      *
      * @param originalOwner original JVM internal owner class name
-     * @param originalName original method name
+     * @param originalName original method name (including {@code "<init>"} for constructors)
      * @param originalDescriptor original JVM method descriptor
-     * @param mappedName target method name
+     * @param mappedName target method name ({@code "<init>"} for constructors)
      * @param targetOwner optional target mapped internal class name when relocating a static method
      *            (empty when remaining in its original class)
-     * @param arguments zero-based parameter index to Java parameter name map
+     * @param arguments zero-based original parameter index to Java parameter name map
+     * @param parameterOrder optional permutation of original parameter indices specifying target
+     *            parameter order (empty when unchanged)
      * @param provenance authentic naming provenance reference
-     * @param doc Javadoc description injected onto the emitted method declaration
+     * @param doc Javadoc description injected onto the emitted declaration
      */
     public record MethodMapping(String originalOwner, String originalName,
             String originalDescriptor, String mappedName, String targetOwner,
-            Map<Integer, String> arguments, String provenance, String doc) {
+            Map<Integer, String> arguments, List<Integer> parameterOrder, String provenance,
+            String doc) {
 
         /**
-         * Convenience constructor for in-place method mappings without relocation.
+         * Convenience constructor for in-place method mappings without relocation or reordering.
          *
          * @param originalOwner original owner internal name
          * @param originalName original method name
@@ -166,11 +172,11 @@ public final class MappingSet {
         public MethodMapping(String originalOwner, String originalName, String originalDescriptor,
                 String mappedName, Map<Integer, String> arguments, String provenance, String doc) {
             this(originalOwner, originalName, originalDescriptor, mappedName, "", arguments,
-                    provenance, doc);
+                    List.of(), provenance, doc);
         }
 
         /**
-         * Validates method mapping fields and defensively copies {@code arguments}.
+         * Convenience constructor for method mappings with optional relocation and no reordering.
          *
          * @param originalOwner original owner internal name
          * @param originalName original method name
@@ -178,6 +184,27 @@ public final class MappingSet {
          * @param mappedName target method name
          * @param targetOwner optional target mapped owner internal name
          * @param arguments parameter index to name map
+         * @param provenance provenance tag
+         * @param doc Javadoc text
+         */
+        public MethodMapping(String originalOwner, String originalName, String originalDescriptor,
+                String mappedName, String targetOwner, Map<Integer, String> arguments,
+                String provenance, String doc) {
+            this(originalOwner, originalName, originalDescriptor, mappedName, targetOwner,
+                    arguments, List.of(), provenance, doc);
+        }
+
+        /**
+         * Validates method mapping fields and defensively copies {@code arguments} and
+         * {@code parameterOrder}.
+         *
+         * @param originalOwner original owner internal name
+         * @param originalName original method name
+         * @param originalDescriptor original JVM descriptor
+         * @param mappedName target method name
+         * @param targetOwner optional target mapped owner internal name
+         * @param arguments parameter index to name map
+         * @param parameterOrder optional parameter permutation
          * @param provenance provenance tag
          * @param doc Javadoc text
          */
@@ -198,8 +225,37 @@ public final class MappingSet {
                 }
             }
             arguments = Collections.unmodifiableMap(sortedArgs);
+            List<Integer> copiedOrder = new ArrayList<>();
+            if (parameterOrder != null) {
+                for (Integer idx : parameterOrder) {
+                    if (idx == null || idx < 0) {
+                        throw new IllegalArgumentException(
+                                "Parameter order index must be non-negative: " + idx);
+                    }
+                    copiedOrder.add(idx);
+                }
+            }
+            parameterOrder = List.copyOf(copiedOrder);
             provenance = provenance == null ? "" : provenance.trim();
             doc = doc == null ? "" : doc.trim();
+        }
+
+        /**
+         * Reports whether this entry targets a JVM constructor ({@code <init>}).
+         *
+         * @return {@code true} for constructor mappings
+         */
+        public boolean isConstructor() {
+            return "<init>".equals(this.originalName);
+        }
+
+        /**
+         * Reports whether this mapping specifies a declarative parameter order permutation.
+         *
+         * @return {@code true} when {@link #parameterOrder()} is non-empty
+         */
+        public boolean hasParameterOrder() {
+            return !this.parameterOrder.isEmpty();
         }
 
         /**
@@ -364,8 +420,19 @@ public final class MappingSet {
                         args.put(index, String.valueOf(argEntry.getValue()).trim());
                     }
                 }
+                List<Integer> paramOrder = new ArrayList<>();
+                Object rawOrder = details.get("param_order");
+                if (rawOrder != null) {
+                    if (!(rawOrder instanceof List<?> orderList)) {
+                        throw new IllegalArgumentException(
+                                "Expected list for param_order on method: " + key);
+                    }
+                    for (Object item : orderList) {
+                        paramOrder.add(Integer.parseInt(String.valueOf(item).trim()));
+                    }
+                }
                 builder.putMethod(new MethodMapping(parsed[0], parsed[1], parsed[2], mappedName,
-                        stringValue(details.get("move_to")), args,
+                        stringValue(details.get("move_to")), args, paramOrder,
                         stringValue(details.get("provenance")), stringValue(details.get("doc"))));
             }
         }
@@ -416,9 +483,14 @@ public final class MappingSet {
         Map<String, Object> methodSection = new LinkedHashMap<>();
         for (MethodMapping mapping : this.methods.values()) {
             Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("name", mapping.mappedName());
+            if (!mapping.isConstructor() || !"<init>".equals(mapping.mappedName())) {
+                entry.put("name", mapping.mappedName());
+            }
             if (mapping.isRelocated()) {
                 entry.put("move_to", mapping.targetOwner());
+            }
+            if (mapping.hasParameterOrder()) {
+                entry.put("param_order", new ArrayList<>(mapping.parameterOrder()));
             }
             if (!mapping.arguments().isEmpty()) {
                 entry.put("arguments", new LinkedHashMap<>(mapping.arguments()));
