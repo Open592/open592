@@ -8,18 +8,42 @@ classes:
     name: ClientScript
     provenance: nxt:libs/game/runetek5/script/ClientScript
     doc: Compiled CS2 client script holding opcodes, integer and string operands, local counts, and switch tables.
+  af:
+    name: GlTexture2D
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL 2D and GL_TEXTURE_RECTANGLE_ARB texture supporting image upload, framebuffer copy, and FBO attachment.
   ah:
     name: ParticleEffectorType
     provenance: 592:crossref/archive27-group1
     doc: Particle effector configuration definition decoded from JS5 archive 27 group 1.
+  ai:
+    name: GlHeap
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL off-heap buffer allocator extending u and backed by jaggl.memory.NativeHeap.
+  aj:
+    name: GlShaderWaterMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: GLSL water material shader combining 3D normal maps, cubemap reflections, Fresnel blending, and sun specular.
   al:
     name: BufferedSocket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Asynchronous buffered TCP socket wrapper with a dedicated background writer thread.
+  ar:
+    name: GlTexture1D
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL 1D texture wrapper (GL_TEXTURE_1D) used for lookup gradients and water attenuation tables.
   b:
     name: GoSubFrame
     provenance: nxt:libs/game/runetek5/script/GoSubFrame
     doc: CS2 gosub call-stack frame storing the caller ClientScript, local variable arrays, and program counter.
+  ba:
+    name: ba
+    provenance: 592:sw3d-abi
+    doc: Abstract ground shadow map base class. Binary name pinned by sw3d native method descriptors.
+  bb:
+    name: SpriteData
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Decoded indexed sprite and glyph raster data holding palette, pixel indices, optional alpha, and trim offsets.
   bc:
     name: SafeModeToolkit
     provenance: 592:crossref/toolkit-safemode
@@ -32,10 +56,38 @@ classes:
     name: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound server-to-client packet descriptor pairing revision 592 opcode IDs with wire sizes.
+  bk:
+    name: GlIndexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL element index buffer contract implemented by VBO and client-memory index buffers.
+  c:
+    name: c
+    provenance: 592:sw3d-abi
+    doc: Abstract 3D transformation matrix base class. Binary name pinned by sw3d native method descriptors.
+  cf:
+    name: GlTexture3D
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL 3D volume texture wrapper (GL_TEXTURE_3D) storing animated procedural water and lava noise volumes.
+  cg:
+    name: GlPostProcessFilter
+    provenance: 592:crossref/toolkit-opengl
+    doc: Abstract OpenGL post-processing filter node extending Linkable and executed by GlPostProcessor.
   client:
     name: client
     provenance: 592:entry-point
     doc: Main revision 592 game client entry point extending GameShell. Binary name pinned.
+  cm:
+    name: GlParticleRenderer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL camera-aligned billboard particle batcher streaming particle quads through GlPacket.
+  cp:
+    name: GlRenderTarget
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL render-target binding contract for draw, read, and combined framebuffer bindings.
+  ct:
+    name: GlDisplayList
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL display list wrapper managing glGenLists, glNewList, glEndList, and glCallList.
   cu:
     name: BZip2State
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
@@ -44,10 +96,38 @@ classes:
     name: IsaacPacket
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Packet subclass adding ISAAC stream-cipher opcode masking and bit-level stream access.
+  d:
+    name: NativeDestructible
+    provenance: 592:crossref/sw3d-resource
+    doc: Lifecycle interface implemented by native sw3d peer wrappers exposing native handle disposal.
+  da:
+    name: da
+    provenance: 592:sw3d-abi
+    doc: Native sw3d lit 3D model peer extending t. Binary name pinned by sw3d JNI ABI.
+  dc:
+    name: SafeModeAlphaFont
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode alpha-blended bitmap font renderer extending BitmapFont.
+  de:
+    name: GlNormalMapGenerator
+    provenance: 592:crossref/toolkit-opengl
+    doc: GLSL off-screen generator converting 3D height-map volume textures into 3D normal-map textures.
   dj:
     name: ClientOptionsBase
     provenance: nxt:jag::game::ClientOptions
     doc: Abstract base storing client graphics, window mode, audio, and safe-mode preference fields.
+  dk:
+    name: GlShaderWaveWaterMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Extended GLSL water shader adding configurable wave intensity and wave exponent specular parameters.
+  dl:
+    name: GlMaterialRenderer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Abstract OpenGL surface material and shader effect pass managed by GlMaterialManager.
+  dm:
+    name: GlFlowingWaterMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Fixed-function flowing water and waterfall material using 3D noise texture coordinate generation.
   dp:
     name: Isaac
     provenance: nxt:libs/oldscape/jagex3/Isaac
@@ -56,6 +136,22 @@ classes:
     name: SeqTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
     doc: Cache loader and lookup table for SeqType animation sequence definitions (JS5 archive 20).
+  ea:
+    name: SafeModeOpaqueSprite
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode opaque RGB sprite renderer extending SafeModeSprite.
+  ee:
+    name: GlTextureCache
+    provenance: 592:crossref/toolkit-opengl
+    doc: LRU cache uploading and managing GlTexture2D instances backed by TextureProvider (ga).
+  ei:
+    name: GlAnimatedWaterMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: ARB_vertex_program animated water surface material passing wave tables via program local parameters.
+  eo:
+    name: GlClientIndexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Client-memory NativeBuffer fallback implementation of GlIndexBuffer.
   es:
     name: SafeModeFloor
     provenance: 592:crossref/toolkit-safemode
@@ -72,6 +168,14 @@ classes:
     name: OpenGLToolkit
     provenance: 592:crossref/toolkit-opengl
     doc: Hardware-accelerated OpenGL 2.1 graphics toolkit backed by jaggl JNI bindings.
+  fh:
+    name: GlBloomFilter
+    provenance: 592:crossref/toolkit-opengl
+    doc: Multi-pass HDR bloom GlPostProcessFilter performing bright-pass extraction, 256x256 Gaussian blur, and composite.
+  fm:
+    name: GlFont
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL bitmap font packing all 256 glyph bitmaps into a 16x16 texture atlas rendered via GlDisplayList.
   fn:
     name: CursorType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/CursorType
@@ -80,18 +184,38 @@ classes:
     name: Js5
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: JS5 archive accessor managing group/file unpacking, hash lookups, and memory caching.
+  ga:
+    name: ga
+    provenance: 592:sw3d-abi
+    doc: Texture provider interface implemented by TextureLoader. Binary name pinned by sw3d native method descriptors.
   gk:
     name: LocalizedText
     provenance: nxt:libs/constants/Language
     doc: Localized UI message table holding English, German, French, and Portuguese translations.
+  gm:
+    name: GlShadow
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL ground shadow map extending ba and storing projected shadow intensity bytes.
+  gt:
+    name: BitmapFontMetrics
+    provenance: nxt:libs/oldscape/jagex3/graphics/FontMetrics
+    doc: Bitmap font metrics storing glyph advance widths, kerning table, and tag-aware text wrapping.
   h:
     name: BZip2Decompressor
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
     doc: Static BZip2 block decoder unpacking compressed JS5 cache containers into destination byte arrays.
+  ha:
+    name: ha
+    provenance: 592:sw3d-abi
+    doc: Native sw3d terrain and floor renderer peer extending ta. Binary name pinned by sw3d JNI ABI.
   hb:
     name: TextureLoader
     provenance: nxt:libs/oldscape/jagex3/dash3d/TextureProvider
     doc: Cache-backed texture loader implementing ga and caching procedural textures from JS5 archive 9.
+  hc:
+    name: GlPointLight
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL PointLight implementation storing mutable world position and intensity.
   hk:
     name: GlPacket
     provenance: 592:crossref/toolkit-opengl
@@ -100,18 +224,46 @@ classes:
     name: BrowserBridge
     provenance: 592:crossref/browser-bridge
     doc: Static bridge forwarding browser JavaScript calls (zap, unzap, loggedout, resizing) to HostBrowserBridge.
+  ht:
+    name: GlBlendedEnvironmentMap
+    provenance: 592:crossref/toolkit-opengl
+    doc: FBO-blitted OpenGL environment cubemap interpolating between two GlCubeMapTexture instances.
   hv:
     name: QuestType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
     doc: Quest metadata and requirement definition decoded from JS5 archive 2 group 35.
+  i:
+    name: i
+    provenance: 592:sw3d-abi
+    doc: Native sw3d 3D transformation matrix peer extending c. Binary name pinned by sw3d JNI ABI.
+  ia:
+    name: ia
+    provenance: 592:sw3d-abi
+    doc: Native sw3d opaque RGB 2D sprite peer extending Sprite. Binary name pinned by sw3d JNI ABI.
   ib:
     name: HashTable
     provenance: nxt:libs/oldscape/jagex3/datastructure/HashTable
     doc: Open-chaining intrusive hash table indexing Linkable nodes by 64-bit keys.
+  ic:
+    name: DisplayModeInfo
+    provenance: 592:crossref/display-mode
+    doc: Fullscreen display mode descriptor holding width, height, bit depth, and refresh rate queried via SignLink.
+  im:
+    name: GlCubeMapTexture
+    provenance: 592:crossref/toolkit-opengl
+    doc: Six-face OpenGL cubemap texture (GL_TEXTURE_CUBE_MAP) used for skybox and specular reflections.
   in:
     name: IdkTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
     doc: Cache loader and lookup table for IdkType character-customisation kit definitions.
+  io:
+    name: GlRenderbuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL GL_EXT_framebuffer_object and multisample renderbuffer wrapper.
+  ip:
+    name: GlModel
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL lit 3D model mesh extending t with VBO/client vertex buffers and dynamic skinning.
   is:
     name: FloType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/FloType
@@ -140,14 +292,42 @@ classes:
     name: ParticleEmitterType
     provenance: 592:crossref/archive27-group0
     doc: Particle emitter configuration definition decoded from JS5 archive 27 group 0.
+  k:
+    name: k
+    provenance: 592:sw3d-abi
+    doc: Native sw3d paletted 8-bit 2D sprite peer extending Sprite. Binary name pinned by sw3d JNI ABI.
+  ka:
+    name: ka
+    provenance: 592:sw3d-abi
+    doc: Native sw3d paletted bitmap font peer extending BitmapFont. Binary name pinned by sw3d JNI ABI.
   kb:
     name: FloTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/FloType
     doc: Cache loader and lookup table for FloType floor overlay definitions.
+  kc:
+    name: Sw3dPointLight
+    provenance: 592:crossref/toolkit-sw3d
+    doc: Native sw3d PointLight implementation storing mutable world position and intensity.
   ki:
     name: VarBitType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/VarBitType
     doc: Bit-range view definition mapping a packed slice of a player variable (varp) from JS5 archive 22.
+  kj:
+    name: GlTexture
+    provenance: 592:crossref/toolkit-opengl
+    doc: Abstract OpenGL texture base class managing texture handle allocation, filtering, mipmaps, and cleanup.
+  kr:
+    name: GlStaticEnvironmentMap
+    provenance: 592:crossref/toolkit-opengl
+    doc: Static six-face OpenGL environment cubemap built from six cache texture IDs.
+  l:
+    name: Sprite
+    provenance: nxt:libs/oldscape/jagex3/graphics/Sprite
+    doc: Abstract 2D sprite contract implemented by Safe Mode, sw3d, and OpenGL toolkits.
+  la:
+    name: BitmapFont
+    provenance: nxt:libs/oldscape/jagex3/graphics/Font
+    doc: Abstract bitmap font renderer supporting RS2 markup tags, animated text effects, and masked glyph drawing.
   lh:
     name: PlayerEntity
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
@@ -156,10 +336,42 @@ classes:
     name: SeqType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
     doc: Animation sequence definition decoded from JS5 archive 20.
+  m:
+    name: GlWaterTextures
+    provenance: 592:crossref/toolkit-opengl
+    doc: Procedural 3D and 2D water and lava noise and normal-map texture bundle shared across OpenGL water materials.
+  ma:
+    name: ma
+    provenance: 592:sw3d-abi
+    doc: Abstract 2D clipping mask base class. Binary name pinned by sw3d native method descriptors.
+  mc:
+    name: ParticleList
+    provenance: 592:crossref/particles
+    doc: Active 3D particle batch container passed to toolkit particle rendering methods.
+  mi:
+    name: PickingBounds
+    provenance: 592:crossref/picking
+    doc: Screen-space 2D capsule bounding volume populated during 3D model rendering for mouse picking hit tests.
+  ml:
+    name: GlFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL GL_EXT_framebuffer_object wrapper managing color/depth attachments and draw/read FBO bindings.
   mp:
     name: BasType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
     doc: Base animation set definition (idle, walk, run, turn poses) decoded from JS5 archive 2 group 32.
+  mq:
+    name: GlVboIndexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: GL_ELEMENT_ARRAY_BUFFER_ARB VBO implementation of GlIndexBuffer.
+  n:
+    name: n
+    provenance: 592:sw3d-abi
+    doc: Native sw3d per-thread software rasterizer context peer. Binary name pinned by sw3d JNI ABI.
+  na:
+    name: na
+    provenance: 592:sw3d-abi
+    doc: Native sw3d off-heap memory allocator peer extending u. Binary name pinned by sw3d JNI ABI.
   nb:
     name: MidiTrack
     provenance: nxt:libs/oldscape/jagex3/midi2/MidiFile
@@ -172,10 +384,18 @@ classes:
     name: SpotAnimType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
     doc: Graphical spot-animation effect definition decoded from JS5 archive 21.
+  nn:
+    name: SafeModeAlphaSprite
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode per-pixel ARGB alpha sprite renderer extending SafeModeSprite.
   nr:
     name: ScriptRunner
     provenance: nxt:jag::ScriptRunner
     doc: Stack-based CS2 bytecode interpreter executing ClientScript hooks and server-triggered scripts.
+  nu:
+    name: GlLavaMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Fixed-function procedural lava and magma material using animated 3D noise texture coordinate generation.
   o:
     name: GameShell
     provenance: nxt:libs/oldscape/jagex3/javapal/GameShell
@@ -188,26 +408,62 @@ classes:
     name: Js5ResourceProvider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
     doc: Abstract provider supplying JS5 index tables and archive groups from disk or network queues.
+  om:
+    name: GlClientVertexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Client-memory NativeBuffer fallback implementation of GlVertexBuffer.
   op:
     name: HookRequest
     provenance: nxt:jag::game::HookRequest
     doc: Queued interface script trigger node binding a source/target Component, argument array, and event coordinates.
+  oq:
+    name: GlFloor
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL terrain and water surface floor renderer extending ta.
   ot:
     name: MidiParser
     provenance: nxt:libs/oldscape/jagex3/midi2/MidiParser
     doc: Multi-track MIDI event stream parser tracking delta times and per-track playback cursors.
+  p:
+    name: p
+    provenance: 592:sw3d-abi
+    doc: Native sw3d ground shadow map peer extending ba. Binary name pinned by sw3d JNI ABI.
+  pa:
+    name: GlFramebufferAttachment
+    provenance: 592:crossref/toolkit-opengl
+    doc: Detachable FBO attachment interface implemented by GlTexture and GlRenderbuffer.
+  pc:
+    name: GlVertexPointer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Vertex attribute binding pairing a GlVertexBuffer with element count, GL component type, and byte offset.
   pd:
     name: IdkType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
     doc: Identikit character-customisation part definition decoded from JS5 archive 2 group 3.
+  pk:
+    name: LinkedList
+    provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
+    doc: Intrusive circular doubly-linked list over Linkable nodes.
+  ps:
+    name: GlSpriteTexture
+    provenance: 592:crossref/toolkit-opengl
+    doc: 2D or rectangle GlTexture2D subclass tracking logical sprite dimensions and normalized UV scale factors.
   pu:
     name: LightType
     provenance: 592:crossref/archive2-group31
     doc: Dynamic scene light definition decoded from JS5 archive 2 group 31.
+  pv:
+    name: GlSpecularMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Fixed-function specular reflection material using GL_NORMAL_MAP_ARB texture coordinate generation.
   qa:
     name: qa
     provenance: 592:sw3d-abi
     doc: Native sw3d software 3D toolkit implementation. Binary name and 4 JNI callbacks pinned by sw3d ABI.
+  qe:
+    name: SafeModePalettedFont
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode paletted bitmap font renderer extending BitmapFont.
   qj:
     name: SpotAnimTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
@@ -216,6 +472,10 @@ classes:
     name: AudioPlayer
     provenance: 592:signlink-abi
     doc: SignLink PCM audio output interface feeding signed 16-bit little-endian samples to Java Sound.
+  qr:
+    name: GlReflectionMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Fixed-function environment cubemap reflection material using GL_REFLECTION_MAP_ARB texgen.
   qt:
     name: SignLinkTask
     provenance: 592:signlink-abi
@@ -228,10 +488,18 @@ classes:
     name: PathingEntity
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
     doc: Shared abstract superclass for PlayerEntity and NpcEntity managing routes, facing, animations, and hitmarks.
+  ra:
+    name: ra
+    provenance: 592:sw3d-abi
+    doc: Native sw3d per-pixel ARGB alpha 2D sprite peer extending Sprite. Binary name pinned by sw3d JNI ABI.
   rd:
     name: LocType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/LocType
     doc: World scenery object (loc) configuration definition decoded from JS5 archive 16.
+  rg:
+    name: GlBufferObject
+    provenance: 592:crossref/toolkit-opengl
+    doc: Abstract GL_ARB_vertex_buffer_object wrapper managing VBO handle creation and uploads.
   ro:
     name: ObjTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/ObjType
@@ -240,6 +508,10 @@ classes:
     name: BufferedFile
     provenance: 592:signlink-abi
     doc: Bounded RandomAccessFile wrapper used for main_file_cache and preference storage.
+  rr:
+    name: GlClientBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Client-memory NativeBuffer base class backing vertex and index buffers when VBOs are disabled.
   rs:
     name: NpcEntity
     provenance: nxt:libs/game/runetek5/scene/entities/NPCEntity
@@ -248,10 +520,38 @@ classes:
     name: Js5Index
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
     doc: Decoded JS5 archive reference table storing group/file IDs, CRCs, versions, and name hashes.
+  ru:
+    name: GlShaderProgram
+    provenance: 592:crossref/toolkit-opengl
+    doc: Linked GL_ARB_shader_objects GLSL shader program handle wrapper.
   rv:
     name: ObjType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/ObjType
     doc: Item (obj) configuration definition decoded from JS5 archive 19.
+  s:
+    name: s
+    provenance: 592:sw3d-abi
+    doc: Native sw3d monochrome bitmap font peer extending BitmapFont. Binary name pinned by sw3d JNI ABI.
+  sa:
+    name: sa
+    provenance: 592:sw3d-abi
+    doc: Native sw3d span clipping mask peer extending ma. Binary name pinned by sw3d JNI ABI.
+  sc:
+    name: GlEmissiveMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: Unlit emissive OpenGL material renderer overriding lighting for fullbright surfaces.
+  sf:
+    name: SafeModeSprite
+    provenance: 592:crossref/toolkit-safemode
+    doc: Abstract pure-Java Safe Mode 2D sprite base extending Sprite.
+  sg:
+    name: GameCanvas
+    provenance: nxt:libs/oldscape/jagex3/javapal/GameCanvas
+    doc: Custom AWT Canvas subclass delegating paint and update callbacks back to GameShell.
+  sk:
+    name: SafeModeModel
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode lit 3D model mesh extending t.
   sl:
     name: ClientProt
     provenance: nxt:protocol/ClientProt
@@ -264,18 +564,66 @@ classes:
     name: ta
     provenance: 592:sw3d-abi
     doc: Abstract Terrain/Floor base class. Binary name pinned by sw3d native method descriptors.
+  tb:
+    name: EnvironmentMap
+    provenance: 592:crossref/toolkit-envmap
+    doc: Abstract toolkit environment reflection map base class.
+  td:
+    name: GlArbProgram
+    provenance: 592:crossref/toolkit-opengl
+    doc: Compiled GL_ARB_vertex_program or GL_ARB_fragment_program assembly program handle wrapper.
+  th:
+    name: SafeModeMonoFont
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode monochrome bitmap font renderer extending BitmapFont.
+  tm:
+    name: GlEnvironmentMap
+    provenance: 592:crossref/toolkit-opengl
+    doc: Abstract OpenGL environment cubemap provider extending EnvironmentMap.
   tn:
     name: SecondaryLinkedList
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
     doc: Intrusive circular doubly-linked list over SecondaryLinkable nodes.
+  tu:
+    name: GlMatrix
+    provenance: 592:crossref/toolkit-opengl
+    doc: Floating-point 3x4 OpenGL transformation matrix extending c.
+  u:
+    name: u
+    provenance: 592:sw3d-abi
+    doc: Abstract toolkit off-heap memory allocator base class. Binary name pinned by sw3d native method descriptors.
+  ue:
+    name: GlVboVertexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: GL_ARRAY_BUFFER_ARB VBO implementation of GlVertexBuffer.
   uk:
     name: NpcTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/NPCType
     doc: Cache loader and lookup table for NpcType definitions (JS5 archive 18).
+  ut:
+    name: GlSprite
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL 2D sprite extending Sprite with textured quad rendering, masked draws, and glCopyTexSubImage2D capture.
   uu:
     name: Component
     provenance: nxt:libs/ui/Component
     doc: Interface component definition holding layout bounds, visual properties, and CS2 event hooks.
+  uv:
+    name: GlMaterialManager
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active OpenGL material effect dispatcher managing the nine GlMaterialRenderer slots.
+  vd:
+    name: GlVertexBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL vertex buffer contract implemented by GlVboVertexBuffer and GlClientVertexBuffer.
+  ve:
+    name: GlUnderwaterMaterial
+    provenance: 592:crossref/toolkit-opengl
+    doc: ARB_vertex_program underwater depth and caustic fog material renderer.
+  vf:
+    name: MaterialType
+    provenance: nxt:libs/oldscape/jagex3/dash3d/MaterialType
+    doc: Material and texture metadata descriptor decoded from JS5 archive 9.
   vj:
     name: SubInterface
     provenance: nxt:jag::SubInterface
@@ -284,10 +632,22 @@ classes:
     name: Js5NetQueue
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
     doc: Network queue multiplexing urgent and prefetch JS5 cache download requests over BufferedSocket.
+  vp:
+    name: PointLight
+    provenance: 592:crossref/toolkit-lighting
+    doc: Abstract 3D scene point light storing world coordinates, radius, RGB color, and intensity.
   vu:
     name: Linkable
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
     doc: Intrusive doubly-linked list node carrying a 64-bit lookup key.
+  wb:
+    name: GlPostProcessor
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL FBO post-processing pipeline managing MSAA resolve blits and the active GlPostProcessFilter chain.
+  wc:
+    name: SafeModePalettedSprite
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode paletted 8-bit sprite renderer extending SafeModeSprite.
   wf:
     name: LocTypeList
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/LocType
@@ -300,15 +660,47 @@ classes:
     name: World
     provenance: nxt:libs/oldscape/jagex3/dash3d/World
     doc: Active scene terrain and map-square container managing tile flags, heights, and lights.
+  wk:
+    name: GlClipMask
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL alpha-texture clipping mask extending ma and backed by GlSpriteTexture.
+  wl:
+    name: GlShaderObject
+    provenance: 592:crossref/toolkit-opengl
+    doc: Compiled GL_ARB_shader_objects vertex or fragment shader handle wrapper.
+  wm:
+    name: SafeModeClipMask
+    provenance: 592:crossref/toolkit-safemode
+    doc: Pure-Java Safe Mode span-based clipping mask extending ma.
   wn:
     name: MapSquare
     provenance: nxt:libs/game/runetek5/scene/entities/MapSquare
     doc: Decoded 64x64 tile map-square subclass extending World with landscape and loc placement logic.
+  wp:
+    name: SafeModeMatrix
+    provenance: 592:crossref/toolkit-safemode
+    doc: Fixed-point integer 3x4 Safe Mode transformation matrix extending c.
+  wv:
+    name: Particle
+    provenance: 592:crossref/particles
+    doc: Active 3D particle instance storing world position, size, ARGB color, texture ID, and lighting flags.
   ya:
     name: ya
     provenance: 592:sw3d-abi
     doc: Abstract graphics Toolkit base class implemented by Safe Mode, sw3d (qa), and OpenGLToolkit (fd). Binary name pinned by sw3d native method descriptors.
+  za:
+    name: za
+    provenance: 592:sw3d-abi
+    doc: Native sw3d AWT canvas presenter surface peer extending Linkable. Binary name pinned by sw3d JNI ABI.
 fields:
+  af.A I:
+    name: height
+    provenance: 592:crossref/toolkit-opengl
+    doc: 2D texture height in texels.
+  af.I I:
+    name: width
+    provenance: 592:crossref/toolkit-opengl
+    doc: 2D texture width in texels.
   af.L Lsl;:
     name: IF_BUTTON6
     provenance: nxt:protocol/ClientProt
@@ -321,10 +713,50 @@ fields:
     name: NO_TIMEOUT
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(74, 0) keepalive heartbeat transmitted every 50 idle ticks.
+  ap.c I:
+    name: frameHeight
+    provenance: 592:crossref/window-state
+    doc: Inner client-area height of the hosting window or applet container.
   ba.z Lbg;:
     name: VARP_SMALL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(40, 3) updating a player varp with a signed 1-byte value.
+  bb.a I:
+    name: height
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Trimmed sprite bitmap height in pixels.
+  bb.b I:
+    name: width
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Trimmed sprite bitmap width in pixels.
+  bb.c [B:
+    name: pixels
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: 8-bit palette index raster buffer.
+  bb.d I:
+    name: offsetX
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Left trim padding in pixels.
+  bb.e I:
+    name: padRight
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Right trim padding in pixels.
+  bb.f [I:
+    name: palette
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: RGB color lookup palette shared by indexed sprite frames.
+  bb.g [B:
+    name: alpha
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Optional 8-bit per-pixel alpha channel buffer.
+  bb.h I:
+    name: offsetY
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Top trim padding in pixels.
+  bb.i I:
+    name: padBottom
+    provenance: nxt:libs/oldscape/jagex3/graphics/SpriteData
+    doc: Bottom trim padding in pixels.
   bf.f Lbg;:
     name: UPDATE_RUNENERGY
     provenance: nxt:protocol/ServerProt
@@ -345,6 +777,14 @@ fields:
     name: LOGOUT
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(33, 0) terminating the active world session and returning to the login screen.
+  ct.f I:
+    name: baseListId
+    provenance: 592:crossref/toolkit-opengl
+    doc: Base OpenGL display list handle allocated by glGenLists.
+  dj.D Z:
+    name: bloomEnabled
+    provenance: 592:crossref/client-options
+    doc: Whether OpenGL HDR bloom post-processing is enabled.
   dj.F I:
     name: toolkitMode
     provenance: 592:crossref/client-options
@@ -353,10 +793,82 @@ fields:
     name: windowMode
     provenance: 592:crossref/client-options
     doc: Preferred display layout mode (1 fixed, 2 resizable).
+  dj.I Z:
+    name: characterShadows
+    provenance: 592:crossref/client-options
+    doc: Whether dynamic character ground shadows are rendered.
+  dj.K I:
+    name: soundEffectVolume
+    provenance: 592:crossref/client-options
+    doc: Sound effect volume level (0..127).
+  dj.L I:
+    name: areaSoundVolume
+    provenance: 592:crossref/client-options
+    doc: Ambient area sound volume level (0..127).
+  dj.M I:
+    name: fullscreenHeight
+    provenance: 592:crossref/client-options
+    doc: Preferred fullscreen display height in pixels.
+  dj.R Z:
+    name: texturesEnabled
+    provenance: 592:crossref/client-options
+    doc: Whether textured terrain and model surfaces are enabled.
+  dj.a Z:
+    name: groundBlendingEnabled
+    provenance: 592:crossref/client-options
+    doc: Whether terrain ground blending is enabled.
+  dj.d Z:
+    name: stereoAudio
+    provenance: 592:crossref/client-options
+    doc: Whether 22050 Hz stereo audio output is enabled.
+  dj.h Z:
+    name: highDetailWater
+    provenance: 592:crossref/client-options
+    doc: Whether high-detail shader water rendering is enabled.
+  dj.i I:
+    name: sdShadowQuality
+    provenance: 592:crossref/client-options
+    doc: Shadow quality tier (0..2) used in software toolkit modes.
+  dj.k I:
+    name: fullscreenWidth
+    provenance: 592:crossref/client-options
+    doc: Preferred fullscreen display width in pixels.
+  dj.o I:
+    name: maxBuildArea
+    provenance: 592:crossref/client-options
+    doc: Preferred scene map build-area size tier.
+  dj.p I:
+    name: hdShadowQuality
+    provenance: 592:crossref/client-options
+    doc: Shadow quality tier (0..2) used in hardware OpenGL modes.
+  dj.q I:
+    name: brightness
+    provenance: 592:crossref/client-options
+    doc: Display brightness setting clamped to 1..4.
+  dj.r I:
+    name: cpuUsage
+    provenance: 592:crossref/client-options
+    doc: CPU usage throttle tier (0..4) controlling frame pacing sleeps.
+  dj.u I:
+    name: musicVolume
+    provenance: 592:crossref/client-options
+    doc: Background MIDI music volume level (0..255).
+  dj.v I:
+    name: activeAntialiasingMode
+    provenance: 592:crossref/client-options
+    doc: Currently active antialiasing tier mirrored from antialiasingMode.
+  dj.x I:
+    name: antialiasingMode
+    provenance: 592:crossref/client-options
+    doc: Configured multisample antialiasing tier (0 off, 1 2x, 2 4x).
   dj.y Z:
     name: safeMode
     provenance: 592:crossref/client-options
     doc: Crash-recovery flag forcing Safe Mode startup when set.
+  dj.z Z:
+    name: fogEnabled
+    provenance: 592:crossref/client-options
+    doc: Whether distance fog is enabled.
   dm.o Lbg;:
     name: NPC_INFO
     provenance: nxt:protocol/ServerProt
@@ -369,6 +881,186 @@ fields:
     name: MOVE_MINIMAPCLICK
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(59, 18) sending a minimap movement walk request.
+  fd.Bf Z:
+    name: hasTextureCubeMap
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_texture_cube_map is available for reflections.
+  fd.Dg I:
+    name: farPlane
+    provenance: 592:crossref/toolkit-opengl
+    doc: Far clipping plane Z distance (default 3584).
+  fd.Gf I:
+    name: maxTextureCoords
+    provenance: 592:crossref/toolkit-opengl
+    doc: Reported GL_MAX_TEXTURE_COORDS count.
+  fd.Hf Z:
+    name: hasMsaaBlit
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether both GL_EXT_framebuffer_multisample and GL_EXT_framebuffer_blit are available.
+  fd.Hg Z:
+    name: hasFramebufferMultisample
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_EXT_framebuffer_multisample is available.
+  fd.Kg Lml;:
+    name: scratchFboA
+    provenance: 592:crossref/toolkit-opengl
+    doc: Primary scratch GlFramebuffer used for off-screen cubemap blits.
+  fd.Me Z:
+    name: hasFramebufferObject
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_EXT_framebuffer_object is available and enabled.
+  fd.Ng Z:
+    name: hasTexture3d
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_EXT_texture3D is available for 3D water and lava volumes.
+  fd.P Ljaggl/OpenGL;:
+    name: gl
+    provenance: 592:crossref/toolkit-opengl
+    doc: Native jaggl.OpenGL context and surface lifecycle peer.
+  fd.Pf Z:
+    name: depthTestEnabled
+    provenance: 592:crossref/toolkit-opengl
+    doc: Cached GL_DEPTH_TEST enable state.
+  fd.Qf Ljava/lang/String;:
+    name: glVendor
+    provenance: 592:crossref/toolkit-opengl
+    doc: Lowercased GL_VENDOR driver string.
+  fd.Rf I:
+    name: glVersion
+    provenance: 592:crossref/toolkit-opengl
+    doc: Packed OpenGL version (major * 10 + minor, for example 21 for OpenGL 2.1).
+  fd.Sb Ljava/awt/Canvas;:
+    name: primaryCanvas
+    provenance: 592:crossref/toolkit-opengl
+    doc: Primary AWT Canvas supplied when initializing OpenGLToolkit.
+  fd.Te I:
+    name: maxTextureImageUnits
+    provenance: 592:crossref/toolkit-opengl
+    doc: Reported GL_MAX_TEXTURE_IMAGE_UNITS count.
+  fd.Tf Z:
+    name: hasFramebufferBlit
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_EXT_framebuffer_blit is available.
+  fd.Vf Z:
+    name: hasVbo
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_vertex_buffer_object is available and enabled.
+  fd.Xe Z:
+    name: hasTextureFloat
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_texture_float is available for HDR bloom buffers.
+  fd.Xg Z:
+    name: hasFragmentShader
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_fragment_shader is available.
+  fd.Yf Lml;:
+    name: scratchFboB
+    provenance: 592:crossref/toolkit-opengl
+    doc: Secondary scratch GlFramebuffer used for off-screen cubemap blits.
+  fd.Yg Z:
+    name: bigEndian
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether host CPU byte order is big-endian.
+  fd.af Z:
+    name: hasMultisample
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_multisample is supported by the driver.
+  fd.bg Ltu;:
+    name: inverseCameraMatrix
+    provenance: 592:crossref/toolkit-opengl
+    doc: Inverse camera GlMatrix used for environment map reflections.
+  fd.bh Z:
+    name: hasVertexShader
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_vertex_shader is available.
+  fd.cf I:
+    name: nearPlane
+    provenance: 592:crossref/toolkit-opengl
+    doc: Near clipping plane Z distance (default 50).
+  fd.ed J:
+    name: primarySurface
+    provenance: 592:crossref/toolkit-opengl
+    doc: Primary native OpenGL surface handle returned by OpenGL.init.
+  fd.ee Lwb;:
+    name: postProcessor
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active GlPostProcessor managing off-screen FBO filter passes.
+  fd.fe Luv;:
+    name: materialManager
+    provenance: 592:crossref/toolkit-opengl
+    doc: GlMaterialManager dispatching active material and water shaders.
+  fd.ff Z:
+    name: canCopyPixels
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether front-to-back glCopyPixels transfer is enabled on this driver.
+  fd.hb Ljava/awt/Canvas;:
+    name: activeCanvas
+    provenance: 592:crossref/toolkit-opengl
+    doc: Currently bound AWT Canvas target.
+  fd.he Lcm;:
+    name: particleRenderer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Billboard GlParticleRenderer streaming active particles.
+  fd.hg Ltu;:
+    name: cameraMatrix
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active world-to-camera GlMatrix.
+  fd.ie Lee;:
+    name: textureCache
+    provenance: 592:crossref/toolkit-opengl
+    doc: LRU GlTextureCache uploading game textures from TextureProvider.
+  fd.je I:
+    name: samples
+    provenance: 592:crossref/toolkit-opengl
+    doc: Requested multisample antialiasing sample count.
+  fd.ke Lfh;:
+    name: bloomFilter
+    provenance: 592:crossref/toolkit-opengl
+    doc: HDR GlBloomFilter instance attached to postProcessor when supported.
+  fd.lf Z:
+    name: fogEnabled
+    provenance: 592:crossref/toolkit-opengl
+    doc: Cached GL_FOG enable state.
+  fd.mc J:
+    name: activeSurface
+    provenance: 592:crossref/toolkit-opengl
+    doc: Native OpenGL surface handle currently bound to the context.
+  fd.mg I:
+    name: maxTextureUnits
+    provenance: 592:crossref/toolkit-opengl
+    doc: Reported GL_MAX_TEXTURE_UNITS count.
+  fd.pe Ljaggl/memory/NativeHeap;:
+    name: nativeHeap
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active jaggl.memory.NativeHeap backing off-heap vertex and index buffers.
+  fd.pg Z:
+    name: hasTextureRectangle
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_texture_rectangle is available for NPOT textures.
+  fd.qg Ljava/lang/String;:
+    name: glRenderer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Lowercased GL_RENDERER device string.
+  fd.se Lde;:
+    name: normalMapGenerator
+    provenance: 592:crossref/toolkit-opengl
+    doc: GLSL GlNormalMapGenerator producing 3D normal maps from height volumes.
+  fd.tb I:
+    name: canvasHeight
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active OpenGL viewport height in pixels.
+  fd.uf Z:
+    name: hasVertexProgram
+    provenance: 592:crossref/toolkit-opengl
+    doc: Whether GL_ARB_vertex_program is available.
+  fd.vd I:
+    name: canvasWidth
+    provenance: 592:crossref/toolkit-opengl
+    doc: Active OpenGL viewport width in pixels.
+  fd.wd Ljava/util/Hashtable;:
+    name: canvasSurfaces
+    provenance: 592:crossref/toolkit-opengl
+    doc: Map of additional prepared AWT Canvases to native OpenGL surface handles.
   fe.j Lbg;:
     name: NPC_INFO_LARGE
     provenance: nxt:protocol/ServerProt
@@ -381,10 +1073,54 @@ fields:
     name: UPDATE_INV_PARTIAL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(32, -2) applying incremental slot updates to an item container.
+  gd.r Lya;:
+    name: activeToolkit
+    provenance: 592:crossref/toolkit-state
+    doc: Currently active graphics toolkit instance (Safe Mode, OpenGL, or sw3d).
+  hc.C I:
+    name: canvasWidth
+    provenance: 592:crossref/window-state
+    doc: Active game canvas width in logical pixels.
   hg.f Lsl;:
     name: IF_BUTTON3
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(62, 8) for interface component option 3 clicks.
+  ic.b I:
+    name: width
+    provenance: 592:crossref/display-mode
+    doc: Display mode horizontal resolution in pixels.
+  ic.c I:
+    name: height
+    provenance: 592:crossref/display-mode
+    doc: Display mode vertical resolution in pixels.
+  ic.e I:
+    name: refreshRate
+    provenance: 592:crossref/display-mode
+    doc: Display mode refresh rate in Hz.
+  ic.f I:
+    name: bitDepth
+    provenance: 592:crossref/display-mode
+    doc: Display mode color bit depth.
+  im.E I:
+    name: size
+    provenance: 592:crossref/toolkit-opengl
+    doc: Edge dimension in texels of each square cubemap face.
+  io.E I:
+    name: height
+    provenance: 592:crossref/toolkit-opengl
+    doc: Renderbuffer height in pixels.
+  io.F I:
+    name: width
+    provenance: 592:crossref/toolkit-opengl
+    doc: Renderbuffer width in pixels.
+  io.y I:
+    name: rboId
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL renderbuffer object handle allocated by glGenRenderbuffersEXT.
+  iv.S I:
+    name: activeToolkitMode
+    provenance: 592:crossref/toolkit-state
+    doc: Currently active graphics toolkit ID (0 Safe Mode, 1 OpenGL, 2 sw3d).
   iv.rb I:
     name: pos
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -401,10 +1137,26 @@ fields:
     name: REBUILD_NORMAL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(13, -2) loading a static map-square scene and XTEA region keys.
+  ki.k Let;:
+    name: signLink
+    provenance: 592:signlink-abi
+    doc: Global SignLink service worker singleton.
   kj.c Lbg;:
     name: UPDATE_ZONE_FULL_FOLLOWS
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(83, 3) clearing and selecting an 8x8 zone for full state reconstruction.
+  kj.g I:
+    name: target
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL texture target enum (GL_TEXTURE_2D, GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_3D, GL_TEXTURE_CUBE_MAP).
+  kj.j I:
+    name: internalFormat
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL internal texture format enum.
+  kj.q I:
+    name: textureId
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL texture object handle allocated by glGenTextures.
   lh.sd Lbg;:
     name: RUNCLIENTSCRIPT
     provenance: nxt:protocol/ServerProt
@@ -417,6 +1169,10 @@ fields:
     name: IF_CLOSESUB
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(44, 6) unmounting a mounted SubInterface from a target component slot.
+  ll.j Ljava/awt/Frame;:
+    name: gameFrame
+    provenance: 592:crossref/window-state
+    doc: Primary top-level AWT Frame when running as a standalone desktop window.
   ln.r Lsl;:
     name: MOVE_GAMECLICK
     provenance: nxt:protocol/ClientProt
@@ -425,10 +1181,26 @@ fields:
     name: UPDATE_ZONE_PARTIAL_ENCLOSED
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(8, -2) delivering an enclosed batch of ZoneProt updates for an 8x8 zone.
+  lq.p I:
+    name: canvasX
+    provenance: 592:crossref/window-state
+    doc: Horizontal inset of gameCanvas inside its parent container.
   m.c Lbg;:
     name: PLAYER_INFO
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(97, -2) synchronising player positions and extended update blocks (GPI).
+  ml.b I:
+    name: width
+    provenance: 592:crossref/toolkit-opengl
+    doc: Framebuffer width in pixels derived from attached targets.
+  ml.o I:
+    name: fboId
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL framebuffer object handle allocated by glGenFramebuffersEXT.
+  ml.v I:
+    name: height
+    provenance: 592:crossref/toolkit-opengl
+    doc: Framebuffer height in pixels derived from attached targets.
   ms.e Lbg;:
     name: IF_OPENTOP
     provenance: nxt:protocol/ServerProt
@@ -437,6 +1209,10 @@ fields:
     name: SET_MAP_FLAG
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(84, 2) placing or clearing the minimap destination flag coordinates.
+  nt.m Ljava/awt/Canvas;:
+    name: gameCanvas
+    provenance: 592:crossref/window-state
+    doc: Active AWT GameCanvas hosted inside the applet or desktop Frame.
   ob.j Lbg;:
     name: CLIENT_SETVARC_LARGE
     provenance: nxt:protocol/ServerProt
@@ -453,6 +1229,14 @@ fields:
     name: IF_OPENSUB
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(22, 9) mounting a child SubInterface into a parent component slot.
+  pf.l I:
+    name: canvasHeight
+    provenance: 592:crossref/window-state
+    doc: Active game canvas height in logical pixels.
+  pg.w I:
+    name: canvasY
+    provenance: 592:crossref/window-state
+    doc: Vertical inset of gameCanvas inside its parent container.
   pn.g Ljava/math/BigInteger;:
     name: rsaModulus
     provenance: 592:protocol/rsa
@@ -465,6 +1249,14 @@ fields:
     name: IF_SETHIDE
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(41, 7) toggling the hidden visibility state of an interface Component.
+  qb.z Ljava/awt/Frame;:
+    name: fullscreenFrame
+    provenance: 592:crossref/window-state
+    doc: Exclusive fullscreen AWT Frame when in fullscreen window mode 3.
+  qf.O Ljb;:
+    name: clientOptions
+    provenance: 592:crossref/client-options
+    doc: Global ClientOptions singleton holding active graphics and audio preferences.
   qp.U Lbg;:
     name: VARBIT_LARGE
     provenance: nxt:protocol/ServerProt
@@ -473,10 +1265,18 @@ fields:
     name: WINDOW_STATUS
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(58, 6) reporting display mode, canvas dimensions, and antialias level.
+  ru.g J:
+    name: programHandle
+    provenance: 592:crossref/toolkit-opengl
+    doc: Native GLhandleARB shader program handle.
   t.m Lbg;:
     name: UPDATE_STAT
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(9, 6) updating a skill experience total and boosted level.
+  td.c I:
+    name: programId
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL ARB vertex or fragment assembly program handle.
   tn.h Lsl;:
     name: IF_BUTTON2
     provenance: nxt:protocol/ClientProt
@@ -505,6 +1305,10 @@ fields:
     name: IF_BUTTON10
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(70, 8) for interface component option 10 clicks.
+  vk.I I:
+    name: frameWidth
+    provenance: 592:crossref/window-state
+    doc: Inner client-area width of the hosting window or applet container.
   vq.g Lbg;:
     name: UPDATE_INV_STOP_TRANSMIT
     provenance: nxt:protocol/ServerProt
@@ -513,4 +1317,244 @@ fields:
     name: IF_BUTTON4
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(46, 8) for interface component option 4 clicks.
-methods: {}
+  wb.b I:
+    name: height
+    provenance: 592:crossref/toolkit-opengl
+    doc: Current post-processing render target height in pixels.
+  wb.c I:
+    name: width
+    provenance: 592:crossref/toolkit-opengl
+    doc: Current post-processing render target width in pixels.
+  wb.g Lml;:
+    name: activeFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Entry GlFramebuffer bound at the start of a post-processed frame (msaaFramebuffer or resolveFramebuffer).
+  wb.m Lml;:
+    name: msaaFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Multisampled scene render GlFramebuffer used when MSAA is enabled.
+  wb.q Lml;:
+    name: resolveFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Single-sample GlFramebuffer holding resolved scene textures for post-processing.
+  wl.f J:
+    name: shaderHandle
+    provenance: 592:crossref/toolkit-opengl
+    doc: Native GLhandleARB compiled shader object handle.
+methods:
+  cp.a (B)V:
+    name: bindFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Binds this render target as GL_FRAMEBUFFER_EXT.
+  cp.a (I)V:
+    name: unbindFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Unbinds GL_FRAMEBUFFER_EXT back to default framebuffer 0.
+  cp.b (B)V:
+    name: bindReadFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Binds this render target as GL_READ_FRAMEBUFFER_EXT.
+  cp.b (I)V:
+    name: unbindDrawFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Unbinds GL_DRAW_FRAMEBUFFER_EXT back to default framebuffer 0.
+  cp.c (I)V:
+    name: bindDrawFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Binds this render target as GL_DRAW_FRAMEBUFFER_EXT.
+  cp.d (I)V:
+    name: unbindReadFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Unbinds GL_READ_FRAMEBUFFER_EXT back to default framebuffer 0.
+  fd.c (B)V:
+    name: applyScissor
+    provenance: 592:crossref/toolkit-opengl
+    doc: Applies the active clip rectangle via glScissor.
+  fd.f (Z)V:
+    name: applyPointLights
+    provenance: 592:crossref/toolkit-opengl
+    doc: Uploads active PointLights to OpenGL fixed-function light units.
+  fd.i (I)V:
+    name: attachContext
+    provenance: 592:crossref/toolkit-opengl
+    doc: Attaches the native OpenGL context to the calling thread with retries.
+  fd.m (Z)V:
+    name: applyFogState
+    provenance: 592:crossref/toolkit-opengl
+    doc: Synchronizes GL_FOG enable state with fog and underwater flags.
+  fd.u (I)V:
+    name: applyViewport
+    provenance: 592:crossref/toolkit-opengl
+    doc: Applies the active OpenGL viewport bounds via glViewport.
+  fd.w (I)V:
+    name: initDefaultGlState
+    provenance: 592:crossref/toolkit-opengl
+    doc: Initializes baseline OpenGL blend, alpha, depth, culling, lighting, and fog state.
+  fd.x (I)I:
+    name: detectCapabilities
+    provenance: 592:crossref/toolkit-opengl
+    doc: Queries OpenGL vendor, renderer, version, limits, and extension flags.
+  fd.z (I)V:
+    name: applyDepthMask
+    provenance: 592:crossref/toolkit-opengl
+    doc: Synchronizes glDepthMask with cached depth-write state flags.
+  ml.a (BLaf;I)V:
+    name: attachTexture2D
+    provenance: 592:crossref/toolkit-opengl
+    doc: Attaches a GlTexture2D level 0 image to the specified framebuffer slot.
+  ml.a (IB)V:
+    name: setReadBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Selects the active color attachment read buffer via glReadBuffer.
+  ml.a (II)V:
+    name: setDrawBuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Selects the active color attachment draw buffer via glDrawBuffer.
+  ml.a (IILim;I)V:
+    name: attachCubeMapFace
+    provenance: 592:crossref/toolkit-opengl
+    doc: Attaches a GlCubeMapTexture face to the specified framebuffer slot.
+  ml.a (Lio;IB)V:
+    name: attachRenderbuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Attaches a GlRenderbuffer to the specified framebuffer slot.
+  ml.b (II)V:
+    name: detachSlot
+    provenance: 592:crossref/toolkit-opengl
+    doc: Detaches the bound texture or renderbuffer at the given attachment slot.
+  ml.f (I)Z:
+    name: isComplete
+    provenance: 592:crossref/toolkit-opengl
+    doc: Checks glCheckFramebufferStatusEXT for GL_FRAMEBUFFER_COMPLETE_EXT.
+  pa.a (I)V:
+    name: detachFromFramebuffer
+    provenance: 592:crossref/toolkit-opengl
+    doc: Detaches this texture or renderbuffer from its currently bound FBO slot.
+  wb.a (I)V:
+    name: release
+    provenance: 592:crossref/toolkit-opengl
+    doc: Releases all post-processing framebuffers, renderbuffers, textures, and filters.
+  wb.a (IIIII)Z:
+    name: beginFrame
+    provenance: 592:crossref/toolkit-opengl
+    doc: Binds the off-screen scene FBO to begin a post-processed frame.
+  wb.a (ILcg;)Z:
+    name: addFilter
+    provenance: 592:crossref/toolkit-opengl
+    doc: Registers and initializes a GlPostProcessFilter in the active chain.
+  wb.b (B)V:
+    name: endFrame
+    provenance: 592:crossref/toolkit-opengl
+    doc: Resolves MSAA if active, executes filter passes, and composites to default framebuffer 0.
+  wb.b (ILcg;)V:
+    name: removeFilter
+    provenance: 592:crossref/toolkit-opengl
+    doc: Removes and releases a GlPostProcessFilter from the active chain.
+  wb.d (I)Z:
+    name: isSupported
+    provenance: 592:crossref/toolkit-opengl
+    doc: Returns whether FBO post-processing resources were initialized.
+  ya.C ()Z:
+    name: isBloomEnabled
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether HDR bloom post-processing is currently enabled.
+  ya.a (IIIIIF)Lvp;:
+    name: createPointLight
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a toolkit-specific 3D PointLight instance.
+  ya.a (IIIIZ)Ll;:
+    name: captureSprite
+    provenance: 592:crossref/toolkit-api
+    doc: Captures a rectangular region of the active framebuffer into a 2D Sprite.
+  ya.a (II[I[I)Lma;:
+    name: createClipMask
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a 2D span clipping mask for masked sprite and text rendering.
+  ya.a (II[[I[[IIII)Lta;:
+    name: createFloor
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a terrain floor renderer for a height-grid region.
+  ya.a (I[Lvp;)V:
+    name: setPointLights
+    provenance: 592:crossref/toolkit-api
+    doc: Uploads the active array of 3D scene PointLights.
+  ya.a (Lbb;Z)Ll;:
+    name: createSprite
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a toolkit 2D Sprite from decoded SpriteData.
+  ya.a (Lga;ILjava/awt/Canvas;IBLet;)Lya;:
+    name: createToolkit
+    provenance: 592:crossref/toolkit-api
+    doc: Instantiates the requested graphics toolkit (0 Safe Mode, 1 OpenGL, 2 sw3d).
+  ya.a (Lgt;[Lbb;Z)Lla;:
+    name: createFont
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a bitmap font renderer from decoded FontMetrics and glyph SpriteData.
+  ya.a (Ljava/awt/Canvas;)V:
+    name: prepareCanvas
+    provenance: 592:crossref/toolkit-api
+    doc: Registers and prepares a native drawable surface for an AWT Canvas.
+  ya.a (Ljq;IIII)Lt;:
+    name: createModel
+    provenance: 592:crossref/toolkit-api
+    doc: Uploads and lights a RawModel into a toolkit-specific 3D model.
+  ya.a (Lu;)V:
+    name: setHeap
+    provenance: 592:crossref/toolkit-api
+    doc: Binds the active toolkit off-heap memory buffer.
+  ya.a ([IIIII)Ll;:
+    name: createSpriteFromPixels
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a toolkit 2D Sprite from a raw ARGB pixel array.
+  ya.b ()V:
+    name: disableBloom
+    provenance: 592:crossref/toolkit-api
+    doc: Disables HDR bloom post-processing.
+  ya.b (Ljava/awt/Canvas;)V:
+    name: setCanvas
+    provenance: 592:crossref/toolkit-api
+    doc: Selects the active AWT Canvas render target for subsequent draw calls.
+  ya.c ()V:
+    name: shutdown
+    provenance: 592:crossref/toolkit-api
+    doc: Releases native contexts, surfaces, and GPU/rasterizer resources owned by this toolkit.
+  ya.c (Ljava/awt/Canvas;)V:
+    name: releaseCanvas
+    provenance: 592:crossref/toolkit-api
+    doc: Releases native drawable surface resources associated with an AWT Canvas.
+  ya.d (Ljava/awt/Canvas;)V:
+    name: surfaceResized
+    provenance: 592:crossref/toolkit-api
+    doc: Notifies the toolkit that the active AWT Canvas dimensions changed.
+  ya.f (I)Lu;:
+    name: createHeap
+    provenance: 592:crossref/toolkit-api
+    doc: Allocates a toolkit-managed off-heap memory buffer of the requested capacity.
+  ya.h ()V:
+    name: swapBuffers
+    provenance: 592:crossref/toolkit-api
+    doc: Presents the rendered backbuffer to the active AWT canvas.
+  ya.i ()Z:
+    name: enableBloom
+    provenance: 592:crossref/toolkit-api
+    doc: Enables HDR bloom post-processing if supported by the active toolkit.
+  ya.k ()Z:
+    name: isBloomSupported
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether HDR bloom post-processing is supported by this toolkit.
+  ya.n ()Z:
+    name: isMultisampleSupported
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether multisample antialiasing is supported by this toolkit.
+  ya.r ()V:
+    name: clearDepthBuffer
+    provenance: 592:crossref/toolkit-api
+    doc: Clears the active depth buffer.
+  ya.s ()Lc;:
+    name: createMatrix
+    provenance: 592:crossref/toolkit-api
+    doc: Allocates a new toolkit-specific 3D transformation matrix.
+  ya.v ()V:
+    name: copyFrontToBack
+    provenance: 592:crossref/toolkit-api
+    doc: Copies the previous front color buffer into the active backbuffer.
