@@ -27,8 +27,10 @@ import org.open592.pipeline.deob.ControlFlowTransformer;
 import org.open592.pipeline.deob.CounterFieldTransformer;
 import org.open592.pipeline.deob.DeadAllocationTransformer;
 import org.open592.pipeline.deob.DeadCodeTransformer;
+import org.open592.pipeline.deob.DummyParameterTransformer;
 import org.open592.pipeline.deob.ExceptionObfuscationTransformer;
 import org.open592.pipeline.deob.ExceptionTracingTransformer;
+import org.open592.pipeline.deob.ExpressionOrderTransformer;
 import org.open592.pipeline.deob.MonitorTransformer;
 import org.open592.pipeline.deob.OpaquePredicateTransformer;
 import org.open592.pipeline.deob.RedundantGotoTransformer;
@@ -699,6 +701,254 @@ public final class ZkmDeobfuscationTest {
         assertTrue(mixedClass.getField("KEPT").get(null) != null);
         Class<?> impureClass = loader.loadClass("ImpureTracker");
         assertEquals(7, impureClass.getField("constructed").getInt(null));
+    }
+
+    /**
+     * Verifies {@link DummyParameterTransformer} folds opaque dummy-parameter guards, dead
+     * {@code IDIV}/{@code IREM} traps, and boolean-negation ternaries, strips unused primitive
+     * dummy parameters, cleans newly-dead primitive sink fields, preserves constructor parameters,
+     * and prevents return-type-only Java overload collisions.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void eliminatesDummyParametersAndPreservesConstructorsAndOverloadSafety()
+            throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "client", null, "java/lang/Object", null);
+        cw.visitField(Opcodes.ACC_STATIC, "deadSink", "S", null, null).visitEnd();
+
+        MethodVisitor clinit = cw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+        clinit.visitCode();
+        clinit.visitIntInsn(Opcodes.SIPUSH, 205);
+        clinit.visitFieldInsn(Opcodes.PUTSTATIC, "client", "deadSink", "S");
+        clinit.visitInsn(Opcodes.RETURN);
+        clinit.visitMaxs(0, 0);
+        clinit.visitEnd();
+
+        MethodVisitor ctor = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(I)V", null, null);
+        ctor.visitCode();
+        ctor.visitVarInsn(Opcodes.ALOAD, 0);
+        ctor.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        ctor.visitInsn(Opcodes.RETURN);
+        ctor.visitMaxs(0, 0);
+        ctor.visitEnd();
+
+        MethodVisitor main = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "main",
+                "([Ljava/lang/String;)V", null, null);
+        main.visitCode();
+        main.visitIntInsn(Opcodes.BIPUSH, 10);
+        main.visitIntInsn(Opcodes.SIPUSH, 255);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "Helper", "guarded", "(II)I", false);
+        main.visitInsn(Opcodes.POP);
+        main.visitIntInsn(Opcodes.BIPUSH, 100);
+        main.visitIntInsn(Opcodes.BIPUSH, 7);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "Helper", "divTrapped", "(BI)I", false);
+        main.visitInsn(Opcodes.POP);
+        main.visitIntInsn(Opcodes.BIPUSH, 5);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "Helper", "clash", "(B)V", false);
+        main.visitIntInsn(Opcodes.BIPUSH, 9);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "Helper", "clash", "(I)I", false);
+        main.visitInsn(Opcodes.POP);
+        main.visitIntInsn(Opcodes.BIPUSH, 23);
+        main.visitIntInsn(Opcodes.BIPUSH, 11);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "Helper", "voidGuarded", "(BI)V", false);
+        main.visitInsn(Opcodes.RETURN);
+        main.visitMaxs(0, 0);
+        main.visitEnd();
+        cw.visitEnd();
+
+        ClassWriter helperCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        helperCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "Helper", null, "java/lang/Object", null);
+        helperCw.visitField(Opcodes.ACC_STATIC, "sinkField", "I", null, null).visitEnd();
+        helperCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "observed", "I", null, null)
+                .visitEnd();
+
+        MethodVisitor voidGuarded = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "voidGuarded", "(BI)V", null, null);
+        voidGuarded.visitCode();
+        Label voidDead = new Label();
+        voidGuarded.visitVarInsn(Opcodes.ILOAD, 1);
+        voidGuarded.visitFieldInsn(Opcodes.PUTSTATIC, "Helper", "observed", "I");
+        voidGuarded.visitVarInsn(Opcodes.ILOAD, 0);
+        voidGuarded.visitIntInsn(Opcodes.BIPUSH, 23);
+        voidGuarded.visitJumpInsn(Opcodes.IF_ICMPNE, voidDead);
+        voidGuarded.visitInsn(Opcodes.RETURN);
+        voidGuarded.visitLabel(voidDead);
+        voidGuarded.visitIntInsn(Opcodes.BIPUSH, 99);
+        voidGuarded.visitFieldInsn(Opcodes.PUTSTATIC, "Helper", "sinkField", "I");
+        voidGuarded.visitInsn(Opcodes.RETURN);
+        voidGuarded.visitMaxs(0, 0);
+        voidGuarded.visitEnd();
+
+        MethodVisitor guarded = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "guarded", "(II)I", null, null);
+        guarded.visitCode();
+        Label guardedOk = new Label();
+        guarded.visitVarInsn(Opcodes.ILOAD, 1);
+        guarded.visitIntInsn(Opcodes.SIPUSH, 255);
+        guarded.visitJumpInsn(Opcodes.IF_ICMPEQ, guardedOk);
+        guarded.visitIntInsn(Opcodes.BIPUSH, -85);
+        guarded.visitFieldInsn(Opcodes.PUTSTATIC, "Helper", "sinkField", "I");
+        guarded.visitLabel(guardedOk);
+        guarded.visitVarInsn(Opcodes.ILOAD, 0);
+        guarded.visitInsn(Opcodes.ICONST_3);
+        guarded.visitInsn(Opcodes.IADD);
+        guarded.visitInsn(Opcodes.IRETURN);
+        guarded.visitMaxs(0, 0);
+        guarded.visitEnd();
+
+        MethodVisitor divTrapped = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "divTrapped", "(BI)I", null, null);
+        divTrapped.visitCode();
+        divTrapped.visitIntInsn(Opcodes.BIPUSH, -16);
+        divTrapped.visitIntInsn(Opcodes.BIPUSH, 27);
+        divTrapped.visitVarInsn(Opcodes.ILOAD, 0);
+        divTrapped.visitInsn(Opcodes.ISUB);
+        divTrapped.visitIntInsn(Opcodes.BIPUSH, 54);
+        divTrapped.visitInsn(Opcodes.IDIV);
+        divTrapped.visitInsn(Opcodes.IDIV);
+        divTrapped.visitVarInsn(Opcodes.ISTORE, 2);
+        divTrapped.visitVarInsn(Opcodes.ILOAD, 1);
+        divTrapped.visitInsn(Opcodes.ICONST_2);
+        divTrapped.visitInsn(Opcodes.IMUL);
+        divTrapped.visitInsn(Opcodes.IRETURN);
+        divTrapped.visitMaxs(0, 0);
+        divTrapped.visitEnd();
+
+        MethodVisitor clashVoid = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "clash", "(B)V", null, null);
+        clashVoid.visitCode();
+        clashVoid.visitInsn(Opcodes.RETURN);
+        clashVoid.visitMaxs(0, 0);
+        clashVoid.visitEnd();
+
+        MethodVisitor clashInt = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "clash", "(I)I", null, null);
+        clashInt.visitCode();
+        clashInt.visitIntInsn(Opcodes.BIPUSH, 42);
+        clashInt.visitInsn(Opcodes.IRETURN);
+        clashInt.visitMaxs(0, 0);
+        clashInt.visitEnd();
+        helperCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(cw.toByteArray());
+        lib.putBytes(helperCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        TransformPipeline pipeline = new TransformPipeline(List.of(new DummyParameterTransformer()),
+                new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry helperEntry = lib.require("Helper");
+        assertTrue(helperEntry.classNode().methods.stream()
+                .anyMatch(m -> "guarded".equals(m.name) && "(I)I".equals(m.desc)));
+        assertTrue(helperEntry.classNode().methods.stream()
+                .anyMatch(m -> "divTrapped".equals(m.name) && "(I)I".equals(m.desc)));
+        assertTrue(helperEntry.classNode().methods.stream()
+                .anyMatch(m -> "voidGuarded".equals(m.name) && "(I)V".equals(m.desc)));
+        assertTrue(
+                helperEntry.classNode().fields.stream().noneMatch(f -> "sinkField".equals(f.name)));
+        long zeroArgClashCount = helperEntry.classNode().methods.stream()
+                .filter(m -> "clash".equals(m.name) && m.desc.startsWith("()")).count();
+        assertTrue(zeroArgClashCount <= 1,
+                "Return-type-only overloads must never both collapse to clash()");
+
+        ClassEntry clientEntry = lib.require("client");
+        assertTrue(clientEntry.classNode().methods.stream()
+                .anyMatch(m -> "<init>".equals(m.name) && "(I)V".equals(m.desc)));
+
+        Map<String, byte[]> compiled = Map.of("client", clientEntry.toBytecode(model.classPath()),
+                "Helper", helperEntry.toBytecode(model.classPath()));
+        MapClassLoader loader = new MapClassLoader(compiled);
+        Class<?> helperClass = loader.loadClass("Helper");
+        assertEquals(13, helperClass.getMethod("guarded", int.class).invoke(null, 10));
+        assertEquals(14, helperClass.getMethod("divTrapped", int.class).invoke(null, 7));
+        helperClass.getMethod("voidGuarded", int.class).invoke(null, 55);
+        assertEquals(55, helperClass.getField("observed").getInt(null));
+    }
+
+    /**
+     * Verifies {@link ExpressionOrderTransformer} normalizes swapped arithmetic/comparison operands
+     * and member ordering while preserving exact 2's-complement semantics including
+     * {@link Integer#MIN_VALUE}.
+     *
+     * @param tempDir temporary test workspace
+     * @throws Exception if decompilation or reflection invocation fails
+     */
+    @Test
+    public void normalizesSwappedOperandsAndMemberOrder(@TempDir Path tempDir) throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "ExprOrderSample", null, "java/lang/Object",
+                null);
+        cw.visitField(Opcodes.ACC_PUBLIC, "instField", "I", null, null).visitEnd();
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "staticField", "I", null, null)
+                .visitEnd();
+
+        MethodVisitor calc = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "calc",
+                "(II[I)I", null, null);
+        calc.visitCode();
+        Label done = new Label();
+        calc.visitVarInsn(Opcodes.ALOAD, 2);
+        calc.visitInsn(Opcodes.ARRAYLENGTH);
+        calc.visitVarInsn(Opcodes.ILOAD, 0);
+        calc.visitJumpInsn(Opcodes.IF_ICMPLE, done);
+        calc.visitIntInsn(Opcodes.SIPUSH, 255);
+        calc.visitIntInsn(Opcodes.BIPUSH, -3);
+        calc.visitVarInsn(Opcodes.ILOAD, 0);
+        calc.visitInsn(Opcodes.IADD);
+        calc.visitVarInsn(Opcodes.ILOAD, 1);
+        calc.visitInsn(Opcodes.INEG);
+        calc.visitInsn(Opcodes.ISUB);
+        calc.visitInsn(Opcodes.IAND);
+        calc.visitInsn(Opcodes.IRETURN);
+        calc.visitLabel(done);
+        calc.visitInsn(Opcodes.ICONST_M1);
+        calc.visitInsn(Opcodes.IRETURN);
+        calc.visitMaxs(0, 0);
+        calc.visitEnd();
+
+        MethodVisitor init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitCode();
+        init.visitVarInsn(Opcodes.ALOAD, 0);
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        init.visitInsn(Opcodes.RETURN);
+        init.visitMaxs(0, 0);
+        init.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformPipeline pipeline = new TransformPipeline(
+                List.of(new ExpressionOrderTransformer()), new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry entry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("ExprOrderSample");
+        assertEquals("staticField", entry.classNode().fields.get(0).name);
+        assertEquals("instField", entry.classNode().fields.get(1).name);
+        assertEquals("<init>", entry.classNode().methods.get(0).name);
+        assertEquals("calc", entry.classNode().methods.get(1).name);
+
+        Path srcDir = tempDir.resolve("src");
+        new VineflowerDecompiler(null).decompile(model, BytecodeModel.LIB_CLIENT, srcDir,
+                DecompileOptions.defaults());
+        String src = java.nio.file.Files.readString(srcDir.resolve("ExprOrderSample.java"));
+        assertTrue(src.contains("var0 < var2.length") || src.contains("var0 >= var2.length"),
+                () -> "Expected normalized loop-bound comparison in:\n" + src);
+        assertTrue(src.contains("& 255") || src.contains("& 0xFF"),
+                () -> "Expected mask on RHS in:\n" + src);
+        assertFalse(src.contains("- -"), () -> "Unexpected double negation in:\n" + src);
+
+        Class<?> loaded = loadSingleClass("ExprOrderSample", entry.toBytecode(model.classPath()));
+        java.lang.reflect.Method calcMethod = loaded.getMethod("calc", int.class, int.class,
+                int[].class);
+        int minVal = Integer.MIN_VALUE;
+        assertEquals((5 - 3 + 10) & 255, calcMethod.invoke(null, 5, 10, new int[8]));
+        assertEquals((5 - 3 + minVal) & 255, calcMethod.invoke(null, 5, minVal, new int[8]));
+        assertEquals(-1, calcMethod.invoke(null, 9, 10, new int[8]));
     }
 
     private static void emitBinaryComplementMethod(ClassWriter cw, String name, int jumpOp) {

@@ -11,8 +11,10 @@ import org.open592.pipeline.deob.ControlFlowTransformer;
 import org.open592.pipeline.deob.CounterFieldTransformer;
 import org.open592.pipeline.deob.DeadAllocationTransformer;
 import org.open592.pipeline.deob.DeadCodeTransformer;
+import org.open592.pipeline.deob.DummyParameterTransformer;
 import org.open592.pipeline.deob.ExceptionObfuscationTransformer;
 import org.open592.pipeline.deob.ExceptionTracingTransformer;
+import org.open592.pipeline.deob.ExpressionOrderTransformer;
 import org.open592.pipeline.deob.MonitorTransformer;
 import org.open592.pipeline.deob.OpaquePredicateTransformer;
 import org.open592.pipeline.deob.RedundantGotoTransformer;
@@ -148,6 +150,9 @@ public final class TransformPipeline {
         if (mappings != null && !mappings.isEmpty()) {
             steps.add(new MappingRemapperTransformer(mappings));
         }
+        steps.add(new DummyParameterTransformer());
+        steps.add(new CounterFieldTransformer());
+        steps.add(new ExpressionOrderTransformer());
         steps.add(new ShadowingDisambiguatorTransformer());
         return new TransformPipeline(steps, new NativeAbiGuard());
     }
