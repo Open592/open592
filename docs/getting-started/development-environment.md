@@ -8,14 +8,14 @@ description: Setting up identical toolchains and git hygiene on Windows, Linux, 
 Install `mise` on your platform so every machine resolves the exact tool versions pinned in `mise.toml`:
 
 - **Windows 11:** `winget install --exact --id jdx.mise`
-- **macOS:** `brew install mise`
+- **macOS:** `brew install mise` (requires `mise >= 2026.5.0` for pnpm 12 macOS assets; upgrade with `brew upgrade mise`)
 - **Ubuntu Linux:** Follow the official `mise` apt repository instructions
 
 Native C/C++ builds also require CMake and a system compiler toolchain:
 
 - **Windows 11:** Visual Studio 2022 (MSVC) + LLVM (`clang-format`, `clang-tidy`)
 - **Ubuntu Linux:** `build-essential`, `cmake`, `clang-format`, `clang-tidy`
-- **macOS Apple Silicon:** Xcode Command Line Tools, `cmake`, `llvm`
+- **macOS Apple Silicon:** Xcode Command Line Tools, `brew install cmake llvm`
 
 ## Pinned Toolchains
 

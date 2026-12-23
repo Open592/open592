@@ -80,6 +80,14 @@ export function resolveLlvmTool(toolName: string): string | undefined {
       return whichResult.stdout.trim();
     }
   }
+  if (process.platform === "darwin") {
+    for (const prefix of ["/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin"]) {
+      const llvmCandidate = path.join(prefix, toolName);
+      if (existsSync(llvmCandidate)) {
+        return llvmCandidate;
+      }
+    }
+  }
   return undefined;
 }
 

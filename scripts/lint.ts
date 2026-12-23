@@ -9,6 +9,11 @@ import { resolveGradleWrapper, resolveRepoRoot, runCommand } from "./lib/proc.ts
 export async function runLint(): Promise<void> {
   const repoRoot = resolveRepoRoot();
 
+  const astroTypesPath = path.join(repoRoot, "docs-site", ".astro", "types.d.ts");
+  if (!existsSync(astroTypesPath)) {
+    runCommand("pnpm", ["--dir", "docs-site", "exec", "astro", "sync"], { cwd: repoRoot });
+  }
+
   runCommand("pnpm", ["exec", "oxlint", "--type-aware", "--deny-warnings"], { cwd: repoRoot });
   runCommand("pnpm", ["exec", "markdownlint-cli2", "README.md", "docs/**/*.md"], {
     cwd: repoRoot,
