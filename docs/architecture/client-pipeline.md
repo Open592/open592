@@ -41,10 +41,10 @@ Instead of bundling third-party compatibility libraries or shipping compile-only
 
 ### Behavior-Preserving ZKM 4.5.0 Deobfuscation & Remapping
 
-`TransformPipeline.deobfuscated(MappingRepository)` layers twelve behavior-preserving ZKM 4.5.0 bytecode cleanup passes (`org.open592.pipeline.deob.*`) and hierarchy-aware remapping (`mapping.remap`) on top of the compatibility chain without altering revision 592 gameplay semantics:
+`TransformPipeline.deobfuscated(MappingRepository)` layers thirteen behavior-preserving ZKM 4.5.0 bytecode cleanup passes (`org.open592.pipeline.deob.*`) and hierarchy-aware remapping (`mapping.remap`) on top of the compatibility chain without altering revision 592 gameplay semantics:
 
 - **Control-flow & exception cleanup:** `OpaquePredicateTransformer`, `ExceptionObfuscationTransformer`, `ExceptionTracingTransformer`, `MonitorTransformer`, `DeadCodeTransformer`, `ControlFlowTransformer`, and `RedundantGotoTransformer` reduce Vineflower 1.12.0 decompilation errors from 55+ down to **0 errors** across all 537 client classes and 7 SignLink classes.
-- **Expression & symbol normalization:** `ClassLiteralTransformer`, `BitwiseComparisonTransformer`, `BitShiftTransformer`, `CounterFieldTransformer`, and `ShadowingDisambiguatorTransformer` normalize legacy Java 1.4/ZKM idioms and disambiguate JLS shadowing and same-arity null overload collisions.
+- **Expression & symbol normalization:** `ClassLiteralTransformer`, `BitwiseComparisonTransformer`, `BitShiftTransformer`, `CounterFieldTransformer`, `DeadAllocationTransformer`, and `ShadowingDisambiguatorTransformer` normalize legacy Java 1.4/ZKM idioms, eliminate discarded pure constructor allocations left by obfuscator dead-field stripping, and disambiguate JLS shadowing and same-arity null overload collisions.
 - **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (198 structurally verified classes, 454 fields, and 238 methods with NXT and 592 cross-reference provenance) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
 
 ## Stage 4–6 Decompilation, AST Normalization & JDK 27 Recompilation

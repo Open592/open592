@@ -25,6 +25,7 @@ import org.open592.pipeline.deob.BitwiseComparisonTransformer;
 import org.open592.pipeline.deob.ClassLiteralTransformer;
 import org.open592.pipeline.deob.ControlFlowTransformer;
 import org.open592.pipeline.deob.CounterFieldTransformer;
+import org.open592.pipeline.deob.DeadAllocationTransformer;
 import org.open592.pipeline.deob.DeadCodeTransformer;
 import org.open592.pipeline.deob.ExceptionObfuscationTransformer;
 import org.open592.pipeline.deob.ExceptionTracingTransformer;
@@ -567,6 +568,137 @@ public final class ZkmDeobfuscationTest {
                 java.nio.file.Files.readAllBytes(classesDir.resolve("BufCaller.class")));
         Class<?> callerClass = new MapClassLoader(compiled).loadClass("BufCaller");
         assertEquals(20, callerClass.getMethod("callFloatWithInt", int.class).invoke(null, 5));
+    }
+
+    /**
+     * Verifies {@link DeadAllocationTransformer} eliminates discarded allocations of provably pure
+     * constructors (both bare and {@code DUP}/{@code POP} forms) and drops empty {@code <clinit>}
+     * methods while preserving live assigned allocations and side-effecting constructors.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void removesDiscardedPureAllocationsAndPreservesSideEffects() throws Exception {
+        ClassWriter pureCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        pureCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "PureText", null,
+                "java/lang/Object", null);
+        pureCw.visitField(Opcodes.ACC_PRIVATE, "texts", "[Ljava/lang/String;", null, null)
+                .visitEnd();
+        MethodVisitor pureInit = pureCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>",
+                "(Ljava/lang/String;Ljava/lang/String;)V", null, null);
+        pureInit.visitCode();
+        pureInit.visitVarInsn(Opcodes.ALOAD, 0);
+        pureInit.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        pureInit.visitVarInsn(Opcodes.ALOAD, 0);
+        pureInit.visitInsn(Opcodes.ICONST_2);
+        pureInit.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/String");
+        pureInit.visitInsn(Opcodes.DUP);
+        pureInit.visitInsn(Opcodes.ICONST_0);
+        pureInit.visitVarInsn(Opcodes.ALOAD, 1);
+        pureInit.visitInsn(Opcodes.AASTORE);
+        pureInit.visitInsn(Opcodes.DUP);
+        pureInit.visitInsn(Opcodes.ICONST_1);
+        pureInit.visitVarInsn(Opcodes.ALOAD, 2);
+        pureInit.visitInsn(Opcodes.AASTORE);
+        pureInit.visitFieldInsn(Opcodes.PUTFIELD, "PureText", "texts", "[Ljava/lang/String;");
+        pureInit.visitInsn(Opcodes.RETURN);
+        pureInit.visitMaxs(0, 0);
+        pureInit.visitEnd();
+        pureCw.visitEnd();
+
+        ClassWriter impureCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        impureCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "ImpureTracker", null,
+                "java/lang/Object", null);
+        impureCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "constructed", "I", null, null)
+                .visitEnd();
+        MethodVisitor impureInit = impureCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(I)V", null,
+                null);
+        impureInit.visitCode();
+        impureInit.visitVarInsn(Opcodes.ALOAD, 0);
+        impureInit.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V",
+                false);
+        impureInit.visitFieldInsn(Opcodes.GETSTATIC, "ImpureTracker", "constructed", "I");
+        impureInit.visitVarInsn(Opcodes.ILOAD, 1);
+        impureInit.visitInsn(Opcodes.IADD);
+        impureInit.visitFieldInsn(Opcodes.PUTSTATIC, "ImpureTracker", "constructed", "I");
+        impureInit.visitInsn(Opcodes.RETURN);
+        impureInit.visitMaxs(0, 0);
+        impureInit.visitEnd();
+        impureCw.visitEnd();
+
+        ClassWriter orphanOnlyCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        orphanOnlyCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "OrphanOnly", null, "java/lang/Object",
+                null);
+        MethodVisitor orphanClinit = orphanOnlyCw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V",
+                null, null);
+        orphanClinit.visitCode();
+        orphanClinit.visitTypeInsn(Opcodes.NEW, "PureText");
+        orphanClinit.visitLdcInsn("Dead EN");
+        orphanClinit.visitLdcInsn("Dead DE");
+        orphanClinit.visitMethodInsn(Opcodes.INVOKESPECIAL, "PureText", "<init>",
+                "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        orphanClinit.visitInsn(Opcodes.RETURN);
+        orphanClinit.visitMaxs(0, 0);
+        orphanClinit.visitEnd();
+        orphanOnlyCw.visitEnd();
+
+        ClassWriter mixedCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        mixedCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "MixedHolder", null, "java/lang/Object",
+                null);
+        mixedCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "KEPT", "LPureText;", null,
+                null).visitEnd();
+        MethodVisitor mixedClinit = mixedCw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null,
+                null);
+        mixedClinit.visitCode();
+        mixedClinit.visitTypeInsn(Opcodes.NEW, "PureText");
+        mixedClinit.visitInsn(Opcodes.DUP);
+        mixedClinit.visitLdcInsn("Kept EN");
+        mixedClinit.visitLdcInsn("Kept DE");
+        mixedClinit.visitMethodInsn(Opcodes.INVOKESPECIAL, "PureText", "<init>",
+                "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        mixedClinit.visitFieldInsn(Opcodes.PUTSTATIC, "MixedHolder", "KEPT", "LPureText;");
+        mixedClinit.visitTypeInsn(Opcodes.NEW, "PureText");
+        mixedClinit.visitInsn(Opcodes.DUP);
+        mixedClinit.visitLdcInsn("Popped EN");
+        mixedClinit.visitLdcInsn("Popped DE");
+        mixedClinit.visitMethodInsn(Opcodes.INVOKESPECIAL, "PureText", "<init>",
+                "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        mixedClinit.visitInsn(Opcodes.POP);
+        mixedClinit.visitTypeInsn(Opcodes.NEW, "ImpureTracker");
+        mixedClinit.visitIntInsn(Opcodes.BIPUSH, 7);
+        mixedClinit.visitMethodInsn(Opcodes.INVOKESPECIAL, "ImpureTracker", "<init>", "(I)V",
+                false);
+        mixedClinit.visitInsn(Opcodes.RETURN);
+        mixedClinit.visitMaxs(0, 0);
+        mixedClinit.visitEnd();
+        mixedCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(pureCw.toByteArray());
+        lib.putBytes(impureCw.toByteArray());
+        lib.putBytes(orphanOnlyCw.toByteArray());
+        lib.putBytes(mixedCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        TransformPipeline pipeline = new TransformPipeline(List.of(new DeadAllocationTransformer()),
+                new NativeAbiGuard());
+        TransformPipeline.Report report = pipeline.run(model, TransformContext.defaults());
+        assertEquals(2, report.totalSitesPatched());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry orphanEntry = lib.require("OrphanOnly");
+        assertTrue(
+                orphanEntry.classNode().methods.stream().noneMatch(m -> "<clinit>".equals(m.name)));
+
+        Map<String, byte[]> compiled = Map.of("PureText",
+                lib.require("PureText").toBytecode(model.classPath()), "ImpureTracker",
+                lib.require("ImpureTracker").toBytecode(model.classPath()), "MixedHolder",
+                lib.require("MixedHolder").toBytecode(model.classPath()));
+        MapClassLoader loader = new MapClassLoader(compiled);
+        Class<?> mixedClass = loader.loadClass("MixedHolder");
+        assertTrue(mixedClass.getField("KEPT").get(null) != null);
+        Class<?> impureClass = loader.loadClass("ImpureTracker");
+        assertEquals(7, impureClass.getField("constructed").getInt(null));
     }
 
     private static void emitBinaryComplementMethod(ClassWriter cw, String name, int jumpOp) {

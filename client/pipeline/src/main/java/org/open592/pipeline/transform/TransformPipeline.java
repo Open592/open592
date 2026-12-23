@@ -9,6 +9,7 @@ import org.open592.pipeline.deob.BitwiseComparisonTransformer;
 import org.open592.pipeline.deob.ClassLiteralTransformer;
 import org.open592.pipeline.deob.ControlFlowTransformer;
 import org.open592.pipeline.deob.CounterFieldTransformer;
+import org.open592.pipeline.deob.DeadAllocationTransformer;
 import org.open592.pipeline.deob.DeadCodeTransformer;
 import org.open592.pipeline.deob.ExceptionObfuscationTransformer;
 import org.open592.pipeline.deob.ExceptionTracingTransformer;
@@ -143,6 +144,7 @@ public final class TransformPipeline {
         steps.add(new BitwiseComparisonTransformer());
         steps.add(new BitShiftTransformer());
         steps.add(new CounterFieldTransformer());
+        steps.add(new DeadAllocationTransformer());
         if (mappings != null && !mappings.isEmpty()) {
             steps.add(new MappingRemapperTransformer(mappings));
         }

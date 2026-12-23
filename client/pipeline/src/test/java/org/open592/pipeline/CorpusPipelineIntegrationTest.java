@@ -236,6 +236,10 @@ public final class CorpusPipelineIntegrationTest {
         assertTrue(Files.isRegularFile(recompiled.clientRecompiledJar()));
         assertTrue(Files.isRegularFile(recompiled.signLinkRecompiledJar()));
 
+        String packetSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/Packet.java"), StandardCharsets.UTF_8);
+        assertFalse(packetSource.contains("new LocalizedText("));
+
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
                 CorpusPipelineIntegrationTest.class.getClassLoader());
