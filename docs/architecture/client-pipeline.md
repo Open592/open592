@@ -45,7 +45,7 @@ Instead of bundling third-party compatibility libraries or shipping compile-only
 
 - **Control-flow & exception cleanup:** `OpaquePredicateTransformer`, `ExceptionObfuscationTransformer`, `ExceptionTracingTransformer`, `MonitorTransformer`, `DeadCodeTransformer`, `ControlFlowTransformer`, and `RedundantGotoTransformer` reduce Vineflower 1.12.0 decompilation errors from 55+ down to **0 errors** across all 537 client classes and 7 SignLink classes.
 - **Expression & symbol normalization:** `ClassLiteralTransformer`, `BitwiseComparisonTransformer`, `BitShiftTransformer`, `CounterFieldTransformer`, and `ShadowingDisambiguatorTransformer` normalize legacy Java 1.4/ZKM idioms and disambiguate JLS shadowing and same-arity null overload collisions.
-- **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (173 structurally verified classes, 162 fields, and 54 methods with NXT and 592 cross-reference provenance) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
+- **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (198 structurally verified classes, 454 fields, and 238 methods with NXT and 592 cross-reference provenance) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
 
 ## Stage 4–6 Decompilation, AST Normalization & JDK 27 Recompilation
 
