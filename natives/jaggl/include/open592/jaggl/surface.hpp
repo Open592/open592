@@ -62,6 +62,10 @@ struct NativeSurfaceTarget {
     std::uintptr_t device = 0U;
     /** Optional surface layers host pointer ({@code id<JAWT_SurfaceLayers>} on macOS). */
     std::uintptr_t layer_host = 0U;
+    /** Horizontal offset of the canvas relative to the window content area in logical pixels. */
+    std::int32_t x = 0;
+    /** Vertical offset of the canvas relative to the window content area in logical pixels. */
+    std::int32_t y = 0;
     /** Current drawable surface width in pixels. */
     std::int32_t width = 0;
     /** Current drawable surface height in pixels. */
@@ -118,6 +122,23 @@ class GlContext {
 
     /** Returns whether off-screen pixel buffers are supported by the active backend. */
     [[nodiscard]] virtual bool pbuffers_available() const noexcept = 0;
+
+    /** Returns the backing framebuffer object ID representing default framebuffer {@code 0}. */
+    [[nodiscard]] virtual std::uint32_t default_framebuffer() const noexcept {
+        return 0U;
+    }
+
+    /** Resolves a multisampled default framebuffer into a readable single-sample FBO and binds it
+     * as {@code GL_READ_FRAMEBUFFER}, returning the previous read FBO to restore (or 0). */
+    [[nodiscard]] virtual std::uint32_t resolve_default_read_framebuffer() noexcept {
+        return 0U;
+    }
+
+    /** Restores the read framebuffer binding returned by {@link resolve_default_read_framebuffer}.
+     */
+    virtual void restore_default_read_framebuffer(std::uint32_t previous_fbo) noexcept {
+        static_cast<void>(previous_fbo);
+    }
 
     /** Resolves an OpenGL core or extension function pointer by symbol name. */
     [[nodiscard]] virtual GlProcAddress get_proc_address(std::string_view name) const noexcept = 0;

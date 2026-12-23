@@ -6,6 +6,90 @@
 
 namespace open592::jaggl::jni {
 
+namespace {
+
+void clear_jni_exception(JNIEnv* env) noexcept {
+    if (env != nullptr && env->ExceptionCheck() == JNI_TRUE) {
+        env->ExceptionClear();
+    }
+}
+
+void resolve_window_content_origin(JNIEnv* env, jobject canvas, std::int32_t& out_x,
+                                   std::int32_t& out_y) noexcept {
+    out_x = 0;
+    out_y = 0;
+    if (env == nullptr || canvas == nullptr) {
+        return;
+    }
+
+    jclass component_cls = env->FindClass("java/awt/Component");
+    jclass window_cls = env->FindClass("java/awt/Window");
+    jclass insets_cls = env->FindClass("java/awt/Insets");
+    if (component_cls == nullptr || window_cls == nullptr || insets_cls == nullptr) {
+        clear_jni_exception(env);
+        if (component_cls != nullptr) {
+            env->DeleteLocalRef(component_cls);
+        }
+        if (window_cls != nullptr) {
+            env->DeleteLocalRef(window_cls);
+        }
+        if (insets_cls != nullptr) {
+            env->DeleteLocalRef(insets_cls);
+        }
+        return;
+    }
+
+    jmethodID get_x = env->GetMethodID(component_cls, "getX", "()I");
+    jmethodID get_y = env->GetMethodID(component_cls, "getY", "()I");
+    jmethodID get_parent = env->GetMethodID(component_cls, "getParent", "()Ljava/awt/Container;");
+    jmethodID get_insets = env->GetMethodID(window_cls, "getInsets", "()Ljava/awt/Insets;");
+    jfieldID insets_left = env->GetFieldID(insets_cls, "left", "I");
+    jfieldID insets_top = env->GetFieldID(insets_cls, "top", "I");
+
+    if (get_x != nullptr && get_y != nullptr && get_parent != nullptr && get_insets != nullptr &&
+        insets_left != nullptr && insets_top != nullptr) {
+        jobject current = env->NewLocalRef(canvas);
+        std::int32_t acc_x = 0;
+        std::int32_t acc_y = 0;
+        while (current != nullptr && env->IsInstanceOf(current, window_cls) == JNI_FALSE) {
+            acc_x += static_cast<std::int32_t>(env->CallIntMethod(current, get_x));
+            acc_y += static_cast<std::int32_t>(env->CallIntMethod(current, get_y));
+            jobject parent = env->CallObjectMethod(current, get_parent);
+            env->DeleteLocalRef(current);
+            current = parent;
+            if (env->ExceptionCheck() == JNI_TRUE) {
+                env->ExceptionClear();
+                if (current != nullptr) {
+                    env->DeleteLocalRef(current);
+                    current = nullptr;
+                }
+                break;
+            }
+        }
+        if (current != nullptr) {
+            jobject insets = env->CallObjectMethod(current, get_insets);
+            if (env->ExceptionCheck() == JNI_TRUE) {
+                env->ExceptionClear();
+            } else if (insets != nullptr) {
+                acc_x -= static_cast<std::int32_t>(env->GetIntField(insets, insets_left));
+                acc_y -= static_cast<std::int32_t>(env->GetIntField(insets, insets_top));
+                env->DeleteLocalRef(insets);
+            }
+            env->DeleteLocalRef(current);
+        }
+        out_x = acc_x;
+        out_y = acc_y;
+    } else {
+        clear_jni_exception(env);
+    }
+
+    env->DeleteLocalRef(insets_cls);
+    env->DeleteLocalRef(window_cls);
+    env->DeleteLocalRef(component_cls);
+}
+
+}
+
 std::expected<NativeSurfaceTarget, SurfaceError> extract_canvas_target(JNIEnv* env,
                                                                        jobject canvas) noexcept {
     if (env == nullptr || canvas == nullptr) {
@@ -41,6 +125,7 @@ std::expected<NativeSurfaceTarget, SurfaceError> extract_canvas_target(JNIEnv* e
 
     NativeSurfaceTarget target{};
     target.layer_host = reinterpret_cast<std::uintptr_t>(dsi->platformInfo);
+    resolve_window_content_origin(env, canvas, target.x, target.y);
     target.width = static_cast<std::int32_t>(dsi->bounds.width);
     target.height = static_cast<std::int32_t>(dsi->bounds.height);
 

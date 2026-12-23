@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <vector>
 
 namespace {
 
@@ -41,6 +42,67 @@ struct OpenGlPeer {
     std::unique_ptr<GlContext> context;
     GlDispatch dispatch{};
     bool dispatch_loaded = false;
+    std::uint32_t client_draw_fbo = 0U;
+    std::uint32_t client_read_fbo = 0U;
+};
+
+thread_local OpenGlPeer* g_current_peer = nullptr;
+
+constexpr std::uint32_t kGlFrontLeft = 0x0400U;
+constexpr std::uint32_t kGlBackLeft = 0x0402U;
+constexpr std::uint32_t kGlFront = 0x0404U;
+constexpr std::uint32_t kGlBack = 0x0405U;
+constexpr std::uint32_t kGlFrontAndBack = 0x0408U;
+constexpr std::uint32_t kGlReadFramebuffer = 0x8CA8U;
+constexpr std::uint32_t kGlDrawFramebuffer = 0x8CA9U;
+constexpr std::uint32_t kGlFramebuffer = 0x8D40U;
+constexpr std::uint32_t kGlFramebufferBinding = 0x8CA6U;
+constexpr std::uint32_t kGlReadFramebufferBinding = 0x8CAAU;
+constexpr std::uint32_t kGlColorAttachment0 = 0x8CE0U;
+
+[[nodiscard]] std::uint32_t current_default_framebuffer() noexcept {
+    if (g_current_peer == nullptr || g_current_peer->context == nullptr) {
+        return 0U;
+    }
+    return g_current_peer->context->default_framebuffer();
+}
+
+[[nodiscard]] std::uint32_t remap_default_buffer_mode(std::uint32_t mode,
+                                                      bool client_fbo_is_zero) noexcept {
+    if (!client_fbo_is_zero || current_default_framebuffer() == 0U) {
+        return mode;
+    }
+    if (mode == kGlBack || mode == kGlFront || mode == kGlFrontAndBack || mode == kGlBackLeft ||
+        mode == kGlFrontLeft) {
+        return kGlColorAttachment0;
+    }
+    return mode;
+}
+
+class ScopedDefaultReadResolve final {
+  public:
+    ScopedDefaultReadResolve() noexcept {
+        if (g_current_peer != nullptr && g_current_peer->context != nullptr &&
+            g_current_peer->client_read_fbo == 0U) {
+            previous_fbo_ = g_current_peer->context->resolve_default_read_framebuffer();
+            if (previous_fbo_ != 0U) {
+                context_ = g_current_peer->context.get();
+            }
+        }
+    }
+
+    ~ScopedDefaultReadResolve() noexcept {
+        if (context_ != nullptr && previous_fbo_ != 0U) {
+            context_->restore_default_read_framebuffer(previous_fbo_);
+        }
+    }
+
+    ScopedDefaultReadResolve(const ScopedDefaultReadResolve&) = delete;
+    ScopedDefaultReadResolve& operator=(const ScopedDefaultReadResolve&) = delete;
+
+  private:
+    GlContext* context_ = nullptr;
+    std::uint32_t previous_fbo_ = 0U;
 };
 
 [[nodiscard]] jfieldID lookup_peer_field(JNIEnv* env, jobject instance) noexcept {
@@ -357,6 +419,9 @@ JNIEXPORT jlong JNICALL Java_jaggl_OpenGL_init(JNIEnv* env, jobject self, jobjec
         if (open592::jaggl::current_dispatch() == &existing->dispatch) {
             open592::jaggl::set_current_dispatch(nullptr);
         }
+        if (g_current_peer == existing) {
+            g_current_peer = nullptr;
+        }
         existing->context->release();
         write_peer<OpenGlPeer>(env, self, nullptr);
         delete existing;
@@ -402,6 +467,7 @@ JNIEXPORT jboolean JNICALL Java_jaggl_OpenGL_attachPeer(JNIEnv* env, jobject sel
         peer->dispatch_loaded = true;
     }
     open592::jaggl::set_current_dispatch(&peer->dispatch);
+    g_current_peer = peer;
     return JNI_TRUE;
 }
 
@@ -415,6 +481,9 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_detachPeer(JNIEnv* env, jobject self) {
     }
     if (open592::jaggl::current_dispatch() == &peer->dispatch) {
         open592::jaggl::set_current_dispatch(nullptr);
+    }
+    if (g_current_peer == peer) {
+        g_current_peer = nullptr;
     }
 }
 
@@ -524,6 +593,9 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_release(JNIEnv* env, jobject self) {
     if (open592::jaggl::current_dispatch() == &peer->dispatch) {
         open592::jaggl::set_current_dispatch(nullptr);
     }
+    if (g_current_peer == peer) {
+        g_current_peer = nullptr;
+    }
     if (peer->context != nullptr) {
         peer->context->release();
     }
@@ -570,8 +642,18 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glBindFramebufferEXT(JNIEnv*, jclass, j
                                                               jint framebuffer) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->bind_framebuffer_ext != nullptr) {
-        d->bind_framebuffer_ext(static_cast<std::uint32_t>(target),
-                                static_cast<std::uint32_t>(framebuffer));
+        const auto target_u32 = static_cast<std::uint32_t>(target);
+        const auto fb_u32 = static_cast<std::uint32_t>(framebuffer);
+        if (g_current_peer != nullptr) {
+            if (target_u32 == kGlFramebuffer || target_u32 == kGlDrawFramebuffer) {
+                g_current_peer->client_draw_fbo = fb_u32;
+            }
+            if (target_u32 == kGlFramebuffer || target_u32 == kGlReadFramebuffer) {
+                g_current_peer->client_read_fbo = fb_u32;
+            }
+        }
+        const std::uint32_t effective_fb = fb_u32 == 0U ? current_default_framebuffer() : fb_u32;
+        d->bind_framebuffer_ext(target_u32, effective_fb);
     }
 }
 
@@ -780,6 +862,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glCopyPixels(JNIEnv*, jclass, jint x, j
                                                       jint height, jint type) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->copy_pixels != nullptr) {
+        ScopedDefaultReadResolve resolve_guard{};
         d->copy_pixels(x, y, width, height, static_cast<std::uint32_t>(type));
     }
 }
@@ -789,6 +872,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glCopyTexImage2D(JNIEnv*, jclass, jint 
                                                           jint width, jint height, jint border) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->copy_tex_image_2d != nullptr) {
+        ScopedDefaultReadResolve resolve_guard{};
         d->copy_tex_image_2d(static_cast<std::uint32_t>(target), level,
                              static_cast<std::uint32_t>(internal_format), x, y, width, height,
                              border);
@@ -801,6 +885,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glCopyTexSubImage2D(JNIEnv*, jclass, ji
                                                              jint height) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->copy_tex_sub_image_2d != nullptr) {
+        ScopedDefaultReadResolve resolve_guard{};
         d->copy_tex_sub_image_2d(static_cast<std::uint32_t>(target), level, xoffset, yoffset, x, y,
                                  width, height);
     }
@@ -812,6 +897,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glCopyTexSubImage3D(JNIEnv*, jclass, ji
                                                              jint width, jint height) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->copy_tex_sub_image_3d != nullptr) {
+        ScopedDefaultReadResolve resolve_guard{};
         d->copy_tex_sub_image_3d(static_cast<std::uint32_t>(target), level, xoffset, yoffset,
                                  zoffset, x, y, width, height);
     }
@@ -962,7 +1048,8 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glDrawArrays(JNIEnv*, jclass, jint mode
 JNIEXPORT void JNICALL Java_jaggl_OpenGL_glDrawBuffer(JNIEnv*, jclass, jint mode) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->draw_buffer != nullptr) {
-        d->draw_buffer(static_cast<std::uint32_t>(mode));
+        const bool is_default = g_current_peer == nullptr || g_current_peer->client_draw_fbo == 0U;
+        d->draw_buffer(remap_default_buffer_mode(static_cast<std::uint32_t>(mode), is_default));
     }
 }
 
@@ -974,6 +1061,16 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glDrawBuffersARB(JNIEnv* env, jclass, j
     }
     JniIntArrayView view{env, bufs, JNI_ABORT};
     if (!view.valid() || !valid_range(view.length(), offset, count)) {
+        return;
+    }
+    const bool is_default = g_current_peer == nullptr || g_current_peer->client_draw_fbo == 0U;
+    if (is_default && current_default_framebuffer() != 0U && count > 0) {
+        std::vector<std::uint32_t> remapped(static_cast<std::size_t>(count));
+        for (jint i = 0; i < count; ++i) {
+            remapped[static_cast<std::size_t>(i)] = remap_default_buffer_mode(
+                static_cast<std::uint32_t>(view.data()[offset + i]), true);
+        }
+        d->draw_buffers_arb(count, remapped.data());
         return;
     }
     d->draw_buffers_arb(count, reinterpret_cast<const std::uint32_t*>(view.data() + offset));
@@ -1264,6 +1361,13 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glGetIntegerv(JNIEnv* env, jclass, jint
     }
     d->get_integerv(static_cast<std::uint32_t>(pname),
                     reinterpret_cast<std::int32_t*>(view.data() + offset));
+    const auto pname_u32 = static_cast<std::uint32_t>(pname);
+    const std::uint32_t default_fb = current_default_framebuffer();
+    if (default_fb != 0U &&
+        (pname_u32 == kGlFramebufferBinding || pname_u32 == kGlReadFramebufferBinding) &&
+        static_cast<std::uint32_t>(view.data()[offset]) == default_fb) {
+        view.data()[offset] = 0;
+    }
 }
 
 JNIEXPORT void JNICALL Java_jaggl_OpenGL_glGetObjectParameterivARB(JNIEnv* env, jclass,
@@ -1593,7 +1697,8 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glRasterPos2i(JNIEnv*, jclass, jint x, 
 JNIEXPORT void JNICALL Java_jaggl_OpenGL_glReadBuffer(JNIEnv*, jclass, jint mode) {
     if (const auto* d = open592::jaggl::current_dispatch();
         d != nullptr && d->read_buffer != nullptr) {
-        d->read_buffer(static_cast<std::uint32_t>(mode));
+        const bool is_default = g_current_peer == nullptr || g_current_peer->client_read_fbo == 0U;
+        d->read_buffer(remap_default_buffer_mode(static_cast<std::uint32_t>(mode), is_default));
     }
 }
 
@@ -1608,6 +1713,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glReadPixelsi(JNIEnv* env, jclass, jint
     if (!view.valid() || !valid_offset(view.length(), offset)) {
         return;
     }
+    ScopedDefaultReadResolve resolve_guard{};
     d->read_pixels(x, y, width, height, static_cast<std::uint32_t>(format),
                    static_cast<std::uint32_t>(type), view.data() + offset);
 }
@@ -1623,6 +1729,7 @@ JNIEXPORT void JNICALL Java_jaggl_OpenGL_glReadPixelsub(JNIEnv* env, jclass, jin
     if (!view.valid() || !valid_offset(view.length(), offset)) {
         return;
     }
+    ScopedDefaultReadResolve resolve_guard{};
     d->read_pixels(x, y, width, height, static_cast<std::uint32_t>(format),
                    static_cast<std::uint32_t>(type), view.data() + offset);
 }
