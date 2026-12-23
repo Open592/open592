@@ -395,7 +395,8 @@ classes:
   lv:
     name: Js5CachedResourceProvider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
-    doc: Disk-and-network Js5ResourceProvider managing archive index/group fetches, CRC verification, disk write-back, and prefetching.
+    doc: Disk-and-network Js5ResourceProvider managing archive index/group fetches, CRC verification, disk write-back, and
+      prefetching.
   m:
     name: GlWaterTextures
     provenance: 592:crossref/toolkit-opengl
@@ -787,7 +788,8 @@ classes:
   ya:
     name: ya
     provenance: 592:sw3d-abi
-    doc: Abstract graphics Toolkit base class implemented by Safe Mode, sw3d (qa), and OpenGLToolkit (fd). Binary name pinned by sw3d native method descriptors.
+    doc: Abstract graphics Toolkit base class implemented by Safe Mode, sw3d (qa), and OpenGLToolkit (fd). Binary name pinned
+      by sw3d native method descriptors.
   za:
     name: za
     provenance: 592:sw3d-abi
@@ -903,7 +905,7 @@ fields:
   ar.y Lfs;:
     name: JS5_DEFAULTS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 28: client default settings (skybox textures, ID tables)."
+    doc: 'JS5 archive 28: client default settings (skybox textures, ID tables).'
   au.V Lgk;:
     name: EXAMINE
     move_to: LocalizedText
@@ -917,7 +919,7 @@ fields:
   ba.A Lfs;:
     name: JS5_MATERIALS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 26: material definitions table."
+    doc: 'JS5 archive 26: material definitions table.'
   ba.D Lgk;:
     name: ALLOCATED_MEMORY
     move_to: LocalizedText
@@ -1039,7 +1041,7 @@ fields:
   cc.g Lfs;:
     name: JS5_MIDI_SONGS
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 6: streamed MIDI music tracks."
+    doc: 'JS5 archive 6: streamed MIDI music tracks.'
   cf.E Lbg;:
     name: LOC_PREFETCH
     provenance: nxt:protocol/ServerProt
@@ -1051,7 +1053,7 @@ fields:
   cg.v Lfs;:
     name: JS5_MAPS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 5: map-square terrain (m/um) and XTEA-encrypted location (l/ul) files."
+    doc: 'JS5 archive 5: map-square terrain (m/um) and XTEA-encrypted location (l/ul) files.'
   ch.g Lgk;:
     name: LOADING_DEFAULTS
     move_to: LocalizedText
@@ -1064,7 +1066,7 @@ fields:
   cn.C Lfs;:
     name: JS5_CONFIG_SPOT
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 21: SpotAnimType graphical effect definitions."
+    doc: 'JS5 archive 21: SpotAnimType graphical effect definitions.'
   ct.b Lbg;:
     name: OBJ_REVEAL
     provenance: nxt:protocol/ServerProt
@@ -1094,7 +1096,7 @@ fields:
   dd.M Lfs;:
     name: JS5_CONFIG_VARBIT
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 22: VarBitType bit-range variable definitions."
+    doc: 'JS5 archive 22: VarBitType bit-range variable definitions.'
   de.c Ljc;:
     name: WIP
     provenance: nxt:libs/constants/ModeWhat
@@ -1102,11 +1104,11 @@ fields:
   df.o Lfs;:
     name: JS5_QUICKCHAT
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 24: local quickchat categories and phrases."
+    doc: 'JS5 archive 24: local quickchat categories and phrases.'
   dg.K Lfs;:
     name: JS5_SYNTH_SOUNDS
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 4: synthesized JagFX sound effects."
+    doc: 'JS5 archive 4: synthesized JagFX sound effects.'
   dj.D Z:
     name: bloomEnabled
     provenance: 592:crossref/client-options
@@ -1235,7 +1237,7 @@ fields:
   dp.o Lfs;:
     name: JS5_CONFIG
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 2: general config groups (flu, idk, flo, inv, param, varp, varc, struct, bas, cursor, msi, quest, mel)."
+    doc: 'JS5 archive 2: general config groups (flu, idk, flo, inv, param, varp, varc, struct, bas, cursor, msi, quest, mel).'
   dr.s Lgk;:
     name: UNABLE_TO_FIND
     move_to: LocalizedText
@@ -1285,7 +1287,7 @@ fields:
   eh.e Lfs;:
     name: JS5_BINARY
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 10: binary blobs (Huffman chat coding table)."
+    doc: 'JS5 archive 10: binary blobs (Huffman chat coding table).'
   eh.h Llq;:
     name: cacheDataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -1593,7 +1595,7 @@ fields:
   gk.b [Ljava/lang/String;:
     name: translations
     provenance: nxt:jag::game::LocalisedText
-    doc: "Four-element translation table indexed by language ID (0 EN, 1 DE, 2 FR, 3 PT)."
+    doc: Four-element translation table indexed by language ID (0 EN, 1 DE, 2 FR, 3 PT).
   gm.F Lgk;:
     name: LOADED_CONFIG
     move_to: LocalizedText
@@ -1710,7 +1712,7 @@ fields:
   hq.e Lfs;:
     name: JS5_QUICKCHAT_GLOBAL
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 25: global quickchat categories and phrases."
+    doc: 'JS5 archive 25: global quickchat categories and phrases.'
   hu.e Lgk;:
     name: CHATCOL_CYAN
     move_to: LocalizedText
@@ -1745,7 +1747,7 @@ fields:
   ig.x Lfs;:
     name: JS5_WORLDMAPDATA
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 23: world map geography, labels, and static elements."
+    doc: 'JS5 archive 23: world map geography, labels, and static elements.'
   ii.B Lbg;:
     name: MAP_PROJANIM
     provenance: nxt:protocol/ServerProt
@@ -1896,7 +1898,7 @@ fields:
   jt.L Lfs;:
     name: JS5_TEXTURES
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 9: procedural texture definitions."
+    doc: 'JS5 archive 9: procedural texture definitions.'
   ju.I Lsl;:
     name: CLIENT_DETAILOPTIONS_STATUS
     provenance: nxt:protocol/ClientProt
@@ -1904,7 +1906,7 @@ fields:
   ju.K Lfs;:
     name: JS5_CLIENTSCRIPTS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 12: compiled CS2 client scripts."
+    doc: 'JS5 archive 12: compiled CS2 client scripts.'
   kd.p Lbg;:
     name: TEXT_COORD
     provenance: nxt:protocol/ServerProt
@@ -1948,11 +1950,11 @@ fields:
   kk.e Lfs;:
     name: JS5_CONFIG_ENUM
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 17: EnumType lookup tables."
+    doc: 'JS5 archive 17: EnumType lookup tables.'
   kl.a Lfs;:
     name: JS5_FONTMETRICS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 13: bitmap font glyph advance and kerning tables."
+    doc: 'JS5 archive 13: bitmap font glyph advance and kerning tables.'
   km.e Lbg;:
     name: OBJ_DEL
     provenance: nxt:protocol/ServerProt
@@ -2241,7 +2243,7 @@ fields:
   mu.t Lfs;:
     name: JS5_INTERFACES
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 3: interface component hierarchies."
+    doc: 'JS5 archive 3: interface component hierarchies.'
   mv.Y Lsl;:
     name: OPNPCT
     provenance: nxt:protocol/ClientProt
@@ -2321,7 +2323,7 @@ fields:
   oh.b Lfs;:
     name: JS5_MIDI_JINGLES
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 11: one-shot MIDI jingles."
+    doc: 'JS5 archive 11: one-shot MIDI jingles.'
   oj.a Lsl;:
     name: IF_BUTTON7
     provenance: nxt:protocol/ClientProt
@@ -2337,7 +2339,7 @@ fields:
   oq.G Lfs;:
     name: JS5_SPRITES
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 8: indexed 2D sprites and bitmap glyph sheets."
+    doc: 'JS5 archive 8: indexed 2D sprites and bitmap glyph sheets.'
   os.n Lgk;:
     name: FRIENDLISTDUPE
     move_to: LocalizedText
@@ -2449,7 +2451,7 @@ fields:
   pq.c Lfs;:
     name: JS5_VORBIS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 14: streamed Vorbis sound effects."
+    doc: 'JS5 archive 14: streamed Vorbis sound effects.'
   pr.c Lsl;:
     name: IF_BUTTON1
     provenance: nxt:protocol/ClientProt
@@ -2500,7 +2502,7 @@ fields:
   qg.d Lfs;:
     name: JS5_BASES
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 1: animation skeleton bases."
+    doc: 'JS5 archive 1: animation skeleton bases.'
   qi.J Lsl;:
     name: OPLOC5
     provenance: nxt:protocol/ClientProt
@@ -2554,7 +2556,7 @@ fields:
   rq.j Lfs;:
     name: JS5_MIDI_INSTRUMENTS
     provenance: 592:crossref/js5-archives
-    doc: "JS5 archive 15: MIDI instrument patch sound banks."
+    doc: 'JS5 archive 15: MIDI instrument patch sound banks.'
   rs.zc Lsl;:
     name: WINDOW_STATUS
     provenance: nxt:protocol/ClientProt
@@ -2626,7 +2628,7 @@ fields:
   sd.h Lfs;:
     name: JS5_MODELS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 7: unlit 3D model meshes."
+    doc: 'JS5 archive 7: unlit 3D model meshes.'
   sg.c Lbg;:
     name: IF_MOVESUB
     provenance: nxt:protocol/ServerProt
@@ -2648,7 +2650,7 @@ fields:
   sm.d Lfs;:
     name: JS5_CONFIG_BILLBOARD
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 29: particle billboard definitions."
+    doc: 'JS5 archive 29: particle billboard definitions.'
   so.a Lgk;:
     name: REMOVEIGNORE1
     move_to: LocalizedText
@@ -2719,7 +2721,7 @@ fields:
   tf.a Lfs;:
     name: JS5_CONFIG_NPC
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 18: NpcType definitions."
+    doc: 'JS5 archive 18: NpcType definitions.'
   tk.a Lgk;:
     name: CHATEFFECT_SHAKE
     move_to: LocalizedText
@@ -2741,7 +2743,7 @@ fields:
   to.e Lfs;:
     name: JS5_CONFIG_SEQ
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 20: SeqType animation sequence definitions."
+    doc: 'JS5 archive 20: SeqType animation sequence definitions.'
   tq.f Lbg;:
     name: UPDATE_INV_FULL
     provenance: nxt:protocol/ServerProt
@@ -2759,7 +2761,7 @@ fields:
   tr.f Lfs;:
     name: JS5_CONFIG_OBJ
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 19: ObjType item definitions."
+    doc: 'JS5 archive 19: ObjType item definitions.'
   ts.r Lgk;:
     name: LOADING_ADDITIONAL_FONTS
     move_to: LocalizedText
@@ -2776,7 +2778,7 @@ fields:
   tv.a Lfs;:
     name: JS5_ANIMS
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 0: animation frame sequences."
+    doc: 'JS5 archive 0: animation frame sequences.'
   ua.r Lgk;:
     name: MEMBERS_OBJECT
     move_to: LocalizedText
@@ -2867,7 +2869,7 @@ fields:
   vb.ab Lfs;:
     name: JS5_CONFIG_PARTICLE
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 27: particle emitter and effector definitions."
+    doc: 'JS5 archive 27: particle emitter and effector definitions.'
   vf.l Lbf;:
     name: OBJ_DEL
     provenance: nxt:protocol/ZoneProt
@@ -2904,7 +2906,7 @@ fields:
   vj.s Lfs;:
     name: JS5_CONFIG_LOC
     provenance: nxt:jag::Js5Archive
-    doc: "JS5 archive 16: LocType scenery definitions."
+    doc: 'JS5 archive 16: LocType scenery definitions.'
   vk.F Llq;:
     name: masterIndexFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -3107,6 +3109,18 @@ methods:
     name: checkError
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Rethrows any pending IOException recorded by the background writer thread.
+  bf.<init> (II)V:
+    arguments:
+      0: opcode
+      1: size
+    provenance: nxt:protocol/ZoneProt
+    doc: Creates a ZoneProt descriptor with wire opcode and payload size.
+  bg.<init> (II)V:
+    arguments:
+      0: opcode
+      1: size
+    provenance: nxt:protocol/ServerProt
+    doc: Creates a ServerProt descriptor with wire opcode and payload size.
   bg.a (I)I:
     name: getOpcode
     provenance: nxt:protocol/ServerProt
@@ -3195,6 +3209,12 @@ methods:
     name: getData
     provenance: nxt:libs/oldscape/jagex3/js5/Js5QueueRequest
     doc: Returns the completed container payload bytes, throwing if incomplete.
+  eh.<init> (II)V:
+    arguments:
+      0: opcode
+      1: size
+    provenance: nxt:protocol/LoginProt
+    doc: Creates a LoginProt descriptor with wire opcode and payload size.
   eq.a (ILjava/lang/String;)J:
     name: encodeBase37
     provenance: nxt:libs/oldscape/jagex3/UserHashTools
@@ -3231,28 +3251,56 @@ methods:
     name: applyDepthMask
     provenance: 592:crossref/toolkit-opengl
     doc: Synchronizes glDepthMask with cached depth-write state flags.
+  fs.<init> (Loi;ZI)V:
+    arguments:
+      0: provider
+      1: discardPacked
+      2: discardUnpacked
+    provenance: nxt:libs/oldscape/jagex3/js5/Js5
+    doc: Creates a JS5 archive accessor backed by the supplied resource provider.
   fs.a (B)I:
     name: getGroupIdLimit
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns the exclusive upper bound on group IDs, or -1 if the index is not ready.
   fs.a (BI)V:
     name: prefetchGroup
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Queues a background prefetch for the specified group ID.
   fs.a (BII)Z:
     name: isFileValid
+    arguments:
+      1: groupId
+      2: fileId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Validates that the specified (groupId, fileId) pair exists in the archive index.
   fs.a (IBI)Z:
     name: isFileReady
+    param_order:
+    - 2
+    - 0
+    - 1
+    arguments:
+      0: fileId
+      2: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Checks whether a (groupId, fileId) entry is ready in memory, requesting its group if absent.
   fs.a (II)Z:
     name: isGroupReady
+    arguments:
+      0: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Checks whether a group is loaded in memory, requesting it from the provider if absent.
   fs.a (III)[B:
     name: fetchFile
+    param_order:
+    - 1
+    - 0
+    - 2
+    arguments:
+      0: fileId
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Fetches and unpacks a file by (groupId, fileId) without XTEA decryption.
   fs.a (III[I)Z:
@@ -3261,26 +3309,46 @@ methods:
     doc: XTEA-decrypts, decompresses, and splits a packed group container into its individual files.
   fs.a (II[IB)[B:
     name: fetchFile
+    arguments:
+      0: groupId
+      1: fileId
+      2: xteaKey
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Fetches, optionally XTEA-decrypts, decompresses, and returns a file by (groupId, fileId, xteaKey).
   fs.a (ILjava/lang/String;)Z:
     name: isGroupReady
+    arguments:
+      1: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Checks whether a named group is loaded in memory, requesting it if absent.
   fs.a (ILjava/lang/String;Ljava/lang/String;)Z:
     name: isFileReady
+    param_order:
+    - 2
+    - 1
+    - 0
+    arguments:
+      1: fileName
+      2: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Checks whether a named (group, file) entry is ready in memory.
   fs.a (Ljava/lang/String;B)I:
     name: getGroupId
+    arguments:
+      0: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Resolves a lowercased CP1252 group name to its numeric group ID, or -1.
   fs.a (Ljava/lang/String;I)Z:
     name: hasGroup
+    arguments:
+      0: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns whether a group with the given name exists in the archive index.
   fs.a (Ljava/lang/String;ZLjava/lang/String;)[B:
     name: fetchFile
+    arguments:
+      0: groupName
+      2: fileName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Fetches and unpacks a file addressed by (groupName, fileName).
   fs.a (Z)Z:
@@ -3301,14 +3369,20 @@ methods:
     doc: Requests every group in the archive and returns true once all groups are loaded.
   fs.b (II)I:
     name: getGroupPercentComplete
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns download completion percentage (0..100) for a group ID.
   fs.b (ILjava/lang/String;)V:
     name: prefetchGroup
+    arguments:
+      1: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Queues a background prefetch for a named group.
   fs.b (Ljava/lang/String;B)I:
     name: getGroupPercentComplete
+    arguments:
+      0: groupName
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns download completion percentage (0..100) for a named group.
   fs.b (Z)I:
@@ -3325,34 +3399,50 @@ methods:
     doc: Clears all cached unpacked file arrays.
   fs.c (II)Z:
     name: isGroupValid
+    arguments:
+      0: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Validates that the archive index is loaded and contains the specified group ID.
   fs.d (II)I:
     name: getFileIdLimit
+    arguments:
+      0: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns the exclusive upper bound on file IDs in the specified group.
   fs.e (II)V:
     name: discardGroupFiles
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Clears unpacked file buffers for a single group ID.
   fs.f (II)I:
     name: getGroupIdByHash
+    arguments:
+      1: nameHash
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Resolves a precomputed CP1252 name hash to its numeric group ID, or -1.
   fs.g (II)V:
     name: fetchGroup
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Requests packed group bytes from the Js5ResourceProvider and stores them in packedGroups.
   fs.h (II)[B:
     name: fetchSingleFile
+    arguments:
+      0: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Shorthand fetching a single file from a single-group archive or a single-file group.
   fs.i (II)[I:
     name: getFileIds
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Returns the array of file IDs contained in the specified group.
   fs.j (II)Z:
     name: isSingleFileReady
+    arguments:
+      1: groupId
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Shorthand checking readiness for a single-group archive or single-file group.
   gb.a (B)Z:
@@ -3371,8 +3461,18 @@ methods:
     name: isPvp
     provenance: nxt:jag::game::GWCWorld
     doc: Returns whether this world is a PvP world (flags bit 2).
+  gk.<init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V:
+    arguments:
+      0: english
+      1: german
+      2: french
+      3: portuguese
+    provenance: nxt:jag::game::LocalisedText
+    doc: Creates a localized text entry with English, German, French, and Portuguese strings.
   gk.a (ZI)Ljava/lang/String;:
     name: get
+    arguments:
+      1: languageId
     provenance: nxt:jag::game::LocalisedText
     doc: Returns the localized message string for the requested language ID.
   hk.a (FB)V:
@@ -3399,12 +3499,33 @@ methods:
     name: put
     provenance: 592:crossref/js5
     doc: Stores a byte array inside this ByteArrayCopier.
+  iv.<init> (I)V:
+    arguments:
+      0: capacity
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Allocates a Packet buffer backed by a pooled byte array of the requested capacity.
+  iv.<init> ([B)V:
+    arguments:
+      0: data
+    provenance: nxt:libs/oldscape/jagex3/Packet
+    doc: Wraps an existing backing byte array with read/write cursor reset to zero.
   iv.a (BI)V:
     name: p1_alt1
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes an 8-bit integer encoded as value + 128.
   iv.a (BII[B)V:
     name: gArrayBuffer
+    param_order:
+    - 3
+    - 2
+    - 1
+    - 0
+    arguments:
+      1: length
+      2: offset
+      3: dest
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Copies a slice of raw bytes from the Packet into a destination array.
   iv.a (I)I:
@@ -3413,34 +3534,66 @@ methods:
     doc: Reads an unsigned 8-bit integer.
   iv.a (IB)V:
     name: p2_alt1
+    arguments:
+      0: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a little-endian 16-bit integer.
   iv.a (II)J:
     name: gX
+    arguments:
+      1: byteCount
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Reads a variable-width (1..8 byte) big-endian unsigned integer.
   iv.a (III[I)V:
     name: tinyKeyDecrypt
+    param_order:
+    - 3
+    - 0
+    - 1
+    - 2
+    arguments:
+      0: start
+      1: end
+      3: key
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Decrypts 8-byte blocks in [start..end) in place using 32-round XTEA.
   iv.a (IJB)V:
     name: pX
+    arguments:
+      0: byteCount
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a variable-width (1..8 byte) big-endian integer.
   iv.a (ILjava/lang/String;)V:
     name: pStringUTF8ToCP1252
+    arguments:
+      1: text
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a NUL-terminated CP1252 string.
   iv.a (IZ[BI)V:
     name: pArrayBuffer
+    param_order:
+    - 2
+    - 0
+    - 3
+    - 1
+    arguments:
+      0: offset
+      2: src
+      3: length
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Appends a slice of raw bytes into the Packet backing array.
   iv.a (JB)V:
     name: p8
+    arguments:
+      0: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a big-endian 64-bit integer.
   iv.a (Ljava/math/BigInteger;BLjava/math/BigInteger;)V:
     name: rsaEncrypt
+    arguments:
+      0: exponent
+      2: modulus
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Encrypts bytes [0..pos) with RSA modPow(exponent, modulus) and rewrites as [u8 len][cipher].
   iv.a (Z)Z:
@@ -3449,18 +3602,26 @@ methods:
     doc: Verifies the trailing 4-byte CRC-32 checksum against [0..pos-4).
   iv.a (ZI)V:
     name: pVarInt
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a 7-bit-per-byte variable-length integer.
   iv.a ([II)V:
     name: tinyKeyEncrypt
+    arguments:
+      0: key
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Encrypts 8-byte blocks in [0..pos) in place using 32-round XTEA.
   iv.b (BI)V:
     name: p2_alt3
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a 16-bit integer (low byte + 128, high byte).
   iv.b (II)V:
     name: p4_alt3
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a middle-endian 32-bit integer matching g4_alt3.
   iv.b (Z)J:
@@ -3473,6 +3634,8 @@ methods:
     doc: Reads an unsigned 8-bit integer decoded as (128 - byte) & 0xFF.
   iv.c (BI)V:
     name: p2_alt2
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a 16-bit integer (high byte, low byte + 128).
   iv.c (I)I:
@@ -3481,10 +3644,14 @@ methods:
     doc: Reads a middle-endian 32-bit integer (bytes 1, 0, 3, 2).
   iv.c (IB)V:
     name: p4
+    arguments:
+      0: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a big-endian 32-bit integer.
   iv.c (II)V:
     name: pSize4
+    arguments:
+      1: length
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Back-fills a big-endian 4-byte packet length prefix at pos - length - 4.
   iv.c (Z)B:
@@ -3497,6 +3664,8 @@ methods:
     doc: Reads a big-endian unsigned 24-bit integer.
   iv.d (BI)V:
     name: p2
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a big-endian 16-bit integer.
   iv.d (I)Ljava/lang/String;:
@@ -3505,6 +3674,8 @@ methods:
     doc: Reads a version-0 prefixed NUL-terminated CP1252 string.
   iv.d (II)V:
     name: p3
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a big-endian 24-bit integer.
   iv.e (B)I:
@@ -3513,10 +3684,14 @@ methods:
     doc: Reads a little-endian signed 16-bit integer.
   iv.e (BI)V:
     name: p2le
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a little-endian 16-bit integer for GPU index streaming.
   iv.e (II)V:
     name: p1_alt3
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes an 8-bit integer encoded as 128 - value.
   iv.f (B)I:
@@ -3525,6 +3700,8 @@ methods:
     doc: Reads a 1-byte (0..127) or 2-byte (0..32767) unsigned smart integer.
   iv.f (BI)V:
     name: pSmart1or2
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a 1-byte (0..127) or 2-byte (0..32767) unsigned smart integer.
   iv.f (I)I:
@@ -3533,6 +3710,8 @@ methods:
     doc: Reads a chain of gSmart1or2 values while equal to 32767 and sums them.
   iv.f (II)I:
     name: addCrc
+    arguments:
+      0: startOffset
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Computes CRC-32 over [start..pos) and appends the 4-byte checksum.
   iv.g (B)I:
@@ -3545,6 +3724,8 @@ methods:
     doc: Reads a 1-byte (-64..63) or 2-byte (-16384..16383) signed smart integer.
   iv.g (II)V:
     name: p4_alt2
+    arguments:
+      0: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a middle-endian 32-bit integer matching g4_alt2.
   iv.h (B)I:
@@ -3557,6 +3738,8 @@ methods:
     doc: Reads a signed 8-bit integer decoded as (byte)(-value).
   iv.h (II)V:
     name: p1_alt2
+    arguments:
+      0: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes an 8-bit integer encoded as -value.
   iv.i (B)I:
@@ -3569,6 +3752,8 @@ methods:
     doc: Reads a middle-endian 32-bit integer (bytes 2, 3, 0, 1).
   iv.i (II)V:
     name: pSize1
+    arguments:
+      1: length
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Back-fills a 1-byte packet length prefix at pos - length - 1.
   iv.j (B)I:
@@ -3581,6 +3766,8 @@ methods:
     doc: Reads a little-endian 32-bit integer.
   iv.j (II)V:
     name: pSize2
+    arguments:
+      1: length
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Back-fills a big-endian 2-byte packet length prefix at pos - length - 2.
   iv.k (B)I:
@@ -3593,6 +3780,8 @@ methods:
     doc: Reads a NUL-terminated CP1252 string, returning null if the leading byte is 0.
   iv.k (II)V:
     name: p4_alt1
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes a little-endian 32-bit integer.
   iv.l (B)I:
@@ -3605,6 +3794,8 @@ methods:
     doc: Reads an unsigned 8-bit integer decoded as (byte - 128) & 0xFF.
   iv.l (II)V:
     name: p1
+    arguments:
+      1: value
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Writes an 8-bit integer.
   iv.m (B)Ljava/lang/String;:
@@ -3639,21 +3830,67 @@ methods:
     name: computeCrc32
     provenance: nxt:libs/oldscape/jagex3/CRC
     doc: Computes IEEE 802.3 CRC-32 over byte array range [start..end).
+  jc.<init> (Ljava/lang/String;I)V:
+    arguments:
+      0: name
+      1: id
+    provenance: nxt:libs/constants/ModeWhat
+    doc: Creates a ModeWhat deployment-tier descriptor.
   jc.a (Z)I:
     name: getId
     provenance: nxt:libs/constants/ModeWhat
     doc: Returns this ModeWhat numeric channel ID.
+  ji.<init> ([B)V:
+    arguments:
+      0: bitLengths
+    provenance: nxt:jag::game::Huffman
+    doc: Builds canonical Huffman encoding tables and the binary decoding trie from 256 codeword bit lengths.
   ji.a ([BIBI[BI)I:
     name: compress
+    param_order:
+    - 0
+    - 3
+    - 5
+    - 4
+    - 1
+    - 2
+    arguments:
+      0: src
+      1: destOffset
+      3: srcOffset
+      4: dest
+      5: length
     provenance: nxt:jag::game::Huffman
     doc: Huffman-compresses a CP1252 byte slice into the destination buffer and returns compressed byte length.
   ji.a ([BI[BIII)I:
     name: decompress
+    param_order:
+    - 0
+    - 5
+    - 2
+    - 1
+    - 4
+    - 3
+    arguments:
+      0: src
+      1: destOffset
+      2: dest
+      4: length
+      5: srcOffset
     provenance: nxt:jag::game::Huffman
     doc: Decompresses Huffman-coded bytes into the destination buffer and returns consumed input length.
+  jk.<init> (Ljava/lang/String;I)V:
+    arguments:
+      0: name
+      1: id
+    provenance: nxt:libs/constants/ModeGame
+    doc: Creates a ModeGame product descriptor.
   jk.a (Lcw;II)V:
     name: decodePlayerInfo
     move_to: PlayerInfo
+    arguments:
+      0: packet
+      2: packetSize
     provenance: 592:crossref/gpi
     doc: Decodes an inbound PLAYER_INFO (opcode 97) GPI packet frame.
   kf.c (I)Lak;:
@@ -3804,10 +4041,22 @@ methods:
     name: loadIndex
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
     doc: Decompresses and parses a JS5 format 5/6 reference table container.
+  sl.<init> (II)V:
+    arguments:
+      0: opcode
+      1: size
+    provenance: nxt:protocol/ClientProt
+    doc: Creates a ClientProt descriptor with wire opcode and payload size.
   sl.a (I)I:
     name: getOpcode
     provenance: nxt:protocol/ClientProt
     doc: Returns this ClientProt's revision 592 opcode ID.
+  sp.<init> (Ljava/lang/String;I)V:
+    arguments:
+      0: name
+      1: id
+    provenance: nxt:libs/constants/ModeWhere
+    doc: Creates a ModeWhere server environment descriptor.
   st.a (II)[B:
     name: readGroup
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache

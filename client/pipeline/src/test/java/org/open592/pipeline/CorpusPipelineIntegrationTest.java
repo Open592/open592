@@ -242,18 +242,51 @@ public final class CorpusPipelineIntegrationTest {
         String packetSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/Packet.java"), StandardCharsets.UTF_8);
         assertFalse(packetSource.contains("new LocalizedText("));
+        assertTrue(packetSource.contains("Packet(int capacity)"));
+        assertTrue(packetSource.contains("Packet(byte[] data)"));
+        assertTrue(packetSource.contains("final int g1()"));
+        assertTrue(packetSource.contains("final void p1_alt1(int value)"));
+        assertTrue(packetSource
+                .contains("final void pArrayBuffer(byte[] src, int offset, int length)"));
+        assertTrue(packetSource
+                .contains("final void gArrayBuffer(byte[] dest, int offset, int length)"));
+        assertTrue(
+                packetSource.contains("final void tinyKeyDecrypt(int[] key, int start, int end)"));
 
         String localizedTextSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/LocalizedText.java"),
                 StandardCharsets.UTF_8);
         assertTrue(localizedTextSource.contains("static final LocalizedText CANCEL ="));
-        assertTrue(localizedTextSource.contains("final String get("));
+        assertTrue(localizedTextSource.contains(
+                "LocalizedText(String english, String german, String french, String portuguese)"));
+        assertTrue(localizedTextSource.contains("final String get(int languageId)"));
 
         String playerInfoSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/PlayerInfo.java"),
                 StandardCharsets.UTF_8);
-        assertTrue(playerInfoSource.contains("static final void decodePlayerInfo(IsaacPacket"));
+        assertTrue(playerInfoSource.contains(
+                "static final void decodePlayerInfo(IsaacPacket packet, int packetSize)"));
         assertTrue(playerInfoSource.contains("gpi1 pos:"));
+
+        String huffmanSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/Huffman.java"), StandardCharsets.UTF_8);
+        assertTrue(huffmanSource.contains("Huffman(byte[] bitLengths)"));
+        assertTrue(huffmanSource.contains(
+                "final int compress(byte[] src, int srcOffset, int length, byte[] dest, int destOffset)"));
+        assertTrue(huffmanSource.contains(
+                "final int decompress(byte[] src, int srcOffset, byte[] dest, int destOffset, int length)"));
+
+        String js5Source = Files.readString(tempDir.resolve("recompiled/sources/client/Js5.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(js5Source.contains(
+                "Js5(Js5ResourceProvider provider, boolean discardPacked, int discardUnpacked)"));
+        assertTrue(js5Source.contains("final boolean isFileReady(int groupId, int fileId)"));
+        assertTrue(js5Source.contains("final byte[] fetchFile(int groupId, int fileId)"));
+
+        String clientProtSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ClientProt.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(clientProtSource.contains("ClientProt(int opcode, int size)"));
 
         String modeGameSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/ModeGame.java"), StandardCharsets.UTF_8);
