@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { lintMermaidDiagrams } from "./lint-mermaid.ts";
 import { lintNativeSources } from "./lint-natives.ts";
 import { lintRepositoryPolicies } from "./lint-repo.ts";
 import { resolveGradleWrapper, resolveRepoRoot, runCommand } from "./lib/proc.ts";
@@ -21,6 +22,7 @@ export async function runLint(): Promise<void> {
 
   await lintNativeSources();
   await lintRepositoryPolicies();
+  await lintMermaidDiagrams();
 
   const clientDir = path.join(repoRoot, "client");
   const gradlew = resolveGradleWrapper(clientDir);

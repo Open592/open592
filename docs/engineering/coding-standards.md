@@ -45,4 +45,4 @@ All behavioral explanations, protocol details, architecture decisions, and invar
 
 - `justfile` is verified with `just --fmt --check` and `scripts/lint-repo.ts` (every recipe must have a doc comment; no stray comments).
 - `CMakeLists.txt` files forbid inline comments; build architecture lives in `docs/`.
-- Markdown documentation is verified with `markdownlint-cli2` and `scripts/lint-repo.ts` (LF only, zero HTML comments).
+- Markdown documentation is verified with `markdownlint-cli2`, `scripts/lint-repo.ts` (LF only, zero HTML comments), and `scripts/lint-mermaid.ts` (`mermaid.parse` syntax validation for all fenced Mermaid diagrams).

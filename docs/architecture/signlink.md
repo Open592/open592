@@ -49,9 +49,9 @@ sequenceDiagram
   Caller->>SL: enqueue(SignLinkTask{opcode, args, f=0}) + notify()
   SL->>SL: Dequeue task & execute OS/JVM operation
   alt Success
-    SL-->>Caller: task.b = result; task.f = 1; task.notify()
+    SL-->>Caller: task.b = result, task.f = 1, task.notify()
   else Throwable
-    SL-->>Caller: task.f = 2; task.notify()
+    SL-->>Caller: task.f = 2, task.notify()
   end
 ```
 

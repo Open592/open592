@@ -59,7 +59,7 @@ sequenceDiagram
   C->>S: [14] u8 nameHash
   S-->>C: [0] u64 serverSeed
   C->>S: [16/18] u16 len, build=592, display, UID, 30 CRCs, RSA(10, isaacSeed[4], user, pass)
-  Note over C,S: Client->Server ISAAC = isaacSeed[4]; Server->Client ISAAC = isaacSeed[4] + 50
+  Note over C,S: Client->Server ISAAC = isaacSeed[4]<br/>Server->Client ISAAC = isaacSeed[4] + 50
   S-->>C: [2] OK + 10 info bytes (rights, selfIndex, member)
   S-->>C: [REBUILD_NORMAL] 4608B GPI init + region XTEA keys
   S-->>C: Login burst (IF_OPENTOP, IF_OPENSUB, CS2, 24x UPDATE_STAT, varps, PLAYER_INFO)
