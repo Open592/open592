@@ -126,6 +126,11 @@ class Floor final {
         return tile_shift_;
     }
 
+    /** Returns floor creation feature flags. */
+    [[nodiscard]] std::int32_t flags() const noexcept {
+        return flags_;
+    }
+
     /** Returns terrain tile data at {@code (tx, tz)} or null if out of bounds. */
     [[nodiscard]] const FloorTile* tile(std::int32_t tx, std::int32_t tz) const noexcept;
 

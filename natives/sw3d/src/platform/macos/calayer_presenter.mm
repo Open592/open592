@@ -46,11 +46,12 @@ class CaLayerPresenter final : public SurfacePresenter {
         }
 
         CGColorSpaceRef color_space = CGColorSpaceCreateDeviceRGB();
+        const CGBitmapInfo bitmap_info = static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little) |
+                                         static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkipFirst);
         CGImageRef image =
             CGImageCreate(static_cast<std::size_t>(fb_width), static_cast<std::size_t>(fb_height),
                           8U, 32U, static_cast<std::size_t>(fb_width) * 4U, color_space,
-                          kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst, provider,
-                          nullptr, false, kCGRenderingIntentDefault);
+                          bitmap_info, provider, nullptr, false, kCGRenderingIntentDefault);
         CGColorSpaceRelease(color_space);
         CGDataProviderRelease(provider);
         if (image == nullptr) {
