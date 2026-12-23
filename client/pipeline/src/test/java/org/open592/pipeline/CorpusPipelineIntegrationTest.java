@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -179,10 +181,11 @@ public final class CorpusPipelineIntegrationTest {
     }
 
     /**
-     * Runs the complete Stage 3 ZKM deobfuscation, committed {@code client/mappings/} remapping,
-     * ASM validation, double-run determinism, Stage 4 Vineflower decompilation (all 537 client
-     * classes + 7 SignLink classes), Stage 5 JavaParser AST post-processing + Javadoc injection,
-     * and Stage 6 JDK 27 recompilation against the real revision 592 corpus when present.
+     * Runs the complete Stage 3 ZKM deobfuscation, committed {@code client/mappings/} remapping and
+     * {@code move_to} static member relocation, ASM validation, double-run determinism, Stage 4
+     * Vineflower decompilation (537 corpus + synthesized {@code move_to} client classes and 7
+     * SignLink classes), Stage 5 JavaParser AST post-processing + Javadoc injection, and Stage 6
+     * JDK 27 recompilation against the real revision 592 corpus when present.
      *
      * @param tempDir temporary output directory managed by JUnit
      * @throws Exception if any stage fails unexpectedly
@@ -222,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(537, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(538, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -239,6 +242,22 @@ public final class CorpusPipelineIntegrationTest {
         String packetSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/Packet.java"), StandardCharsets.UTF_8);
         assertFalse(packetSource.contains("new LocalizedText("));
+
+        String localizedTextSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/LocalizedText.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(localizedTextSource.contains("static final LocalizedText CANCEL ="));
+        assertTrue(localizedTextSource.contains("final String get("));
+
+        String playerInfoSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PlayerInfo.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(playerInfoSource.contains("static final void decodePlayerInfo(IsaacPacket"));
+        assertTrue(playerInfoSource.contains("gpi1 pos:"));
+
+        String modeGameSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ModeGame.java"), StandardCharsets.UTF_8);
+        assertFalse(modeGameSource.contains("gpi1"));
 
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
@@ -261,6 +280,11 @@ public final class CorpusPipelineIntegrationTest {
             assertEquals("LocType", Class.forName("LocType", false, clientLoader).getName());
             assertEquals("OpenGLToolkit",
                     Class.forName("OpenGLToolkit", false, clientLoader).getName());
+            assertEquals("PlayerInfo", Class.forName("PlayerInfo", false, clientLoader).getName());
+            Field cancelField = Class.forName("LocalizedText", false, clientLoader)
+                    .getDeclaredField("CANCEL");
+            assertTrue(Modifier.isStatic(cancelField.getModifiers()));
+            assertTrue(Modifier.isFinal(cancelField.getModifiers()));
         }
     }
 

@@ -52,20 +52,22 @@ public final class MappingSet {
     }
 
     /**
-     * Field rename and documentation entry.
+     * Field rename, optional static-member relocation, and documentation entry.
      *
      * @param originalOwner original JVM internal owner class name
      * @param originalName original field name
      * @param originalDescriptor original JVM field descriptor
      * @param mappedName target field name
+     * @param targetOwner optional target mapped internal class name when relocating a static field
+     *            (empty when remaining in its original class)
      * @param provenance authentic naming provenance reference
      * @param doc Javadoc description injected onto the emitted field declaration
      */
     public record FieldMapping(String originalOwner, String originalName, String originalDescriptor,
-            String mappedName, String provenance, String doc) {
+            String mappedName, String targetOwner, String provenance, String doc) {
 
         /**
-         * Validates field mapping fields.
+         * Convenience constructor for in-place field mappings without relocation.
          *
          * @param originalOwner original owner internal name
          * @param originalName original field name
@@ -74,13 +76,53 @@ public final class MappingSet {
          * @param provenance provenance tag
          * @param doc Javadoc text
          */
+        public FieldMapping(String originalOwner, String originalName, String originalDescriptor,
+                String mappedName, String provenance, String doc) {
+            this(originalOwner, originalName, originalDescriptor, mappedName, "", provenance, doc);
+        }
+
+        /**
+         * Validates field mapping fields.
+         *
+         * @param originalOwner original owner internal name
+         * @param originalName original field name
+         * @param originalDescriptor original JVM descriptor
+         * @param mappedName target field name
+         * @param targetOwner optional target mapped owner internal name
+         * @param provenance provenance tag
+         * @param doc Javadoc text
+         */
         public FieldMapping {
             originalOwner = requireNonBlank(originalOwner, "originalOwner");
             originalName = requireNonBlank(originalName, "originalName");
             originalDescriptor = requireNonBlank(originalDescriptor, "originalDescriptor");
             mappedName = requireNonBlank(mappedName, "mappedName");
+            targetOwner = targetOwner == null ? "" : targetOwner.trim();
             provenance = provenance == null ? "" : provenance.trim();
             doc = doc == null ? "" : doc.trim();
+        }
+
+        /**
+         * Reports whether this static field is relocated to another class via {@code move_to}.
+         *
+         * @return {@code true} when {@link #targetOwner()} is non-empty
+         */
+        public boolean isRelocated() {
+            return !this.targetOwner.isEmpty();
+        }
+
+        /**
+         * Returns the final mapped owner class name after class renaming and any relocation.
+         *
+         * @param mappings enclosing library mapping set
+         * @return effective mapped internal owner name
+         */
+        public String effectiveMappedOwner(MappingSet mappings) {
+            if (isRelocated()) {
+                return this.targetOwner;
+            }
+            return mappings.findClass(this.originalOwner).map(ClassMapping::mappedName)
+                    .orElse(this.originalOwner);
         }
 
         /**
@@ -94,22 +136,24 @@ public final class MappingSet {
     }
 
     /**
-     * Method rename, parameter naming, and documentation entry.
+     * Method rename, optional static-member relocation, parameter naming, and documentation entry.
      *
      * @param originalOwner original JVM internal owner class name
      * @param originalName original method name
      * @param originalDescriptor original JVM method descriptor
      * @param mappedName target method name
+     * @param targetOwner optional target mapped internal class name when relocating a static method
+     *            (empty when remaining in its original class)
      * @param arguments zero-based parameter index to Java parameter name map
      * @param provenance authentic naming provenance reference
      * @param doc Javadoc description injected onto the emitted method declaration
      */
     public record MethodMapping(String originalOwner, String originalName,
-            String originalDescriptor, String mappedName, Map<Integer, String> arguments,
-            String provenance, String doc) {
+            String originalDescriptor, String mappedName, String targetOwner,
+            Map<Integer, String> arguments, String provenance, String doc) {
 
         /**
-         * Validates method mapping fields and defensively copies {@code arguments}.
+         * Convenience constructor for in-place method mappings without relocation.
          *
          * @param originalOwner original owner internal name
          * @param originalName original method name
@@ -119,11 +163,30 @@ public final class MappingSet {
          * @param provenance provenance tag
          * @param doc Javadoc text
          */
+        public MethodMapping(String originalOwner, String originalName, String originalDescriptor,
+                String mappedName, Map<Integer, String> arguments, String provenance, String doc) {
+            this(originalOwner, originalName, originalDescriptor, mappedName, "", arguments,
+                    provenance, doc);
+        }
+
+        /**
+         * Validates method mapping fields and defensively copies {@code arguments}.
+         *
+         * @param originalOwner original owner internal name
+         * @param originalName original method name
+         * @param originalDescriptor original JVM descriptor
+         * @param mappedName target method name
+         * @param targetOwner optional target mapped owner internal name
+         * @param arguments parameter index to name map
+         * @param provenance provenance tag
+         * @param doc Javadoc text
+         */
         public MethodMapping {
             originalOwner = requireNonBlank(originalOwner, "originalOwner");
             originalName = requireNonBlank(originalName, "originalName");
             originalDescriptor = requireNonBlank(originalDescriptor, "originalDescriptor");
             mappedName = requireNonBlank(mappedName, "mappedName");
+            targetOwner = targetOwner == null ? "" : targetOwner.trim();
             Map<Integer, String> sortedArgs = new TreeMap<>();
             if (arguments != null) {
                 for (Map.Entry<Integer, String> entry : arguments.entrySet()) {
@@ -137,6 +200,29 @@ public final class MappingSet {
             arguments = Collections.unmodifiableMap(sortedArgs);
             provenance = provenance == null ? "" : provenance.trim();
             doc = doc == null ? "" : doc.trim();
+        }
+
+        /**
+         * Reports whether this static method is relocated to another class via {@code move_to}.
+         *
+         * @return {@code true} when {@link #targetOwner()} is non-empty
+         */
+        public boolean isRelocated() {
+            return !this.targetOwner.isEmpty();
+        }
+
+        /**
+         * Returns the final mapped owner class name after class renaming and any relocation.
+         *
+         * @param mappings enclosing library mapping set
+         * @return effective mapped internal owner name
+         */
+        public String effectiveMappedOwner(MappingSet mappings) {
+            if (isRelocated()) {
+                return this.targetOwner;
+            }
+            return mappings.findClass(this.originalOwner).map(ClassMapping::mappedName)
+                    .orElse(this.originalOwner);
         }
 
         /**
@@ -252,7 +338,8 @@ public final class MappingSet {
                     mappedName = parsed[1];
                 }
                 builder.putField(new FieldMapping(parsed[0], parsed[1], parsed[2], mappedName,
-                        stringValue(details.get("provenance")), stringValue(details.get("doc"))));
+                        stringValue(details.get("move_to")), stringValue(details.get("provenance")),
+                        stringValue(details.get("doc"))));
             }
         }
 
@@ -278,8 +365,8 @@ public final class MappingSet {
                     }
                 }
                 builder.putMethod(new MethodMapping(parsed[0], parsed[1], parsed[2], mappedName,
-                        args, stringValue(details.get("provenance")),
-                        stringValue(details.get("doc"))));
+                        stringValue(details.get("move_to")), args,
+                        stringValue(details.get("provenance")), stringValue(details.get("doc"))));
             }
         }
 
@@ -313,6 +400,9 @@ public final class MappingSet {
         for (FieldMapping mapping : this.fields.values()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("name", mapping.mappedName());
+            if (mapping.isRelocated()) {
+                entry.put("move_to", mapping.targetOwner());
+            }
             if (!mapping.provenance().isEmpty()) {
                 entry.put("provenance", mapping.provenance());
             }
@@ -327,6 +417,9 @@ public final class MappingSet {
         for (MethodMapping mapping : this.methods.values()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("name", mapping.mappedName());
+            if (mapping.isRelocated()) {
+                entry.put("move_to", mapping.targetOwner());
+            }
             if (!mapping.arguments().isEmpty()) {
                 entry.put("arguments", new LinkedHashMap<>(mapping.arguments()));
             }

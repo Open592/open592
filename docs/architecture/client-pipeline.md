@@ -45,13 +45,13 @@ Instead of bundling third-party compatibility libraries or shipping compile-only
 
 - **Control-flow & exception cleanup:** `OpaquePredicateTransformer`, `ExceptionObfuscationTransformer`, `ExceptionTracingTransformer`, `MonitorTransformer`, `DeadCodeTransformer`, `ControlFlowTransformer`, and `RedundantGotoTransformer` reduce Vineflower 1.12.0 decompilation errors from 55+ down to **0 errors** across all 537 client classes and 7 SignLink classes.
 - **Expression & symbol normalization:** `ClassLiteralTransformer`, `BitwiseComparisonTransformer`, `BitShiftTransformer`, `CounterFieldTransformer`, `DeadAllocationTransformer`, and `ShadowingDisambiguatorTransformer` normalize legacy Java 1.4/ZKM idioms, eliminate discarded pure constructor allocations left by obfuscator dead-field stripping, and disambiguate JLS shadowing and same-arity null overload collisions.
-- **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (198 structurally verified classes, 454 fields, and 238 methods with NXT and 592 cross-reference provenance) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
+- **Versioned YAML mappings (`client/mappings/`):** `client/mappings/client.yaml` (198 structurally verified classes, 548 fields, and 240 methods with NXT and 592 cross-reference provenance, including declarative `move_to` static field and method relocation via `StaticMemberRelocator`) and `client/mappings/signlink.yaml` (all 7 SignLink classes, synchronized across `client`, `loader`, and `signlink`) are validated by `MappingValidator` and `MappingHarvester`.
 
 ## Stage 4–6 Decompilation, AST Normalization & JDK 27 Recompilation
 
-- **Stage 4 (`VineflowerDecompiler`):** Decompiles all 537 client classes and 7 SignLink classes with tuned 2010-bytecode options and Open592 runtime context libraries.
+- **Stage 4 (`VineflowerDecompiler`):** Decompiles all 538 client classes (537 corpus + synthesized `move_to` targets) and 7 SignLink classes with tuned 2010-bytecode options and Open592 runtime context libraries.
 - **Stage 5 (`AstPostProcessor`):** Parses every emitted `.java` file with JavaParser 3.29.0, strips non-doc decompiler comments, injects Javadoc + provenance from `MappingSet`, and fixes Vineflower JLS §15.26.2 narrow-integer local bugs (widening compound-mutated and fabricated-cast `byte`/`short` locals back to `int`).
-- **Stage 6 (`SourceCompiler`):** Compiles all 537 client sources and 7 SignLink sources with `javac --release 27` (0 compile errors) into deterministic `client-recompiled.jar` and `signlink-recompiled.jar`, verified live on JDK 27 with `jagmisc` and `sw3d`.
+- **Stage 6 (`SourceCompiler`):** Compiles all 538 client sources and 7 SignLink sources with `javac --release 27` (0 compile errors) into deterministic `client-recompiled.jar` and `signlink-recompiled.jar`, verified live on JDK 27 with `jagmisc` and `sw3d`.
 
 ## Isolated SignLink and Client Class Loading
 

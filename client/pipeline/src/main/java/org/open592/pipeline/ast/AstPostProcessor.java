@@ -595,8 +595,7 @@ public final class AstPostProcessor {
         }
         Map<String, List<MappingSet.FieldMapping>> byMappedOwner = new HashMap<>();
         for (MappingSet.FieldMapping fm : mappings.fields().values()) {
-            String mappedOwner = mappings.findClass(fm.originalOwner())
-                    .map(MappingSet.ClassMapping::mappedName).orElse(fm.originalOwner());
+            String mappedOwner = fm.effectiveMappedOwner(mappings);
             byMappedOwner.computeIfAbsent(mappedOwner, ignored -> new ArrayList<>()).add(fm);
         }
         return Collections.unmodifiableMap(byMappedOwner);
@@ -609,8 +608,7 @@ public final class AstPostProcessor {
         }
         Map<String, List<MappingSet.MethodMapping>> byMappedOwner = new HashMap<>();
         for (MappingSet.MethodMapping mm : mappings.methods().values()) {
-            String mappedOwner = mappings.findClass(mm.originalOwner())
-                    .map(MappingSet.ClassMapping::mappedName).orElse(mm.originalOwner());
+            String mappedOwner = mm.effectiveMappedOwner(mappings);
             byMappedOwner.computeIfAbsent(mappedOwner, ignored -> new ArrayList<>()).add(mm);
         }
         return Collections.unmodifiableMap(byMappedOwner);

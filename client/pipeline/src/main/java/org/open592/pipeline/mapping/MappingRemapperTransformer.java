@@ -106,14 +106,14 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
             if (mappings.isEmpty()) {
                 continue;
             }
-            totalSites += remapLibrary(library, mappings, modified);
+            totalSites += remapLibrary(library, mappings, this.abiGuard, modified);
         }
 
         this.abiGuard.verifyOrThrow(model, baseline);
         return new TransformResult(ID, visited, modified.size(), totalSites, modified);
     }
 
-    private static int remapLibrary(Library library, MappingSet mappings,
+    private static int remapLibrary(Library library, MappingSet mappings, NativeAbiGuard abiGuard,
             List<String> modifiedClasses) {
         Map<String, String> classMap = new HashMap<>();
         for (MappingSet.ClassMapping cm : mappings.classes().values()) {
@@ -123,19 +123,41 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
         }
 
         Map<String, String> fieldMap = new HashMap<>();
+        List<StaticMemberRelocator.FieldRelocation> fieldRelocations = new ArrayList<>();
+        int relocTempIdx = 0;
         for (MappingSet.FieldMapping fm : mappings.fields().values()) {
-            if (library.contains(fm.originalOwner())
-                    && !fm.originalName().equals(fm.mappedName())) {
-                fieldMap.put(fm.key(), fm.mappedName());
+            if (!library.contains(fm.originalOwner())) {
+                continue;
+            }
+            String remappedName = fm.mappedName();
+            if (fm.isRelocated()) {
+                String sourceMappedOwner = classMap.getOrDefault(fm.originalOwner(),
+                        fm.originalOwner());
+                if (!sourceMappedOwner.equals(fm.targetOwner())) {
+                    ClassNode sourceNode = library.require(fm.originalOwner()).classNode();
+                    boolean collidesOnSource = hasOtherFieldNamed(sourceNode, fm.originalName(),
+                            fm.originalDescriptor(), fm.mappedName());
+                    if (collidesOnSource) {
+                        remappedName = "__open592_reloc_f_" + relocTempIdx++;
+                    }
+                    String mappedDesc = MappingValidator.remapDescriptor(fm.originalDescriptor(),
+                            classMap);
+                    fieldRelocations
+                            .add(new StaticMemberRelocator.FieldRelocation(sourceMappedOwner,
+                                    remappedName, mappedDesc, fm.targetOwner(), fm.mappedName()));
+                }
+            }
+            if (!fm.originalName().equals(remappedName)) {
+                fieldMap.put(fm.key(), remappedName);
             }
         }
 
         MethodHierarchy hierarchy = MethodHierarchy.build(library);
         Map<MethodHierarchy.MemberKey, String> virtualMethodRenames = new HashMap<>();
         Map<String, String> directMethodRenames = new HashMap<>();
+        List<StaticMemberRelocator.MethodRelocation> methodRelocations = new ArrayList<>();
         for (MappingSet.MethodMapping mm : mappings.methods().values()) {
-            if (!library.contains(mm.originalOwner())
-                    || mm.originalName().equals(mm.mappedName())) {
+            if (!library.contains(mm.originalOwner())) {
                 continue;
             }
             MethodNode node = MappingValidator.findMethod(
@@ -144,14 +166,35 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
             if (node == null) {
                 continue;
             }
+            String remappedName = mm.mappedName();
+            if (mm.isRelocated()) {
+                String sourceMappedOwner = classMap.getOrDefault(mm.originalOwner(),
+                        mm.originalOwner());
+                if (!sourceMappedOwner.equals(mm.targetOwner())) {
+                    ClassNode sourceNode = library.require(mm.originalOwner()).classNode();
+                    boolean collidesOnSource = hasOtherMethodNamed(sourceNode, mm.originalName(),
+                            mm.originalDescriptor(), mm.mappedName());
+                    if (collidesOnSource) {
+                        remappedName = "__open592_reloc_m_" + relocTempIdx++;
+                    }
+                    String mappedDesc = MappingValidator.remapDescriptor(mm.originalDescriptor(),
+                            classMap);
+                    methodRelocations
+                            .add(new StaticMemberRelocator.MethodRelocation(sourceMappedOwner,
+                                    remappedName, mappedDesc, mm.targetOwner(), mm.mappedName()));
+                }
+            }
+            if (mm.originalName().equals(remappedName)) {
+                continue;
+            }
             if ((node.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
                     && !"<init>".equals(mm.originalName())
                     && !"<clinit>".equals(mm.originalName())) {
                 MethodHierarchy.MemberKey root = hierarchy.findRoot(new MethodHierarchy.MemberKey(
                         mm.originalOwner(), mm.originalName(), mm.originalDescriptor()));
-                virtualMethodRenames.put(root, mm.mappedName());
+                virtualMethodRenames.put(root, remappedName);
             } else {
-                directMethodRenames.put(mm.key(), mm.mappedName());
+                directMethodRenames.put(mm.key(), remappedName);
             }
         }
 
@@ -159,46 +202,78 @@ public final class MappingRemapperTransformer implements BytecodeTransformer {
         widenVerifiedCrossPackageAccess(library, classMap);
         applyParameterNames(library, mappings);
 
-        if (classMap.isEmpty() && fieldMap.isEmpty() && virtualMethodRenames.isEmpty()
-                && directMethodRenames.isEmpty()) {
+        boolean hasRemaps = !classMap.isEmpty() || !fieldMap.isEmpty()
+                || !virtualMethodRenames.isEmpty() || !directMethodRenames.isEmpty();
+        if (!hasRemaps && fieldRelocations.isEmpty() && methodRelocations.isEmpty()) {
             return 0;
         }
 
-        List<ClassEntry> originalEntries = new ArrayList<>(library.entries());
-        Map<String, ClassEntry> remappedEntries = new HashMap<>();
         int totalSites = 0;
+        if (hasRemaps) {
+            List<ClassEntry> originalEntries = new ArrayList<>(library.entries());
+            Map<String, ClassEntry> remappedEntries = new HashMap<>();
 
-        for (ClassEntry entry : originalEntries) {
-            AtomicInteger hits = new AtomicInteger();
-            Remapper remapper = new HierarchyRemapper(library, hierarchy, classMap, fieldMap,
-                    virtualMethodRenames, directMethodRenames, hits);
+            for (ClassEntry entry : originalEntries) {
+                AtomicInteger hits = new AtomicInteger();
+                Remapper remapper = new HierarchyRemapper(library, hierarchy, classMap, fieldMap,
+                        virtualMethodRenames, directMethodRenames, hits);
 
-            ClassNode remappedNode = new ClassNode(Opcodes.ASM9);
-            entry.classNode().accept(new ClassRemapper(remappedNode, remapper));
-            int stringHits = remapReflectiveClassLiterals(remappedNode, classMap,
-                    classForNameHelpers);
-            int totalClassHits = hits.get() + stringHits;
-            String newInternalName = remappedNode.name;
+                ClassNode remappedNode = new ClassNode(Opcodes.ASM9);
+                entry.classNode().accept(new ClassRemapper(remappedNode, remapper));
+                int stringHits = remapReflectiveClassLiterals(remappedNode, classMap,
+                        classForNameHelpers);
+                int totalClassHits = hits.get() + stringHits;
+                String newInternalName = remappedNode.name;
 
-            if (totalClassHits > 0 || !entry.internalName().equals(newInternalName)) {
-                entry.replaceNode(remappedNode);
-                totalSites += Math.max(1, totalClassHits);
-                modifiedClasses.add(library.name() + "!" + newInternalName);
+                if (totalClassHits > 0 || !entry.internalName().equals(newInternalName)) {
+                    entry.replaceNode(remappedNode);
+                    totalSites += Math.max(1, totalClassHits);
+                    modifiedClasses.add(library.name() + "!" + newInternalName);
+                }
+                remappedEntries.put(newInternalName, entry);
             }
-            remappedEntries.put(newInternalName, entry);
+
+            for (ClassEntry entry : originalEntries) {
+                library.remove(entry.internalName());
+            }
+            for (String existingName : new ArrayList<>(library.classNames())) {
+                library.remove(existingName);
+            }
+            for (ClassEntry remapped : remappedEntries.values()) {
+                library.put(remapped);
+            }
         }
 
-        for (ClassEntry entry : originalEntries) {
-            library.remove(entry.internalName());
-        }
-        for (String existingName : new ArrayList<>(library.classNames())) {
-            library.remove(existingName);
-        }
-        for (ClassEntry remapped : remappedEntries.values()) {
-            library.put(remapped);
-        }
+        totalSites += StaticMemberRelocator.relocate(library, fieldRelocations, methodRelocations,
+                abiGuard, modifiedClasses);
 
         return totalSites;
+    }
+
+    private static boolean hasOtherFieldNamed(ClassNode node, String originalName,
+            String originalDesc, String candidateName) {
+        for (FieldNode field : node.fields) {
+            if (originalName.equals(field.name) && originalDesc.equals(field.desc)) {
+                continue;
+            }
+            if (candidateName.equals(field.name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasOtherMethodNamed(ClassNode node, String originalName,
+            String originalDesc, String candidateName) {
+        for (MethodNode method : node.methods) {
+            if (originalName.equals(method.name) && originalDesc.equals(method.desc)) {
+                continue;
+            }
+            if (candidateName.equals(method.name) && originalDesc.equals(method.desc)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void applyParameterNames(Library library, MappingSet mappings) {

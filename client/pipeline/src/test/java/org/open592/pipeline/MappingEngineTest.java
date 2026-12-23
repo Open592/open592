@@ -45,8 +45,12 @@ public final class MappingEngineTest {
                 .putClass("iv", "Packet", "nxt:jagex3/Packet", "Wire buffer codec.")
                 .putField(new MappingSet.FieldMapping("iv", "rb", "I", "pos", "nxt:jagex3/Packet",
                         "Current buffer offset."))
+                .putField(new MappingSet.FieldMapping("rd", "o", "Lgk;", "CANCEL", "LocalizedText",
+                        "nxt:jag::game::LocalisedText", "Cancel action label."))
                 .putMethod(new MappingSet.MethodMapping("iv", "a", "(I)I", "g1", Map.of(0, "guard"),
                         "nxt:jagex3/Packet", "Reads an unsigned byte."))
+                .putMethod(new MappingSet.MethodMapping("rd", "f", "(I)I", "compute", "MathUtil",
+                        Map.of(0, "value"), "test:reloc", "Relocated static helper."))
                 .build();
 
         Path yamlFile = tempDir.resolve("client.yaml");
@@ -195,6 +199,164 @@ public final class MappingEngineTest {
         assertEquals("LocType", result.mergedSet().findClass("rd").orElseThrow().mappedName());
         assertEquals("Packet", result.mergedSet().findClass("iv").orElseThrow().mappedName());
         assertFalse(result.mergedSet().findClass("qa").isPresent());
+    }
+
+    /**
+     * Verifies {@code move_to} relocates static constant fields (extracting {@code <clinit>},
+     * stripping null teardown writes, marking {@code final}) into an existing mapped class and
+     * relocates static methods and mutable globals into a synthesized target class while preserving
+     * runtime behavior.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void relocatesStaticFieldsAndMethodsViaMoveTo() throws Exception {
+        ClassWriter textCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        textCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "gk", null,
+                "java/lang/Object", null);
+        textCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "value", "Ljava/lang/String;",
+                null, null).visitEnd();
+        MethodVisitor textInit = textCw.visitMethod(Opcodes.ACC_PUBLIC, "<init>",
+                "(Ljava/lang/String;)V", null, null);
+        textInit.visitCode();
+        textInit.visitVarInsn(Opcodes.ALOAD, 0);
+        textInit.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        textInit.visitVarInsn(Opcodes.ALOAD, 0);
+        textInit.visitVarInsn(Opcodes.ALOAD, 1);
+        textInit.visitFieldInsn(Opcodes.PUTFIELD, "gk", "value", "Ljava/lang/String;");
+        textInit.visitInsn(Opcodes.RETURN);
+        textInit.visitMaxs(0, 0);
+        textInit.visitEnd();
+        textCw.visitEnd();
+
+        ClassWriter hostCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        hostCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "jk", null,
+                "java/lang/Object", null);
+        hostCw.visitField(Opcodes.ACC_STATIC, "o", "Lgk;", null, null).visitEnd();
+        hostCw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "bias", "I", null, null)
+                .visitEnd();
+        MethodVisitor clinit = hostCw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null,
+                null);
+        clinit.visitCode();
+        clinit.visitTypeInsn(Opcodes.NEW, "gk");
+        clinit.visitInsn(Opcodes.DUP);
+        clinit.visitLdcInsn("Cancel");
+        clinit.visitMethodInsn(Opcodes.INVOKESPECIAL, "gk", "<init>", "(Ljava/lang/String;)V",
+                false);
+        clinit.visitFieldInsn(Opcodes.PUTSTATIC, "jk", "o", "Lgk;");
+        clinit.visitIntInsn(Opcodes.BIPUSH, 5);
+        clinit.visitFieldInsn(Opcodes.PUTSTATIC, "jk", "bias", "I");
+        clinit.visitInsn(Opcodes.RETURN);
+        clinit.visitMaxs(0, 0);
+        clinit.visitEnd();
+
+        MethodVisitor cleanup = hostCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "cleanup", "()V", null, null);
+        cleanup.visitCode();
+        cleanup.visitInsn(Opcodes.ACONST_NULL);
+        cleanup.visitFieldInsn(Opcodes.PUTSTATIC, "jk", "o", "Lgk;");
+        cleanup.visitInsn(Opcodes.RETURN);
+        cleanup.visitMaxs(0, 0);
+        cleanup.visitEnd();
+
+        MethodVisitor helper = hostCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "a",
+                "(I)I", null, null);
+        helper.visitCode();
+        helper.visitVarInsn(Opcodes.ILOAD, 0);
+        helper.visitFieldInsn(Opcodes.GETSTATIC, "jk", "bias", "I");
+        helper.visitInsn(Opcodes.IADD);
+        helper.visitInsn(Opcodes.IRETURN);
+        helper.visitMaxs(0, 0);
+        helper.visitEnd();
+        hostCw.visitEnd();
+
+        ClassWriter callerCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        callerCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "Caller", null, "java/lang/Object", null);
+        MethodVisitor readText = callerCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "readCancel", "()Ljava/lang/String;", null, null);
+        readText.visitCode();
+        readText.visitFieldInsn(Opcodes.GETSTATIC, "jk", "o", "Lgk;");
+        readText.visitFieldInsn(Opcodes.GETFIELD, "gk", "value", "Ljava/lang/String;");
+        readText.visitInsn(Opcodes.ARETURN);
+        readText.visitMaxs(0, 0);
+        readText.visitEnd();
+        MethodVisitor callHelper = callerCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "callHelper", "(I)I", null, null);
+        callHelper.visitCode();
+        callHelper.visitVarInsn(Opcodes.ILOAD, 0);
+        callHelper.visitMethodInsn(Opcodes.INVOKESTATIC, "jk", "a", "(I)I", false);
+        callHelper.visitInsn(Opcodes.IRETURN);
+        callHelper.visitMaxs(0, 0);
+        callHelper.visitEnd();
+        callerCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(textCw.toByteArray());
+        lib.putBytes(hostCw.toByteArray());
+        lib.putBytes(callerCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet mappings = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putClass("gk", "LocalizedText", "test", "Text table.")
+                .putClass("jk", "ModeGame", "test", "Mode descriptor.")
+                .putField(new MappingSet.FieldMapping("jk", "o", "Lgk;", "CANCEL", "LocalizedText",
+                        "test", "Cancel text."))
+                .putMethod(new MappingSet.MethodMapping("jk", "a", "(I)I", "addBias", "PlayerInfo",
+                        Map.of(0, "input"), "test", "Adds private host bias."))
+                .build();
+
+        new MappingRemapperTransformer(mappings).transform(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+        assertTrue(lib.contains("LocalizedText"));
+        assertTrue(lib.contains("ModeGame"));
+        assertTrue(lib.contains("PlayerInfo"));
+
+        ClassEntry ltEntry = lib.require("LocalizedText");
+        assertTrue(ltEntry.classNode().fields.stream()
+                .anyMatch(f -> "CANCEL".equals(f.name) && (f.access & Opcodes.ACC_FINAL) != 0));
+        ClassEntry modeEntry = lib.require("ModeGame");
+        assertTrue(modeEntry.classNode().fields.stream().noneMatch(f -> "CANCEL".equals(f.name)));
+        assertTrue(modeEntry.classNode().methods.stream().noneMatch(m -> "addBias".equals(m.name)));
+        ClassEntry piEntry = lib.require("PlayerInfo");
+        assertTrue(piEntry.classNode().methods.stream().anyMatch(m -> "addBias".equals(m.name)));
+
+        Map<String, byte[]> compiled = Map.of("LocalizedText",
+                ltEntry.toBytecode(model.classPath()), "ModeGame",
+                modeEntry.toBytecode(model.classPath()), "PlayerInfo",
+                piEntry.toBytecode(model.classPath()), "Caller",
+                lib.require("Caller").toBytecode(model.classPath()));
+        ClassLoader loader = new InMemoryClassLoader(compiled);
+        Class<?> modeClass = loader.loadClass("ModeGame");
+        modeClass.getMethod("cleanup").invoke(null);
+        Class<?> callerClass = loader.loadClass("Caller");
+        assertEquals("Cancel", callerClass.getMethod("readCancel").invoke(null));
+        assertEquals(12, callerClass.getMethod("callHelper", int.class).invoke(null, 7));
+    }
+
+    /**
+     * Verifies {@link MappingRemapperTransformer} rejects invalid {@code move_to} relocations
+     * (non-static members, protected JNI targets, or original-name targets when renamed).
+     */
+    @Test
+    public void rejectsIllegalMoveToRelocations() {
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(synthesizeBaseClass());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet moveInstanceField = MappingSet.builder(BytecodeModel.LIB_CLIENT).putField(
+                new MappingSet.FieldMapping("aa", "f", "I", "value", "OtherHolder", "bad", ""))
+                .build();
+        assertThrows(MappingValidationException.class,
+                () -> new MappingRemapperTransformer(moveInstanceField).transform(model.copy(),
+                        TransformContext.defaults()));
+
+        MappingSet moveInstanceMethod = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putMethod(new MappingSet.MethodMapping("aa", "m", "(I)I", "compute", "OtherHolder",
+                        Map.of(), "bad", ""))
+                .build();
+        assertThrows(MappingValidationException.class,
+                () -> new MappingRemapperTransformer(moveInstanceMethod).transform(model.copy(),
+                        TransformContext.defaults()));
     }
 
     private static byte[] synthesizeBaseClass() {

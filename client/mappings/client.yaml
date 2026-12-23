@@ -797,6 +797,11 @@ fields:
     name: LOC_DEL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(45, 2) standalone wrapper dispatching ZoneProt.LOC_DEL.
+  ab.o Lgk;:
+    name: LOADED_WORDPACK
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded wordpack.
   ab.p Lcw;:
     name: outBuffer
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -805,6 +810,11 @@ fields:
     name: UPDATE_CLANCHAT_CHANNEL_FULL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(81, -2) sending the full member list for a 592-era clan chat channel.
+  ac.x Lgk;:
+    name: RATING
+    move_to: LocalizedText
+    provenance: 592:crossref/localized-text
+    doc: Minigame/player rating prefix label.
   af.A I:
     name: height
     provenance: 592:crossref/toolkit-opengl
@@ -885,14 +895,34 @@ fields:
     name: frameHeight
     provenance: 592:crossref/window-state
     doc: Inner client-area height of the hosting window or applet container.
+  aq.t Lgk;:
+    name: FRIENDCANTADDSELF
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend list self-addition error message.
   ar.y Lfs;:
     name: JS5_DEFAULTS
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 28: client default settings (skybox textures, ID tables)."
+  au.V Lgk;:
+    name: EXAMINE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Examine action label.
+  av.D Lgk;:
+    name: LOADING_CONFIG
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for config archive.
   ba.A Lfs;:
     name: JS5_MATERIALS
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 26: material definitions table."
+  ba.D Lgk;:
+    name: ALLOCATED_MEMORY
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for allocated memory.
   ba.z Lbg;:
     name: VARP_SMALL
     provenance: nxt:protocol/ServerProt
@@ -953,6 +983,11 @@ fields:
     name: size
     provenance: nxt:protocol/ServerProt
     doc: Fixed payload length, -1 for u8 var-byte, or -2 for u16 var-short.
+  bm.q Lgk;:
+    name: CONNECTING_UPDATE_SERVER
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text while connecting to JS5 update server.
   bo.e Lbf;:
     name: LOC_ANIM
     provenance: nxt:protocol/ZoneProt
@@ -961,10 +996,20 @@ fields:
     name: PROJANIM_SPECIFIC
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(11, 18) spawning a half-tile projectile anchored to source and target entities.
+  bs.p Lgk;:
+    name: DISCARD
+    move_to: LocalizedText
+    provenance: 592:crossref/localized-text
+    doc: Item Discard action label.
   bv.M Lbg;:
     name: MESSAGE_QUICKCHAT_PRIVATE_ECHO
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(69, -1) echoing an outgoing quickchat private message.
+  bw.k Lgk;:
+    name: LOADED_TEXTURES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded textures.
   bw.l Lsl;:
     name: IF_BUTTON5
     provenance: nxt:protocol/ClientProt
@@ -973,6 +1018,16 @@ fields:
     name: MESSAGE_GAME
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(26, -1) delivering a typed game or chat message to the chatbox.
+  bw.w Lgk;:
+    name: CHATCOL_PURPLE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix purple.
+  c.a Lgk;:
+    name: LOADED_CORE_FONTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded core fonts.
   c.d Lbg;:
     name: REBUILD_REGION
     provenance: nxt:protocol/ServerProt
@@ -997,6 +1052,11 @@ fields:
     name: JS5_MAPS
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 5: map-square terrain (m/um) and XTEA-encrypted location (l/ul) files."
+  ch.g Lgk;:
+    name: LOADING_DEFAULTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for defaults archive.
   client.fb Lsp;:
     name: WTRC
     provenance: nxt:libs/constants/ModeWhere
@@ -1009,10 +1069,20 @@ fields:
     name: OBJ_REVEAL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(99, 7) standalone wrapper dispatching ZoneProt.OBJ_REVEAL.
+  ct.d Lgk;:
+    name: LOADING_WORDPACK
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for wordpack archive.
   ct.f I:
     name: baseListId
     provenance: 592:crossref/toolkit-opengl
     doc: Base OpenGL display list handle allocated by glGenLists.
+  cu.n Lgk;:
+    name: LOADED_CLIENT_VARS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded client variable data.
   cw.Cb Ldp;:
     name: isaac
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -1125,6 +1195,11 @@ fields:
     name: fogEnabled
     provenance: 592:crossref/client-options
     doc: Whether distance fog is enabled.
+  dk.i Lgk;:
+    name: MOREOPTIONS
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu collapsed more-options suffix.
   dm.o Lbg;:
     name: NPC_INFO
     provenance: nxt:protocol/ServerProt
@@ -1161,6 +1236,16 @@ fields:
     name: JS5_CONFIG
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 2: general config groups (flu, idk, flo, inv, param, varp, varc, struct, bas, cursor, msi, quest, mel)."
+  dr.s Lgk;:
+    name: UNABLE_TO_FIND
+    move_to: LocalizedText
+    provenance: 592:crossref/localized-text
+    doc: Player lookup failure prefix.
+  dw.H Lgk;:
+    name: ATTACK
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Attack action label.
   e.h Lbg;:
     name: IF_SETTEXT
     provenance: nxt:protocol/ServerProt
@@ -1205,10 +1290,30 @@ fields:
     name: cacheDataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Shared main_file_cache.dat2 BufferedRandomAccessFile singleton.
+  eo.j Lgk;:
+    name: LOADING_INTERFACE_SCRIPTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for CS2 interface scripts.
   eo.n Lnj;:
     name: js5MasterIndex
     provenance: nxt:libs/js5/Js5MasterIndex
     doc: Global Js5MasterIndex singleton managing archive providers.
+  eq.I Lgk;:
+    name: CHECKING_UPDATES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix while checking for JS5 updates.
+  eq.L Lgk;:
+    name: LOADINGDOTDOTDOT
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Short Loading ellipsis prompt.
+  eu.b Lgk;:
+    name: CHATEFFECT_WAVE2
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat effect prefix wave2.
   ev.L Lsl;:
     name: OPLOC1
     provenance: nxt:protocol/ClientProt
@@ -1409,6 +1514,11 @@ fields:
     name: UPDATE_ZONE_PARTIAL_FOLLOWS
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(28, 3) setting the active 8x8 zone origin for subsequent partial zone packets.
+  fg.d Lgk;:
+    name: ALLOCATING_MEMORY
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text while allocating memory.
   fj.u Lsl;:
     name: OPLOC6
     provenance: nxt:protocol/ClientProt
@@ -1421,6 +1531,11 @@ fields:
     name: UPDATE_INV_PARTIAL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(32, -2) applying incremental slot updates to an item container.
+  fp.g Lgk;:
+    name: CHATCOL_GLOW2
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix glow2.
   fs.F Loi;:
     name: provider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
@@ -1445,6 +1560,11 @@ fields:
     name: discardPacked
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Whether packed group buffers are discarded immediately after unpacking.
+  ft.J Lgk;:
+    name: LOADED_WORLDLIST
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded world list data.
   gb.a I:
     name: flags
     provenance: nxt:jag::game::GWCWorld
@@ -1465,10 +1585,34 @@ fields:
     name: gameSocket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Active BufferedSocket connected to the game/login/world-list server.
+  gi.g Lgk;:
+    name: SKILL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Player skill tooltip prefix.
+  gk.b [Ljava/lang/String;:
+    name: translations
+    provenance: nxt:jag::game::LocalisedText
+    doc: "Four-element translation table indexed by language ID (0 EN, 1 DE, 2 FR, 3 PT)."
+  gm.F Lgk;:
+    name: LOADED_CONFIG
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded config.
   gq.a Lbf;:
     name: OBJ_ADD
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(10, 5) adding a ground item stack to the active zone.
+  gt.o Lgk;:
+    name: CANCEL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Cancel action label.
+  gv.C Lgk;:
+    name: FRIENDLOGIN
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend login chat notification suffix.
   hc.C I:
     name: canvasWidth
     provenance: 592:crossref/window-state
@@ -1481,6 +1625,11 @@ fields:
     name: LOC_ADD_CHANGE
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(12, 4) placing or replacing a scenery loc in the active zone.
+  hh.e Lgk;:
+    name: MINISEPERATOR
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Colon separator label.
   hh.g Lbg;:
     name: UPDATE_STOCKMARKET_SLOT
     provenance: nxt:protocol/ServerProt
@@ -1489,6 +1638,16 @@ fields:
     name: inBuffer
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Global inbound game/login IsaacPacket buffer.
+  hi.C Lgk;:
+    name: CHATCOL_FLASH3
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix flash3.
+  hi.D Lgk;:
+    name: TAKE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Ground item context menu Take action label.
   ho.f Lbf;:
     name: SOUND_AREA
     provenance: nxt:protocol/ZoneProt
@@ -1533,10 +1692,40 @@ fields:
     name: CHECK_WORLD_SUITABILITY
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(24, -1) requesting an auto-selected world ID redirect (status 101 + u16 worldId).
+  hp.Z Lgk;:
+    name: CHATCOL_GREEN
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix green.
+  hp.ab Lgk;:
+    name: CREATED_GAMEWORLD
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for created gameworld.
+  hq.d Lgk;:
+    name: PLEASEWAIT
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Please wait prompt.
   hq.e Lfs;:
     name: JS5_QUICKCHAT_GLOBAL
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 25: global quickchat categories and phrases."
+  hu.e Lgk;:
+    name: CHATCOL_CYAN
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix cyan.
+  hu.h Lgk;:
+    name: CHATEFFECT_SCROLL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat effect prefix scroll.
+  ib.i Lgk;:
+    name: LOADING_CORE_FONTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for core fonts.
   ic.b I:
     name: width
     provenance: 592:crossref/display-mode
@@ -1565,6 +1754,11 @@ fields:
     name: UPDATE_REBOOT_TIMER
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(92, 2) setting the server-shutdown countdown timer.
+  im.B Lgk;:
+    name: ATTEMPT_TO_REESTABLISH
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Reconnect overlay status prompt.
   im.E I:
     name: size
     provenance: 592:crossref/toolkit-opengl
@@ -1581,6 +1775,11 @@ fields:
     name: rboId
     provenance: 592:crossref/toolkit-opengl
     doc: OpenGL renderbuffer object handle allocated by glGenRenderbuffersEXT.
+  ip.lc Lgk;:
+    name: LOADING_TEXTURES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for textures.
   iq.b Lbg;:
     name: MESSAGE_PRIVATE
     provenance: nxt:protocol/ServerProt
@@ -1601,6 +1800,11 @@ fields:
     name: data
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Backing byte array holding Packet wire bytes.
+  j.p Lgk;:
+    name: MILLION_SHORT
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Compact item-icon million stack suffix.
   ja.c Lbf;:
     name: TEXT_COORD
     provenance: nxt:protocol/ZoneProt
@@ -1641,6 +1845,11 @@ fields:
     name: decodeTree
     provenance: nxt:jag::game::Huffman
     doc: Binary decoding trie where negative entries encode bitwise-inverted byte symbols.
+  ji.h Lgk;:
+    name: THOUSAND_SHORT
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Compact item-icon thousand stack suffix.
   ji.l [B:
     name: bitLengths
     provenance: nxt:jag::game::Huffman
@@ -1649,6 +1858,11 @@ fields:
     name: URL_OPEN
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(16, -1) opening an ISAAC-encrypted URL via SignLink.
+  jj.f Lgk;:
+    name: IGNORELISTDUPE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Duplicate ignore list entry error suffix.
   jk.c I:
     name: id
     provenance: nxt:libs/constants/ModeGame
@@ -1661,6 +1875,16 @@ fields:
     name: name
     provenance: nxt:libs/constants/ModeGame
     doc: Lowercase game identifier string (e.g. runescape).
+  jm.H Lgk;:
+    name: WALKHERE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Walk here action label.
+  jn.c Lgk;:
+    name: CHATCOL_GLOW1
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix glow1.
   jr.I Lbg;:
     name: REBUILD_NORMAL
     provenance: nxt:protocol/ServerProt
@@ -1733,10 +1957,20 @@ fields:
     name: OBJ_DEL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(43, 3) standalone wrapper dispatching ZoneProt.OBJ_DEL.
+  kq.f Lgk;:
+    name: THOUSAND
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Expanded item stack thousand suffix.
   ku.m Lsp;:
     name: WTQA
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(2) QA staging environment.
+  kv.P Lgk;:
+    name: FACEHERE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Face here action label.
   lf.G Lst;:
     name: cache
     provenance: nxt:libs/js5/Js5DiskCache
@@ -1749,6 +1983,11 @@ fields:
     name: type
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Disk operation type (1 synchronous read, 2 async write, 3 async read).
+  lh.Ic Lgk;:
+    name: SELF
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Self-target label.
   lh.sd Lbg;:
     name: RUNCLIENTSCRIPT
     provenance: nxt:protocol/ServerProt
@@ -1845,10 +2084,20 @@ fields:
     name: readBuffer
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Read-ahead byte buffer servicing sequential reads.
+  ls.c Lgk;:
+    name: REMOVEFRIEND2
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend list conflict removal suffix.
   lt.h Lbg;:
     name: UPDATE_FRIENDLIST
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(2, -2) updating entries on the player's friends list.
+  lu.D Lgk;:
+    name: CHATCOL_GLOW3
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix glow3.
   lv.B Lvl;:
     name: diskCache
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
@@ -1933,10 +2182,25 @@ fields:
     name: loginState
     provenance: 592:crossref/login
     doc: World login handshake state machine step (0..12).
+  md.b Lgk;:
+    name: LOADING_SPRITES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for sprites.
   md.e Lal;:
     name: js5Socket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Transient BufferedSocket performing the JS5 service-15 handshake.
+  mg.h Lgk;:
+    name: STARTING_3D_LIBRARY
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text while starting 3D toolkit.
+  mg.j Lgk;:
+    name: CHATEFFECT_WAVE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat effect prefix wave.
   mj.P Lbg;:
     name: MAP_ANIM
     provenance: nxt:protocol/ServerProt
@@ -1969,6 +2233,11 @@ fields:
     name: IF_OPENTOP
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(102, 5) switching the top-level root interface (e.g. 548 fixed or 746 resizable).
+  mu.f Lgk;:
+    name: REMOVEFRIEND1
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend list conflict removal prefix.
   mu.t Lfs;:
     name: JS5_INTERFACES
     provenance: nxt:jag::Js5Archive
@@ -1985,6 +2254,11 @@ fields:
     name: SET_MAP_FLAG
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(84, 2) placing or clearing the minimap destination flag coordinates.
+  nf.v Lgk;:
+    name: LOADED_WORLDMAP
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded world map.
   nj.d Lvl;:
     name: diskCache
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -2009,6 +2283,16 @@ fields:
     name: EVENT_MOUSE_MOVE
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(42, -1) reporting compressed mouse cursor movement samples.
+  nm.s Lgk;:
+    name: RUNESCAPE_LOADING
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: RuneScape boot loading banner.
+  np.H Lgk;:
+    name: LOADING_WORLDMAP
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for world map.
   ns.v Lbg;:
     name: CAM_SHAKE
     provenance: nxt:protocol/ServerProt
@@ -2029,6 +2313,11 @@ fields:
     name: CLIENT_SETVARC_SMALL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(12, 5) updating a client-side integer variable (varc) with a 1-byte value.
+  od.F Lgk;:
+    name: LOADING_WORLDLIST
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text while loading world list data.
   oh.b Lfs;:
     name: JS5_MIDI_JINGLES
     provenance: 592:crossref/js5-archives
@@ -2049,10 +2338,20 @@ fields:
     name: JS5_SPRITES
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 8: indexed 2D sprites and bitmap glyph sheets."
+  os.n Lgk;:
+    name: FRIENDLISTDUPE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Duplicate friend list entry error suffix.
   os.o Lbf;:
     name: MAP_PROJANIM
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(0, 15) spawning a tile-aligned projectile animation.
+  ou.l Lgk;:
+    name: OPENED_TITLE_SCREEN
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for opened title screen.
   ou.n I:
     name: loginResponse
     provenance: 592:crossref/login
@@ -2093,6 +2392,11 @@ fields:
     name: errors
     provenance: 592:crossref/reflection-check
     doc: Per-entry lookup or invocation error codes.
+  pb.e Lgk;:
+    name: CHATEFFECT_SLIDE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat effect prefix slide.
   pd.j Lbg;:
     name: currentServerProt
     provenance: nxt:protocol/ServerProt
@@ -2121,6 +2425,11 @@ fields:
     name: rsaModulus
     provenance: 592:protocol/rsa
     doc: RSA public modulus used to encrypt revision 592 login payloads.
+  pn.i Lgk;:
+    name: PREPARED_SOUND_ENGINE
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for prepared sound engine.
   pn.l Lbf;:
     name: MAP_PROJANIM_HALFSQ
     provenance: nxt:protocol/ZoneProt
@@ -2149,10 +2458,20 @@ fields:
     name: STELLARDAWN
     provenance: nxt:libs/constants/ModeGame
     doc: ModeGame(1, "stellardawn").
+  q.r Lgk;:
+    name: CHATCOL_YELLOW
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix yellow.
   qb.A Lbg;:
     name: IF_SETHIDE
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(41, 7) toggling the hidden visibility state of an interface Component.
+  qb.q Lgk;:
+    name: LEVEL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Combat level tooltip prefix.
   qb.z Ljava/awt/Frame;:
     name: fullscreenFrame
     provenance: 592:crossref/window-state
@@ -2161,6 +2480,11 @@ fields:
     name: js5Host
     provenance: 592:crossref/network
     doc: Active hostname used for JS5 and game world TCP connections.
+  qc.h Lgk;:
+    name: CONNECTED_UPDATE_SERVER
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text after connecting to JS5 update server.
   qf.I Lsl;:
     name: OPNPC6
     provenance: nxt:protocol/ClientProt
@@ -2205,10 +2529,20 @@ fields:
     name: LOC_ANIM
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(49, 4) standalone wrapper dispatching ZoneProt.LOC_ANIM.
+  rb.i Lgk;:
+    name: LOADED_UPDATE_LIST
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded JS5 update list.
   re.N Lsl;:
     name: OPPLAYERT
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(34, 11) using a targeted spell or item on a player.
+  rf.c Lgk;:
+    name: IGNORECANTADDSELF
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Ignore list self-addition error message.
   rk.D Lbg;:
     name: LOC_ANIM_SPECIFIC
     provenance: nxt:protocol/ServerProt
@@ -2297,6 +2631,16 @@ fields:
     name: IF_MOVESUB
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(106, 10) relocating a mounted SubInterface between component slots.
+  sj.b Lgk;:
+    name: LOADED_TITLE_SCREEN
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded title screen.
+  sj.e Lgk;:
+    name: LOADING_TITLE_SCREEN
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for title screen.
   sl.c I:
     name: opcode
     provenance: nxt:protocol/ClientProt
@@ -2305,10 +2649,25 @@ fields:
     name: JS5_CONFIG_BILLBOARD
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 29: particle billboard definitions."
+  so.a Lgk;:
+    name: REMOVEIGNORE1
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Ignore list conflict removal prefix.
   sp.a I:
     name: id
     provenance: nxt:libs/constants/ModeWhere
     doc: Numeric ModeWhere environment ID.
+  sr.l Lgk;:
+    name: FRIENDLOGOUT
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend logout chat notification suffix.
+  ss.J Lgk;:
+    name: STARTED_3D_LIBRARY
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text after starting 3D toolkit.
   st.a Llq;:
     name: dataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -2329,6 +2688,21 @@ fields:
     name: archive
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Numeric JS5 archive ID (0..29 or 255 for the index store).
+  st.l Lgk;:
+    name: LOADING_INTERFACES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for interfaces.
+  su.m Lgk;:
+    name: DROP
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Inventory item Drop action label.
+  su.o Lgk;:
+    name: STELLARDAWN_LOADING
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Stellar Dawn boot loading banner.
   t.m Lbg;:
     name: UPDATE_STAT
     provenance: nxt:protocol/ServerProt
@@ -2337,14 +2711,29 @@ fields:
     name: programId
     provenance: 592:crossref/toolkit-opengl
     doc: OpenGL ARB vertex or fragment assembly program handle.
+  td.d Lgk;:
+    name: LOADED_INTERFACES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded interfaces.
   tf.a Lfs;:
     name: JS5_CONFIG_NPC
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 18: NpcType definitions."
+  tk.a Lgk;:
+    name: CHATEFFECT_SHAKE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat effect prefix shake.
   tl.w Lvl;:
     name: js5DiskCache
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Global Js5DiskCache background disk I/O worker singleton.
+  tm.p Lgk;:
+    name: FRIENDLIST_FULL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Friend list capacity error message.
   tn.h Lsl;:
     name: IF_BUTTON2
     provenance: nxt:protocol/ClientProt
@@ -2357,10 +2746,25 @@ fields:
     name: UPDATE_INV_FULL
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(11, -2) replacing all slots of an item container.
+  tr.c Lgk;:
+    name: LOADED_SPRITES
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded sprites.
+  tr.d Lgk;:
+    name: CHOOSEOPTION
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Context menu Choose Option header.
   tr.f Lfs;:
     name: JS5_CONFIG_OBJ
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 19: ObjType item definitions."
+  ts.r Lgk;:
+    name: LOADING_ADDITIONAL_FONTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status prefix for additional fonts.
   tt.v Ljk;:
     name: modeGame
     provenance: nxt:libs/constants/ModeGame
@@ -2373,6 +2777,11 @@ fields:
     name: JS5_ANIMS
     provenance: nxt:jag::Js5Archive
     doc: "JS5 archive 0: animation frame sequences."
+  ua.r Lgk;:
+    name: MEMBERS_OBJECT
+    move_to: LocalizedText
+    provenance: 592:crossref/localized-text
+    doc: Members-only item label.
   ud.c [I:
     name: buckets
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
@@ -2381,6 +2790,11 @@ fields:
     name: RESET_ANIMS
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(109, 0) resetting active animations across all player and NPC entities.
+  ud.f Lgk;:
+    name: LOADED_INTERFACE_SCRIPTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded CS2 interface scripts.
   uf.e Lsl;:
     name: IF_BUTTON9
     provenance: nxt:protocol/ClientProt
@@ -2405,18 +2819,43 @@ fields:
     name: UPDATE_RUNWEIGHT
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(96, 2) updating the local player carried weight in kilograms.
+  uo.d Lgk;:
+    name: CHATCOL_FLASH2
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix flash2.
   up.b Lbg;:
     name: MESSAGE_PRIVATE_ECHO
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(3, -1) echoing an outgoing Huffman-compressed private message.
+  up.e Lgk;:
+    name: LOADED_DEFAULTS
+    move_to: LocalizedText
+    provenance: 592:crossref/loading
+    doc: Loading status text for loaded defaults.
+  up.f Lgk;:
+    name: CHATCOL_RED
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix red.
   uq.f Lbf;:
     name: OBJ_REVEAL
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(1, 7) revealing a ground item stack to players other than its owner.
+  ut.B Lgk;:
+    name: CONTINUE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Dialog Continue prompt.
   uu.Yc Lsl;:
     name: IF_BUTTON10
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(70, 8) for interface component option 10 clicks.
+  v.e Lgk;:
+    name: CHATCOL_WHITE
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix white.
   va.m I:
     name: ping
     provenance: 592:crossref/network
@@ -2441,6 +2880,11 @@ fields:
     name: IF_SETEVENTS
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(75, 14) assigning server-active event masks over a component slot range.
+  vh.f Lgk;:
+    name: REMOVEIGNORE2
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Ignore list conflict removal suffix.
   vh.j Lbg;:
     name: MESSAGE_PUBLIC
     provenance: nxt:protocol/ServerProt
@@ -2585,6 +3029,11 @@ fields:
     name: activeFramebuffer
     provenance: 592:crossref/toolkit-opengl
     doc: Entry GlFramebuffer bound at the start of a post-processed frame (msaaFramebuffer or resolveFramebuffer).
+  wb.h Lgk;:
+    name: IGNORELIST_FULL
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Ignore list capacity error message.
   wb.m Lml;:
     name: msaaFramebuffer
     provenance: 592:crossref/toolkit-opengl
@@ -2593,18 +3042,38 @@ fields:
     name: resolveFramebuffer
     provenance: 592:crossref/toolkit-opengl
     doc: Single-sample GlFramebuffer holding resolved scene textures for post-processing.
+  wd.i Lgk;:
+    name: LOADING
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Loading overlay prompt.
   wi.o Lbg;:
     name: UPDATE_CLANCHAT_CHANNEL_SINGLEUSER
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(101, -1) updating or removing a single member in a 592-era clan chat channel.
+  wj.i Lgk;:
+    name: CONNECTION_LOST
+    move_to: LocalizedText
+    provenance: 592:crossref/localized-text
+    doc: Connection lost overlay header.
   wl.f J:
     name: shaderHandle
     provenance: 592:crossref/toolkit-opengl
     doc: Native GLhandleARB compiled shader object handle.
+  wt.n Lgk;:
+    name: MILLION
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Expanded item stack million suffix.
   wv.A I:
     name: currentPacketSize
     provenance: nxt:protocol/ServerProt
     doc: Decoded payload byte length of currentServerProt.
+  wv.B Lgk;:
+    name: CHATCOL_FLASH1
+    move_to: LocalizedText
+    provenance: nxt:jag::game::LocalisedText
+    doc: Chat color prefix flash1.
   ya.r Lsl;:
     name: OPLOC3
     provenance: nxt:protocol/ClientProt
@@ -2902,6 +3371,10 @@ methods:
     name: isPvp
     provenance: nxt:jag::game::GWCWorld
     doc: Returns whether this world is a PvP world (flags bit 2).
+  gk.a (ZI)Ljava/lang/String;:
+    name: get
+    provenance: nxt:jag::game::LocalisedText
+    doc: Returns the localized message string for the requested language ID.
   hk.a (FB)V:
     name: pFloat
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -3178,6 +3651,11 @@ methods:
     name: decompress
     provenance: nxt:jag::game::Huffman
     doc: Decompresses Huffman-coded bytes into the destination buffer and returns consumed input length.
+  jk.a (Lcw;II)V:
+    name: decodePlayerInfo
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Decodes an inbound PLAYER_INFO (opcode 97) GPI packet frame.
   kf.c (I)Lak;:
     name: getLocation
     provenance: nxt:jag::game::GWCWorld

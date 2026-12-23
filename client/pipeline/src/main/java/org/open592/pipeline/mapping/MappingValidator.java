@@ -226,13 +226,15 @@ public final class MappingValidator {
             }
         }
 
-        validateFields(library, mappings, violations);
-        validateMethods(library, mappings, violations);
+        validateFields(library, mappings, effectiveClassNames, violations);
+        validateMethods(library, mappings, effectiveClassNames, violations);
         validatePackageMoves(library, effectiveClassNames, violations, wideningTargets);
     }
 
-    private void validateFields(Library library, MappingSet mappings, List<String> violations) {
+    private void validateFields(Library library, MappingSet mappings,
+            Map<String, String> effectiveClassNames, List<String> violations) {
         String libName = library.name();
+        Map<String, String> mappedToOriginalClass = invertClassMap(effectiveClassNames);
         Map<String, Set<String>> targetFieldsByOwner = new HashMap<>();
 
         for (MappingSet.FieldMapping mapping : mappings.fields().values()) {
@@ -261,24 +263,77 @@ public final class MappingValidator {
                 continue;
             }
             boolean isRename = !mapping.originalName().equals(mapping.mappedName());
-            if (isRename && this.abiGuard.isProtectedField(libName, mapping.originalOwner(),
-                    mapping.originalName(), mapping.originalDescriptor())) {
+            if ((isRename || mapping.isRelocated())
+                    && this.abiGuard.isProtectedField(libName, mapping.originalOwner(),
+                            mapping.originalName(), mapping.originalDescriptor())) {
                 violations.add(libName + "!" + mapping.key()
-                        + ": protected JNI handle field cannot be renamed.");
+                        + ": protected JNI handle field cannot be renamed or relocated.");
             }
-            Set<String> seenNames = targetFieldsByOwner.computeIfAbsent(mapping.originalOwner(),
+
+            String effectiveOwner = mapping.effectiveMappedOwner(mappings);
+            if (mapping.isRelocated()) {
+                if ((field.access & Opcodes.ACC_STATIC) == 0) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": only static fields may specify move_to.");
+                    continue;
+                }
+                if (MappingRepository.SHARED_SIGNLINK_CLASSES.contains(mapping.originalOwner())) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": shared SignLink ABI field cannot be relocated.");
+                    continue;
+                }
+                if (!validateRelocationTarget(libName, mapping.key(), mapping.targetOwner(),
+                        effectiveClassNames, mappedToOriginalClass, violations)) {
+                    continue;
+                }
+                if (!StaticMemberRelocator.canExtractClinitInitializer(ownerOpt.get().classNode(),
+                        field)) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": field <clinit> initializer is not a supported self-contained"
+                            + " static initializer for move_to.");
+                    continue;
+                }
+            }
+
+            Set<String> seenNames = targetFieldsByOwner.computeIfAbsent(effectiveOwner,
                     ignored -> new HashSet<>());
             if (!seenNames.add(mapping.mappedName())) {
-                violations.add(libName + "!" + mapping.originalOwner()
-                        + ": duplicate target field name '" + mapping.mappedName() + "'.");
+                violations.add(libName + "!" + effectiveOwner + ": duplicate target field name '"
+                        + mapping.mappedName() + "'.");
+            }
+        }
+
+        for (MappingSet.FieldMapping mapping : mappings.fields().values()) {
+            if (!mapping.isRelocated()) {
+                continue;
+            }
+            String origTarget = mappedToOriginalClass.get(mapping.targetOwner());
+            if (origTarget == null || !library.contains(origTarget)) {
+                continue;
+            }
+            ClassNode targetClass = library.require(origTarget).classNode();
+            for (FieldNode existing : targetClass.fields) {
+                Optional<MappingSet.FieldMapping> existingMap = mappings.findField(origTarget,
+                        existing.name, existing.desc);
+                if (existingMap.isPresent()) {
+                    continue;
+                }
+                if (mapping.mappedName().equals(existing.name)) {
+                    violations.add(libName + "!" + mapping.key() + ": relocated field name '"
+                            + mapping.mappedName() + "' collides with existing unmapped field on '"
+                            + mapping.targetOwner() + "'.");
+                }
             }
         }
     }
 
-    private void validateMethods(Library library, MappingSet mappings, List<String> violations) {
+    private void validateMethods(Library library, MappingSet mappings,
+            Map<String, String> effectiveClassNames, List<String> violations) {
         String libName = library.name();
+        Map<String, String> mappedToOriginalClass = invertClassMap(effectiveClassNames);
         MethodHierarchy hierarchy = MethodHierarchy.build(library);
         Map<MethodHierarchy.MemberKey, String> partitionTargetName = new HashMap<>();
+        Map<String, Set<String>> targetMethodsByOwner = new HashMap<>();
 
         for (MappingSet.MethodMapping mapping : mappings.methods().values()) {
             Optional<ClassEntry> ownerOpt = library.find(mapping.originalOwner());
@@ -317,6 +372,48 @@ public final class MappingValidator {
                 } else if (!isValidJavaIdentifier(arg.getValue())) {
                     violations.add(libName + "!" + mapping.key() + ": invalid Java parameter name '"
                             + arg.getValue() + "'.");
+                }
+            }
+
+            if (mapping.isRelocated()) {
+                if ((method.access & Opcodes.ACC_STATIC) == 0) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": only static methods may specify move_to.");
+                    continue;
+                }
+                if ((method.access & (Opcodes.ACC_NATIVE | Opcodes.ACC_ABSTRACT)) != 0) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": native or abstract methods cannot be relocated.");
+                    continue;
+                }
+                if (PINNED_ENTRY_METHODS.contains(mapping.originalName())) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": pinned entry/lifecycle method cannot be relocated.");
+                    continue;
+                }
+                if (this.abiGuard.isProtectedMethod(libName, mapping.originalOwner(),
+                        mapping.originalName(), mapping.originalDescriptor(), method.access)) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": protected JNI/callback method cannot be relocated.");
+                    continue;
+                }
+                if (MappingRepository.SHARED_SIGNLINK_CLASSES.contains(mapping.originalOwner())) {
+                    violations.add(libName + "!" + mapping.key()
+                            + ": shared SignLink ABI method cannot be relocated.");
+                    continue;
+                }
+                if (!validateRelocationTarget(libName, mapping.key(), mapping.targetOwner(),
+                        effectiveClassNames, mappedToOriginalClass, violations)) {
+                    continue;
+                }
+                String targetSig = mapping.mappedName()
+                        + remapDescriptor(mapping.originalDescriptor(), effectiveClassNames);
+                Set<String> seen = targetMethodsByOwner.computeIfAbsent(mapping.targetOwner(),
+                        ignored -> new HashSet<>());
+                if (!seen.add(targetSig)) {
+                    violations.add(libName + "!" + mapping.targetOwner()
+                            + ": duplicate relocated method signature '" + targetSig + "'.");
+                    continue;
                 }
             }
 
@@ -545,5 +642,73 @@ public final class MappingValidator {
             }
         }
         return null;
+    }
+
+    private boolean validateRelocationTarget(String libName, String memberKey, String targetOwner,
+            Map<String, String> effectiveClassNames, Map<String, String> mappedToOriginalClass,
+            List<String> violations) {
+        if (!isValidInternalClassName(targetOwner)) {
+            violations.add(libName + "!" + memberKey + ": invalid move_to class name '"
+                    + targetOwner + "'.");
+            return false;
+        }
+        if (!packageOf(targetOwner).isEmpty()) {
+            violations.add(libName + "!" + memberKey
+                    + ": move_to target class must reside in the unnamed package (found '"
+                    + targetOwner + "').");
+            return false;
+        }
+        String renamedFromTarget = effectiveClassNames.get(targetOwner);
+        if (renamedFromTarget != null && !renamedFromTarget.equals(targetOwner)) {
+            violations.add(libName + "!" + memberKey + ": move_to target '" + targetOwner
+                    + "' is an original name mapped to '" + renamedFromTarget
+                    + "'; use the mapped target class name instead.");
+            return false;
+        }
+        String origTarget = mappedToOriginalClass.getOrDefault(targetOwner, targetOwner);
+        if (this.abiGuard.isProtectedClass(libName, origTarget)) {
+            violations.add(libName + "!" + memberKey + ": cannot relocate members into protected"
+                    + " JNI class '" + targetOwner + "'.");
+            return false;
+        }
+        if (MappingRepository.SHARED_SIGNLINK_CLASSES.contains(origTarget)) {
+            violations.add(libName + "!" + memberKey + ": cannot relocate members into shared"
+                    + " SignLink ABI class '" + targetOwner + "'.");
+            return false;
+        }
+        return true;
+    }
+
+    private static Map<String, String> invertClassMap(Map<String, String> effectiveClassNames) {
+        Map<String, String> inverted = new HashMap<>();
+        for (Map.Entry<String, String> entry : effectiveClassNames.entrySet()) {
+            inverted.put(entry.getValue(), entry.getKey());
+        }
+        return inverted;
+    }
+
+    static String remapDescriptor(String descriptor, Map<String, String> classMap) {
+        Type type = Type.getType(descriptor);
+        if (type.getSort() == Type.METHOD) {
+            StringBuilder builder = new StringBuilder("(");
+            for (Type arg : type.getArgumentTypes()) {
+                builder.append(remapTypeDescriptor(arg, classMap));
+            }
+            builder.append(')').append(remapTypeDescriptor(type.getReturnType(), classMap));
+            return builder.toString();
+        }
+        return remapTypeDescriptor(type, classMap);
+    }
+
+    private static String remapTypeDescriptor(Type type, Map<String, String> classMap) {
+        if (type.getSort() == Type.ARRAY) {
+            return "[" + remapTypeDescriptor(type.getElementType(), classMap);
+        }
+        if (type.getSort() == Type.OBJECT) {
+            String internal = type.getInternalName();
+            String mapped = classMap.getOrDefault(internal, internal);
+            return "L" + mapped + ";";
+        }
+        return type.getDescriptor();
     }
 }
