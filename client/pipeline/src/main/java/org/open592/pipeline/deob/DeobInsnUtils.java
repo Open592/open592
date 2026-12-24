@@ -1,14 +1,25 @@
 package org.open592.pipeline.deob;
 
+import java.util.HashSet;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
+import java.util.Set;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.AnalyzerException;
+import org.objectweb.asm.tree.analysis.Frame;
+import org.objectweb.asm.tree.analysis.SourceInterpreter;
+import org.objectweb.asm.tree.analysis.SourceValue;
+import org.open592.pipeline.model.ClassEntry;
+import org.open592.pipeline.model.Library;
 
 final class DeobInsnUtils {
 
@@ -120,6 +131,78 @@ final class DeobInsnUtils {
                 yield new LdcInsnNode(value);
             }
         };
+    }
+
+    static boolean isAttached(MethodNode method, AbstractInsnNode insn) {
+        return insn != null && (insn.getPrevious() != null || insn.getNext() != null
+                || insn.equals(method.instructions.getFirst()));
+    }
+
+    static Frame<SourceValue>[] analyzeSources(String ownerInternalName, MethodNode method)
+            throws AnalyzerException {
+        int originalMaxStack = method.maxStack;
+        if (method.maxStack < 32) {
+            method.maxStack = 32;
+        }
+        try {
+            return new Analyzer<>(new SourceInterpreter()).analyze(ownerInternalName, method);
+        } catch (AnalyzerException first) {
+            method.maxStack = Math.max(method.maxStack, 128);
+            return new Analyzer<>(new SourceInterpreter()).analyze(ownerInternalName, method);
+        } finally {
+            method.maxStack = Math.max(originalMaxStack, method.maxStack);
+        }
+    }
+
+    static OptionalLong longConstantValue(AbstractInsnNode insn) {
+        if (insn == null) {
+            return OptionalLong.empty();
+        }
+        return switch (insn.getOpcode()) {
+            case Opcodes.LCONST_0 -> OptionalLong.of(0L);
+            case Opcodes.LCONST_1 -> OptionalLong.of(1L);
+            case Opcodes.LDC -> {
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof Long value) {
+                    yield OptionalLong.of(value);
+                }
+                yield OptionalLong.empty();
+            }
+            default -> OptionalLong.empty();
+        };
+    }
+
+    static AbstractInsnNode pushLongInsn(long value) {
+        if (value == 0L) {
+            return new InsnNode(Opcodes.LCONST_0);
+        }
+        if (value == 1L) {
+            return new InsnNode(Opcodes.LCONST_1);
+        }
+        return new LdcInsnNode(value);
+    }
+
+    static Set<String> collectReflectiveFieldNames(Library library) {
+        Set<String> names = new HashSet<>();
+        for (ClassEntry entry : library.entries()) {
+            for (MethodNode method : entry.classNode().methods) {
+                if (!hasCode(method)) {
+                    continue;
+                }
+                for (AbstractInsnNode insn = method.instructions
+                        .getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof MethodInsnNode call && "java/lang/Class".equals(call.owner)
+                            && ("getField".equals(call.name)
+                                    || "getDeclaredField".equals(call.name))
+                            && "(Ljava/lang/String;)Ljava/lang/reflect/Field;".equals(call.desc)) {
+                        AbstractInsnNode arg = previousReal(call);
+                        if (arg instanceof LdcInsnNode ldc && ldc.cst instanceof String fieldName) {
+                            names.add(fieldName);
+                        }
+                    }
+                }
+            }
+        }
+        return names;
     }
 
     static boolean isUnconditionalTerminator(int opcode) {

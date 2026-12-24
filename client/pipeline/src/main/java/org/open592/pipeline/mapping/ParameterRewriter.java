@@ -320,6 +320,7 @@ public final class ParameterRewriter {
         IdentityHashMap<AbstractInsnNode, Integer> sharedIndexMap = null;
         if (hasAnyDrop) {
             try {
+                caller.maxStack = Math.max(caller.maxStack + 16, 32);
                 sharedFrames = new Analyzer<>(new SourceInterpreter()).analyze(callerOwner, caller);
                 sharedConsumers = countSourceConsumers(caller, sharedFrames);
                 sharedIndexMap = buildInsnIndexMap(caller.instructions);
@@ -485,6 +486,7 @@ public final class ParameterRewriter {
             Set<CallKey> pureStaticHelpers) {
         Frame<SourceValue>[] frames;
         try {
+            caller.maxStack = Math.max(caller.maxStack + 16, 32);
             frames = new Analyzer<>(new SourceInterpreter()).analyze(callerOwner, caller);
         } catch (AnalyzerException ignored) {
             return false;
@@ -709,6 +711,7 @@ public final class ParameterRewriter {
                 caller.instructions.insertBefore(call, insn);
             }
         }
+        caller.maxStack = Math.max(caller.maxStack + 16, 32);
         call.desc = newDesc;
         return true;
     }

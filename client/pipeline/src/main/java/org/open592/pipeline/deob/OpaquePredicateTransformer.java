@@ -16,7 +16,6 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.IincInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.open592.pipeline.model.BytecodeModel;
@@ -79,7 +78,7 @@ public final class OpaquePredicateTransformer implements BytecodeTransformer {
     }
 
     private int transformLibrary(Library library, List<String> modifiedClasses) {
-        Set<String> reflectiveStrings = collectStringLiterals(library);
+        Set<String> reflectiveFields = DeobInsnUtils.collectReflectiveFieldNames(library);
         Map<FieldKey, List<FieldInsnNode>> allPuts = new HashMap<>();
         Map<FieldKey, FieldNode> staticZeroCandidates = new HashMap<>();
         List<ObstructorInit> candidateInits = new ArrayList<>();
@@ -101,7 +100,7 @@ public final class OpaquePredicateTransformer implements BytecodeTransformer {
                 if (field.value instanceof Integer intVal && intVal != 0) {
                     continue;
                 }
-                if (reflectiveStrings.contains(field.name)) {
+                if (reflectiveFields.contains(field.name)) {
                     continue;
                 }
                 staticZeroCandidates.put(new FieldKey(classNode.name, field.name, field.desc),
@@ -502,21 +501,6 @@ public final class OpaquePredicateTransformer implements BytecodeTransformer {
             slots += argType.getSize();
         }
         return slots;
-    }
-
-    private static Set<String> collectStringLiterals(Library library) {
-        Set<String> strings = new HashSet<>();
-        for (ClassEntry entry : library.entries()) {
-            for (MethodNode method : entry.classNode().methods) {
-                for (AbstractInsnNode insn = method.instructions
-                        .getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String literal) {
-                        strings.add(literal);
-                    }
-                }
-            }
-        }
-        return strings;
     }
 
     private static List<AbstractInsnNode> snapshotInstructions(MethodNode method) {

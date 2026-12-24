@@ -1,9 +1,11 @@
 package org.open592.pipeline.deob;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -13,9 +15,13 @@ import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
+import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.ClassEntry;
@@ -25,16 +31,19 @@ import org.open592.pipeline.transform.TransformContext;
 import org.open592.pipeline.transform.TransformResult;
 
 /**
- * Reverses Jagex/ZKM expression-operand and class-member reordering obfuscations without changing
- * observable semantics or evaluation order:
+ * Reverses Jagex/ZKM expression-operand, ternary-branch, and class-member reordering obfuscations
+ * without changing observable semantics or evaluation order:
  * <ol>
- * <li>Normalizes double-negation subtractions ({@code a - (-b) -> a + b}) and negative-constant
- * additions/subtractions ({@code a + (-C) -> a - C}, {@code a - (-C) -> a + C}).</li>
- * <li>Moves pure integer constants from the left-hand side to the right-hand side of commutative
- * integer operations ({@code IADD}, {@code IMUL}, {@code IAND}, {@code IOR}, {@code IXOR}) and
- * integer comparison jumps ({@code IF_ICMP*}).</li>
+ * <li>Normalizes double-negation subtractions ({@code a - (-b) -> a + b}), negative-RHS additions
+ * ({@code a + (-b) -> a - b}), negative-LHS additions ({@code (-a) + b -> b - a} when operands
+ * safely commute), and negative-constant additions/subtractions across {@code int}, {@code long},
+ * {@code float}, and {@code double} ({@code a - -500L -> a + 500L}).</li>
+ * <li>Moves pure {@code int} and {@code long} constants from the left-hand side to the right-hand
+ * side of commutative operations ({@code +}, {@code *}, {@code &}, {@code |}, {@code ^}) and
+ * comparisons ({@code IF_ICMP*}, {@code LCMP}, and {@code null == x -> x == null}).</li>
  * <li>Normalizes reversed loop-bound comparisons where a pure field/array-length read appears on
  * the left of an {@code ILOAD} local ({@code arr.length > i -> i < arr.length}).</li>
+ * <li>Normalizes inverted boolean/equality ternaries ({@code !flag ? 0 : 1 -> flag ? 1 : 0}).</li>
  * <li>Groups static fields before instance fields (preserving relative order within each group so
  * {@code <clinit>} initialization order is unchanged) and orders {@code <clinit>} and {@code
  * <init>} constructors before methods.</li>
@@ -45,7 +54,7 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
     /** Stable identifier for this transformer. */
     public static final String ID = "deob.expression-order";
 
-    private static final int MAX_METHOD_PASSES = 6;
+    private static final int MAX_METHOD_PASSES = 8;
 
     /** Creates a new expression and member order normalization transformer. */
     public ExpressionOrderTransformer() {
@@ -60,8 +69,8 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
     /** {@inheritDoc} */
     @Override
     public String description() {
-        return "Normalizes swapped arithmetic/comparison operands, double negations, and class"
-                + " member ordering.";
+        return "Normalizes swapped arithmetic/comparison operands, negated additions, inverted"
+                + " ternaries, and class member ordering.";
     }
 
     /** {@inheritDoc} */
@@ -95,12 +104,15 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
     }
 
     private static int normalizeMethod(MethodNode method) {
+        RedundantGotoTransformer.removeUnreferencedLabels(method);
         int total = 0;
         for (int pass = 0; pass < MAX_METHOD_PASSES; pass++) {
             int passHits = 0;
             passHits += normalizeCommutativeConstLhs(method);
             passHits += normalizeNegationAndNegativeConsts(method);
+            passHits += normalizeNegatedLhsAddition(method);
             passHits += normalizeComparisons(method);
+            passHits += normalizeInvertedTernaries(method);
             total += passHits;
             if (passHits == 0) {
                 break;
@@ -113,45 +125,123 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         int hits = 0;
         List<AbstractInsnNode> snapshot = snapshot(method);
         for (AbstractInsnNode insn : snapshot) {
-            if (!isAttached(method, insn)) {
+            if (!DeobInsnUtils.isAttached(method, insn)) {
                 continue;
             }
             int op = insn.getOpcode();
-            if (op == Opcodes.ISUB || op == Opcodes.LSUB || op == Opcodes.IADD
-                    || op == Opcodes.LADD) {
+            if (op == Opcodes.ISUB || op == Opcodes.LSUB || op == Opcodes.IADD || op == Opcodes.LADD
+                    || op == Opcodes.FADD || op == Opcodes.FSUB || op == Opcodes.DADD
+                    || op == Opcodes.DSUB) {
                 AbstractInsnNode prev = DeobInsnUtils.previousReal(insn);
-                int expectedNeg = (op == Opcodes.ISUB || op == Opcodes.IADD)
-                        ? Opcodes.INEG
-                        : Opcodes.LNEG;
+                int expectedNeg = negOpcodeFor(op);
                 if (prev != null && prev.getOpcode() == expectedNeg
                         && !DeobInsnUtils.hasLabelBetween(prev, insn)) {
-                    int replacementOp = switch (op) {
-                        case Opcodes.ISUB -> Opcodes.IADD;
-                        case Opcodes.LSUB -> Opcodes.LADD;
-                        case Opcodes.IADD -> Opcodes.ISUB;
-                        default -> Opcodes.LSUB;
-                    };
                     method.instructions.remove(prev);
-                    method.instructions.set(insn, new InsnNode(replacementOp));
+                    method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
                     hits++;
                     continue;
                 }
             }
-            if (op == Opcodes.IADD || op == Opcodes.ISUB) {
-                AbstractInsnNode prev = DeobInsnUtils.previousReal(insn);
-                if (prev != null && !DeobInsnUtils.hasLabelBetween(prev, insn)) {
+            AbstractInsnNode prev = DeobInsnUtils.previousReal(insn);
+            if (prev == null || DeobInsnUtils.hasLabelBetween(prev, insn)) {
+                continue;
+            }
+            switch (op) {
+                case Opcodes.IADD, Opcodes.ISUB -> {
                     OptionalInt valOpt = DeobInsnUtils.intConstantValue(prev);
                     if (valOpt.isPresent()) {
                         int val = valOpt.getAsInt();
                         if (val < 0 && val != Integer.MIN_VALUE) {
                             method.instructions.set(prev, DeobInsnUtils.pushIntInsn(-val));
-                            method.instructions.set(insn,
-                                    new InsnNode(op == Opcodes.IADD ? Opcodes.ISUB : Opcodes.IADD));
+                            method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
                             hits++;
                         }
                     }
                 }
+                case Opcodes.LADD, Opcodes.LSUB -> {
+                    OptionalLong valOpt = DeobInsnUtils.longConstantValue(prev);
+                    if (valOpt.isPresent()) {
+                        long val = valOpt.getAsLong();
+                        if (val < 0L && val != Long.MIN_VALUE) {
+                            method.instructions.set(prev, DeobInsnUtils.pushLongInsn(-val));
+                            method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+                            hits++;
+                        }
+                    }
+                }
+                case Opcodes.FADD, Opcodes.FSUB -> {
+                    if (prev instanceof LdcInsnNode ldc && ldc.cst instanceof Float f
+                            && Float.isFinite(f) && f < 0.0F) {
+                        method.instructions.set(prev, pushFloatInsn(-f));
+                        method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+                        hits++;
+                    }
+                }
+                case Opcodes.DADD, Opcodes.DSUB -> {
+                    if (prev instanceof LdcInsnNode ldc && ldc.cst instanceof Double d
+                            && Double.isFinite(d) && d < 0.0D) {
+                        method.instructions.set(prev, pushDoubleInsn(-d));
+                        method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+                        hits++;
+                    }
+                }
+                default -> {
+                }
             }
+        }
+        return hits;
+    }
+
+    private static int normalizeNegatedLhsAddition(MethodNode method) {
+        int hits = 0;
+        boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
+        List<AbstractInsnNode> snapshot = snapshot(method);
+        for (AbstractInsnNode insn : snapshot) {
+            if (!DeobInsnUtils.isAttached(method, insn)) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            if (op != Opcodes.IADD && op != Opcodes.LADD && op != Opcodes.FADD
+                    && op != Opcodes.DADD) {
+                continue;
+            }
+            List<AbstractInsnNode> rhs = sliceSingleValueBackwards(insn.getPrevious());
+            if (rhs == null || rhs.isEmpty()) {
+                continue;
+            }
+            int expectedNeg = negOpcodeFor(op);
+            if (rhs.get(rhs.size() - 1).getOpcode() == expectedNeg) {
+                continue;
+            }
+            AbstractInsnNode rhsFirst = rhs.get(0);
+            AbstractInsnNode negInsn = DeobInsnUtils.previousReal(rhsFirst);
+            if (negInsn == null || negInsn.getOpcode() != expectedNeg
+                    || DeobInsnUtils.hasLabelBetween(negInsn, rhsFirst)) {
+                continue;
+            }
+            List<AbstractInsnNode> lhsInner = sliceSingleValueBackwards(negInsn.getPrevious());
+            if (lhsInner == null || lhsInner.isEmpty()) {
+                continue;
+            }
+            AbstractInsnNode lhsFirst = lhsInner.get(0);
+            if (DeobInsnUtils.hasLabelBetween(lhsFirst, insn)) {
+                continue;
+            }
+            boolean rhsStrictlyPure = isStrictlyPureSlice(rhs);
+            boolean lhsNonThrowingAndRhsReadOnly = isNonThrowingReadOnlySlice(lhsInner, isStatic)
+                    && isPureReadOnlySlice(rhs);
+            if (!rhsStrictlyPure && !lhsNonThrowingAndRhsReadOnly) {
+                continue;
+            }
+            for (AbstractInsnNode node : rhs) {
+                method.instructions.remove(node);
+            }
+            for (AbstractInsnNode node : rhs) {
+                method.instructions.insertBefore(lhsFirst, node);
+            }
+            method.instructions.remove(negInsn);
+            method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+            hits++;
         }
         return hits;
     }
@@ -160,19 +250,24 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         int hits = 0;
         List<AbstractInsnNode> snapshot = snapshot(method);
         for (AbstractInsnNode insn : snapshot) {
-            if (!isAttached(method, insn)) {
+            if (!DeobInsnUtils.isAttached(method, insn)) {
                 continue;
             }
             int op = insn.getOpcode();
-            if (op != Opcodes.IADD && op != Opcodes.IMUL && op != Opcodes.IAND && op != Opcodes.IOR
-                    && op != Opcodes.IXOR) {
+            boolean isIntComm = op == Opcodes.IADD || op == Opcodes.IMUL || op == Opcodes.IAND
+                    || op == Opcodes.IOR || op == Opcodes.IXOR;
+            boolean isLongComm = op == Opcodes.LADD || op == Opcodes.LMUL || op == Opcodes.LAND
+                    || op == Opcodes.LOR || op == Opcodes.LXOR;
+            if (!isIntComm && !isLongComm) {
                 continue;
             }
             List<AbstractInsnNode> rhs = sliceSingleValueBackwards(insn.getPrevious());
             if (rhs == null || rhs.isEmpty()) {
                 continue;
             }
-            if (rhs.size() == 1 && DeobInsnUtils.intConstantValue(rhs.get(0)).isPresent()) {
+            if (rhs.size() == 1 && (isIntComm
+                    ? DeobInsnUtils.intConstantValue(rhs.get(0)).isPresent()
+                    : DeobInsnUtils.longConstantValue(rhs.get(0)).isPresent())) {
                 continue;
             }
             AbstractInsnNode rhsFirst = rhs.get(0);
@@ -180,7 +275,10 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             if (lhsConst == null || DeobInsnUtils.hasLabelBetween(lhsConst, rhsFirst)) {
                 continue;
             }
-            if (DeobInsnUtils.intConstantValue(lhsConst).isEmpty()) {
+            boolean hasConst = isIntComm
+                    ? DeobInsnUtils.intConstantValue(lhsConst).isPresent()
+                    : DeobInsnUtils.longConstantValue(lhsConst).isPresent();
+            if (!hasConst) {
                 continue;
             }
             method.instructions.remove(lhsConst);
@@ -194,10 +292,51 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         int hits = 0;
         List<AbstractInsnNode> snapshot = snapshot(method);
         for (AbstractInsnNode insn : snapshot) {
-            if (!isAttached(method, insn) || !(insn instanceof JumpInsnNode jump)) {
+            if (!DeobInsnUtils.isAttached(method, insn) || !(insn instanceof JumpInsnNode jump)) {
                 continue;
             }
-            int flipped = flipIcmpOpcode(jump.getOpcode());
+            int op = jump.getOpcode();
+
+            if (op == Opcodes.IF_ACMPEQ || op == Opcodes.IF_ACMPNE) {
+                List<AbstractInsnNode> rhs = sliceSingleValueBackwards(jump.getPrevious());
+                if (rhs != null && !rhs.isEmpty()) {
+                    AbstractInsnNode rhsFirst = rhs.get(0);
+                    AbstractInsnNode beforeRhs = DeobInsnUtils.previousReal(rhsFirst);
+                    if (beforeRhs != null && beforeRhs.getOpcode() == Opcodes.ACONST_NULL
+                            && !DeobInsnUtils.hasLabelBetween(beforeRhs, jump)) {
+                        method.instructions.remove(beforeRhs);
+                        jump.setOpcode(
+                                op == Opcodes.IF_ACMPEQ ? Opcodes.IFNULL : Opcodes.IFNONNULL);
+                        hits++;
+                        continue;
+                    }
+                }
+            }
+
+            int flippedZero = flipZeroOpcode(op);
+            if (flippedZero >= 0) {
+                AbstractInsnNode prev = DeobInsnUtils.previousReal(jump);
+                if (prev != null && prev.getOpcode() == Opcodes.LCMP
+                        && !DeobInsnUtils.hasLabelBetween(prev, jump)) {
+                    List<AbstractInsnNode> rhs = sliceSingleValueBackwards(prev.getPrevious());
+                    if (rhs != null && !rhs.isEmpty() && !(rhs.size() == 1
+                            && DeobInsnUtils.longConstantValue(rhs.get(0)).isPresent())) {
+                        AbstractInsnNode rhsFirst = rhs.get(0);
+                        AbstractInsnNode beforeRhs = DeobInsnUtils.previousReal(rhsFirst);
+                        if (beforeRhs != null
+                                && DeobInsnUtils.longConstantValue(beforeRhs).isPresent()
+                                && !DeobInsnUtils.hasLabelBetween(beforeRhs, prev)) {
+                            method.instructions.remove(beforeRhs);
+                            method.instructions.insertBefore(prev, beforeRhs);
+                            jump.setOpcode(flippedZero);
+                            hits++;
+                            continue;
+                        }
+                    }
+                }
+            }
+
+            int flipped = flipIcmpOpcode(op);
             if (flipped < 0) {
                 continue;
             }
@@ -236,6 +375,195 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             }
         }
         return hits;
+    }
+
+    private static int normalizeInvertedTernaries(MethodNode method) {
+        IdentityHashMap<LabelNode, Integer> labelRefs = countLabelReferences(method);
+        int hits = 0;
+        List<AbstractInsnNode> snapshot = snapshot(method);
+        for (AbstractInsnNode insn : snapshot) {
+            if (!DeobInsnUtils.isAttached(method, insn) || !(insn instanceof JumpInsnNode jump)) {
+                continue;
+            }
+            int op = jump.getOpcode();
+            if (op != Opcodes.IFNE && op != Opcodes.IF_ICMPNE) {
+                continue;
+            }
+            LabelNode targetLabel = jump.label;
+            if (labelRefs.getOrDefault(targetLabel, 0) != 1) {
+                continue;
+            }
+            AbstractInsnNode constA = DeobInsnUtils.nextReal(jump);
+            if (constA == null || hasReferencedLabelBetween(jump, constA, labelRefs)) {
+                continue;
+            }
+            OptionalInt valA = DeobInsnUtils.intConstantValue(constA);
+            if (valA.isEmpty() || valA.getAsInt() != 0) {
+                continue;
+            }
+            AbstractInsnNode afterConstA = DeobInsnUtils.nextReal(constA);
+            AbstractInsnNode endTarget;
+            if (afterConstA instanceof JumpInsnNode gotoInsn && gotoInsn.getOpcode() == Opcodes.GOTO
+                    && !hasReferencedLabelBetween(constA, gotoInsn, labelRefs)) {
+                endTarget = DeobInsnUtils.nextReal(gotoInsn.label);
+            } else {
+                endTarget = afterConstA;
+            }
+            if (endTarget == null) {
+                continue;
+            }
+            AbstractInsnNode constB = DeobInsnUtils.nextReal(targetLabel);
+            if (constB == null) {
+                continue;
+            }
+            OptionalInt valB = DeobInsnUtils.intConstantValue(constB);
+            if (valB.isEmpty() || valB.getAsInt() == 0) {
+                continue;
+            }
+            if (op == Opcodes.IF_ICMPNE && valB.getAsInt() != 1) {
+                continue;
+            }
+            AbstractInsnNode afterConstB = DeobInsnUtils.nextReal(constB);
+            if (afterConstB instanceof JumpInsnNode bGoto && bGoto.getOpcode() == Opcodes.GOTO
+                    && !hasReferencedLabelBetween(constB, bGoto, labelRefs)) {
+                afterConstB = DeobInsnUtils.nextReal(bGoto.label);
+            }
+            if (afterConstB == null || !afterConstB.equals(endTarget)) {
+                continue;
+            }
+
+            jump.setOpcode(op == Opcodes.IFNE ? Opcodes.IFEQ : Opcodes.IF_ICMPEQ);
+            method.instructions.set(constA, DeobInsnUtils.pushIntInsn(valB.getAsInt()));
+            method.instructions.set(constB, DeobInsnUtils.pushIntInsn(valA.getAsInt()));
+            hits++;
+        }
+        return hits;
+    }
+
+    private static IdentityHashMap<LabelNode, Integer> countLabelReferences(MethodNode method) {
+        IdentityHashMap<LabelNode, Integer> counts = new IdentityHashMap<>();
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                .getNext()) {
+            if (insn instanceof JumpInsnNode jump) {
+                counts.merge(jump.label, 1, Integer::sum);
+            } else if (insn instanceof TableSwitchInsnNode ts) {
+                counts.merge(ts.dflt, 1, Integer::sum);
+                for (LabelNode label : ts.labels) {
+                    counts.merge(label, 1, Integer::sum);
+                }
+            } else if (insn instanceof LookupSwitchInsnNode ls) {
+                counts.merge(ls.dflt, 1, Integer::sum);
+                for (LabelNode label : ls.labels) {
+                    counts.merge(label, 1, Integer::sum);
+                }
+            }
+        }
+        for (TryCatchBlockNode tc : method.tryCatchBlocks) {
+            counts.merge(tc.start, 1, Integer::sum);
+            counts.merge(tc.end, 1, Integer::sum);
+            counts.merge(tc.handler, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private static boolean hasReferencedLabelBetween(AbstractInsnNode first,
+            AbstractInsnNode second, IdentityHashMap<LabelNode, Integer> labelRefs) {
+        for (AbstractInsnNode cursor = first.getNext(); cursor != null
+                && !cursor.equals(second); cursor = cursor.getNext()) {
+            if (cursor instanceof LabelNode label && labelRefs.getOrDefault(label, 0) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isStrictlyPureSlice(List<AbstractInsnNode> slice) {
+        for (AbstractInsnNode insn : slice) {
+            int op = insn.getOpcode();
+            switch (op) {
+                case Opcodes.ICONST_M1, Opcodes.ICONST_0, Opcodes.ICONST_1, Opcodes.ICONST_2,
+                        Opcodes.ICONST_3, Opcodes.ICONST_4, Opcodes.ICONST_5, Opcodes.LCONST_0,
+                        Opcodes.LCONST_1, Opcodes.FCONST_0, Opcodes.FCONST_1, Opcodes.FCONST_2,
+                        Opcodes.DCONST_0, Opcodes.DCONST_1, Opcodes.BIPUSH, Opcodes.SIPUSH,
+                        Opcodes.LDC, Opcodes.ILOAD, Opcodes.LLOAD, Opcodes.FLOAD, Opcodes.DLOAD,
+                        Opcodes.ALOAD, Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG,
+                        Opcodes.I2L, Opcodes.I2F, Opcodes.I2D, Opcodes.L2I, Opcodes.L2F,
+                        Opcodes.L2D, Opcodes.F2I, Opcodes.F2L, Opcodes.F2D, Opcodes.D2I,
+                        Opcodes.D2L, Opcodes.D2F, Opcodes.I2B, Opcodes.I2C, Opcodes.I2S,
+                        Opcodes.IADD, Opcodes.ISUB, Opcodes.IMUL, Opcodes.ISHL, Opcodes.ISHR,
+                        Opcodes.IUSHR, Opcodes.IAND, Opcodes.IOR, Opcodes.IXOR, Opcodes.LADD,
+                        Opcodes.LSUB, Opcodes.LMUL, Opcodes.LSHL, Opcodes.LSHR, Opcodes.LUSHR,
+                        Opcodes.LAND, Opcodes.LOR, Opcodes.LXOR, Opcodes.FADD, Opcodes.FSUB,
+                        Opcodes.FMUL, Opcodes.FDIV, Opcodes.FREM, Opcodes.DADD, Opcodes.DSUB,
+                        Opcodes.DMUL, Opcodes.DDIV, Opcodes.DREM ->
+                    {
+                    }
+                default -> {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNonThrowingReadOnlySlice(List<AbstractInsnNode> slice,
+            boolean isStatic) {
+        for (int i = 0; i < slice.size(); i++) {
+            AbstractInsnNode insn = slice.get(i);
+            if (isStrictlyPureInsn(insn.getOpcode())) {
+                continue;
+            }
+            if (!isStatic && insn.getOpcode() == Opcodes.GETFIELD && i > 0
+                    && slice.get(i - 1) instanceof VarInsnNode load
+                    && load.getOpcode() == Opcodes.ALOAD && load.var == 0) {
+                continue;
+            }
+            if ((insn.getOpcode() == Opcodes.IDIV || insn.getOpcode() == Opcodes.IREM) && i > 0) {
+                OptionalInt divisor = DeobInsnUtils.intConstantValue(slice.get(i - 1));
+                if (divisor.isPresent() && divisor.getAsInt() != 0) {
+                    continue;
+                }
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isPureReadOnlySlice(List<AbstractInsnNode> slice) {
+        for (AbstractInsnNode insn : slice) {
+            int op = insn.getOpcode();
+            if (isStrictlyPureInsn(op) || op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC
+                    || op == Opcodes.ARRAYLENGTH || op == Opcodes.IALOAD || op == Opcodes.LALOAD
+                    || op == Opcodes.FALOAD || op == Opcodes.DALOAD || op == Opcodes.AALOAD
+                    || op == Opcodes.BALOAD || op == Opcodes.CALOAD || op == Opcodes.SALOAD
+                    || op == Opcodes.IDIV || op == Opcodes.IREM || op == Opcodes.LDIV
+                    || op == Opcodes.LREM) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isStrictlyPureInsn(int op) {
+        return switch (op) {
+            case Opcodes.ICONST_M1, Opcodes.ICONST_0, Opcodes.ICONST_1, Opcodes.ICONST_2,
+                    Opcodes.ICONST_3, Opcodes.ICONST_4, Opcodes.ICONST_5, Opcodes.LCONST_0,
+                    Opcodes.LCONST_1, Opcodes.FCONST_0, Opcodes.FCONST_1, Opcodes.FCONST_2,
+                    Opcodes.DCONST_0, Opcodes.DCONST_1, Opcodes.BIPUSH, Opcodes.SIPUSH, Opcodes.LDC,
+                    Opcodes.ILOAD, Opcodes.LLOAD, Opcodes.FLOAD, Opcodes.DLOAD, Opcodes.ALOAD,
+                    Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG, Opcodes.I2L,
+                    Opcodes.I2F, Opcodes.I2D, Opcodes.L2I, Opcodes.L2F, Opcodes.L2D, Opcodes.F2I,
+                    Opcodes.F2L, Opcodes.F2D, Opcodes.D2I, Opcodes.D2L, Opcodes.D2F, Opcodes.I2B,
+                    Opcodes.I2C, Opcodes.I2S, Opcodes.IADD, Opcodes.ISUB, Opcodes.IMUL,
+                    Opcodes.ISHL, Opcodes.ISHR, Opcodes.IUSHR, Opcodes.IAND, Opcodes.IOR,
+                    Opcodes.IXOR, Opcodes.LADD, Opcodes.LSUB, Opcodes.LMUL, Opcodes.LSHL,
+                    Opcodes.LSHR, Opcodes.LUSHR, Opcodes.LAND, Opcodes.LOR, Opcodes.LXOR,
+                    Opcodes.FADD, Opcodes.FSUB, Opcodes.FMUL, Opcodes.FDIV, Opcodes.FREM,
+                    Opcodes.DADD, Opcodes.DSUB, Opcodes.DMUL, Opcodes.DDIV, Opcodes.DREM ->
+                true;
+            default -> false;
+        };
     }
 
     private static boolean isPureHeapOrLengthBoundRead(List<AbstractInsnNode> slice) {
@@ -349,6 +677,51 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         return forward;
     }
 
+    private static int negOpcodeFor(int op) {
+        return switch (op) {
+            case Opcodes.IADD, Opcodes.ISUB -> Opcodes.INEG;
+            case Opcodes.LADD, Opcodes.LSUB -> Opcodes.LNEG;
+            case Opcodes.FADD, Opcodes.FSUB -> Opcodes.FNEG;
+            default -> Opcodes.DNEG;
+        };
+    }
+
+    private static int flipAddSubOpcode(int op) {
+        return switch (op) {
+            case Opcodes.IADD -> Opcodes.ISUB;
+            case Opcodes.ISUB -> Opcodes.IADD;
+            case Opcodes.LADD -> Opcodes.LSUB;
+            case Opcodes.LSUB -> Opcodes.LADD;
+            case Opcodes.FADD -> Opcodes.FSUB;
+            case Opcodes.FSUB -> Opcodes.FADD;
+            case Opcodes.DADD -> Opcodes.DSUB;
+            default -> Opcodes.DADD;
+        };
+    }
+
+    private static AbstractInsnNode pushFloatInsn(float value) {
+        if (Float.floatToRawIntBits(value) == Float.floatToRawIntBits(0.0F)) {
+            return new InsnNode(Opcodes.FCONST_0);
+        }
+        if (value == 1.0F) {
+            return new InsnNode(Opcodes.FCONST_1);
+        }
+        if (value == 2.0F) {
+            return new InsnNode(Opcodes.FCONST_2);
+        }
+        return new LdcInsnNode(value);
+    }
+
+    private static AbstractInsnNode pushDoubleInsn(double value) {
+        if (Double.doubleToRawLongBits(value) == Double.doubleToRawLongBits(0.0D)) {
+            return new InsnNode(Opcodes.DCONST_0);
+        }
+        if (value == 1.0D) {
+            return new InsnNode(Opcodes.DCONST_1);
+        }
+        return new LdcInsnNode(value);
+    }
+
     private static int flipIcmpOpcode(int op) {
         return switch (op) {
             case Opcodes.IF_ICMPEQ -> Opcodes.IF_ICMPEQ;
@@ -357,6 +730,18 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             case Opcodes.IF_ICMPGE -> Opcodes.IF_ICMPLE;
             case Opcodes.IF_ICMPGT -> Opcodes.IF_ICMPLT;
             case Opcodes.IF_ICMPLE -> Opcodes.IF_ICMPGE;
+            default -> -1;
+        };
+    }
+
+    private static int flipZeroOpcode(int op) {
+        return switch (op) {
+            case Opcodes.IFEQ -> Opcodes.IFEQ;
+            case Opcodes.IFNE -> Opcodes.IFNE;
+            case Opcodes.IFLT -> Opcodes.IFGT;
+            case Opcodes.IFGE -> Opcodes.IFLE;
+            case Opcodes.IFGT -> Opcodes.IFLT;
+            case Opcodes.IFLE -> Opcodes.IFGE;
             default -> -1;
         };
     }
@@ -445,10 +830,5 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             list.add(insn);
         }
         return list;
-    }
-
-    private static boolean isAttached(MethodNode method, AbstractInsnNode insn) {
-        return insn.getPrevious() != null || insn.getNext() != null
-                || insn.equals(method.instructions.getFirst());
     }
 }

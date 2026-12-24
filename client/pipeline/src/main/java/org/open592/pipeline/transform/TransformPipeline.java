@@ -146,12 +146,16 @@ public final class TransformPipeline {
         steps.add(new BitwiseComparisonTransformer());
         steps.add(new BitShiftTransformer());
         steps.add(new CounterFieldTransformer());
+        steps.add(new RedundantGotoTransformer());
         steps.add(new DeadAllocationTransformer());
         if (mappings != null && !mappings.isEmpty()) {
             steps.add(new MappingRemapperTransformer(mappings));
         }
         steps.add(new DummyParameterTransformer());
+        steps.add(new BitwiseComparisonTransformer());
+        steps.add(new BitShiftTransformer());
         steps.add(new CounterFieldTransformer());
+        steps.add(new RedundantGotoTransformer());
         steps.add(new ExpressionOrderTransformer());
         steps.add(new ShadowingDisambiguatorTransformer());
         return new TransformPipeline(steps, new NativeAbiGuard());

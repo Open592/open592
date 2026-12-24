@@ -306,6 +306,30 @@ public final class CorpusPipelineIntegrationTest {
                 tempDir.resolve("recompiled/sources/client/ModeGame.java"), StandardCharsets.UTF_8);
         assertFalse(modeGameSource.contains("gpi1"));
 
+        String bufferedRafSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/BufferedRandomAccessFile.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(bufferedRafSource.contains("~this."));
+        assertTrue(bufferedRafSource.contains("this.writeBufferPos != -1L"));
+
+        String clientOptionsSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ClientOptions.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(clientOptionsSource.contains("!super.P ? 0 : 1"));
+        assertTrue(clientOptionsSource.contains("super.P ? 1 : 0"));
+
+        String glEmissiveSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/GlEmissiveMaterial.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(glEmissiveSource.contains("var10000"));
+        assertTrue(glEmissiveSource.contains("return GlSprite.a(var4, var3, 0);"));
+
+        assertTrue(packetSource.contains("if (var1.e < (var1.l == 2 ? -1500 : -10))"));
+
+        assertFalse(delayedStateSource.contains("<< 0"));
+        assertTrue(delayedStateSource
+                .contains("1.0F - (100 - var1) * (100 - var1) * (100 - var1) / 1000000.0F"));
+
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
                 CorpusPipelineIntegrationTest.class.getClassLoader());

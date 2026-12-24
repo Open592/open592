@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 import org.objectweb.asm.Opcodes;
@@ -36,10 +37,8 @@ import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.VarInsnNode;
-import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.AnalyzerException;
 import org.objectweb.asm.tree.analysis.Frame;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
 import org.objectweb.asm.tree.analysis.SourceValue;
 import org.open592.pipeline.mapping.MappingRepository;
 import org.open592.pipeline.mapping.MappingValidator;
@@ -415,9 +414,13 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
                 SimulationOutput sim = simulateMethod(method, cfg, finalParams, pureBinaryHelpers);
                 int folded = applyVerifiedGuardFolds(entry.internalName(), method, cfg, sim,
                         pureBinaryHelpers);
-                if (folded > 0) {
+                int obfConstHits = foldConstantObfuscationUses(entry.internalName(), method,
+                        finalParams);
+                int cleanupHits = RedundantGotoTransformer.cleanMethod(entry.internalName(),
+                        method);
+                if (folded > 0 || obfConstHits > 0 || cleanupHits > 0) {
                     DeadCodeTransformer.removeDeadCode(entry.internalName(), method);
-                    sitesPatched += folded;
+                    sitesPatched += folded + obfConstHits + cleanupHits;
                     modifiedSet.add(entry.qualifiedId());
                 }
             }
@@ -429,6 +432,159 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
         return sitesPatched;
     }
 
+    private int foldConstantObfuscationUses(String ownerInternalName, MethodNode method,
+            ConstSet[] finalParams) {
+        Map<Integer, Integer> singleConstParamBySlot = collectImmutableSingleConstParams(method,
+                finalParams);
+        if (singleConstParamBySlot.isEmpty()) {
+            return 0;
+        }
+        Frame<SourceValue>[] frames;
+        try {
+            frames = DeobInsnUtils.analyzeSources(ownerInternalName, method);
+        } catch (AnalyzerException ignored) {
+            return 0;
+        }
+        AbstractInsnNode[] insns = method.instructions.toArray();
+        IdentityHashMap<AbstractInsnNode, Integer> indexOf = new IdentityHashMap<>(insns.length);
+        for (int i = 0; i < insns.length; i++) {
+            indexOf.put(insns[i], i);
+        }
+        IdentityHashMap<AbstractInsnNode, Integer> consumerCounts = countSourceConsumers(insns,
+                frames);
+
+        int hits = 0;
+        for (int i = 0; i < insns.length; i++) {
+            AbstractInsnNode insn = insns[i];
+            if (!isAttached(method, insn) || i >= frames.length || frames[i] == null) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            Frame<SourceValue> frame = frames[i];
+            int stackSize = frame.getStackSize();
+            if (op == Opcodes.IXOR && stackSize >= 2) {
+                SourceValue lhs = frame.getStack(stackSize - 2);
+                SourceValue rhs = frame.getStack(stackSize - 1);
+                AbstractInsnNode lhsProd = singleProducer(lhs, consumerCounts);
+                AbstractInsnNode rhsProd = singleProducer(rhs, consumerCounts);
+                if (lhsProd == null || rhsProd == null || !isAttached(method, lhsProd)
+                        || !isAttached(method, rhsProd)) {
+                    continue;
+                }
+                if (DeobInsnUtils.hasLabelBetween(lhsProd, insn)
+                        || DeobInsnUtils.hasLabelBetween(rhsProd, insn)) {
+                    continue;
+                }
+                Integer paramVal = immutableParamConstant(lhsProd, singleConstParamBySlot);
+                OptionalInt constVal = DeobInsnUtils.intConstantValue(rhsProd);
+                if (paramVal != null && constVal.isPresent()) {
+                    method.instructions.remove(lhsProd);
+                    method.instructions.remove(rhsProd);
+                    method.instructions.set(insn,
+                            DeobInsnUtils.pushIntInsn(paramVal ^ constVal.getAsInt()));
+                    hits++;
+                    continue;
+                }
+                paramVal = immutableParamConstant(rhsProd, singleConstParamBySlot);
+                constVal = DeobInsnUtils.intConstantValue(lhsProd);
+                if (paramVal != null && constVal.isPresent()) {
+                    method.instructions.remove(lhsProd);
+                    method.instructions.remove(rhsProd);
+                    method.instructions.set(insn,
+                            DeobInsnUtils.pushIntInsn(constVal.getAsInt() ^ paramVal));
+                    hits++;
+                }
+            } else if (op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ICMPLE && stackSize >= 2) {
+                SourceValue lhs = frame.getStack(stackSize - 2);
+                SourceValue rhs = frame.getStack(stackSize - 1);
+                AbstractInsnNode lhsProd = singleProducer(lhs, consumerCounts);
+                AbstractInsnNode rhsProd = singleProducer(rhs, consumerCounts);
+                if (lhsProd == null || rhsProd == null || !isAttached(method, lhsProd)
+                        || !isAttached(method, rhsProd)) {
+                    continue;
+                }
+                Integer lhsParam = immutableParamConstant(lhsProd, singleConstParamBySlot);
+                if (lhsParam != null && isBitwiseComplementInsn(rhsProd, indexOf, frames)) {
+                    method.instructions.set(lhsProd, DeobInsnUtils.pushIntInsn(lhsParam));
+                    hits++;
+                    continue;
+                }
+                Integer rhsParam = immutableParamConstant(rhsProd, singleConstParamBySlot);
+                if (rhsParam != null && isBitwiseComplementInsn(lhsProd, indexOf, frames)) {
+                    method.instructions.set(rhsProd, DeobInsnUtils.pushIntInsn(rhsParam));
+                    hits++;
+                }
+            }
+        }
+        return hits;
+    }
+
+    private static Map<Integer, Integer> collectImmutableSingleConstParams(MethodNode method,
+            ConstSet[] finalParams) {
+        Map<Integer, Integer> result = new HashMap<>();
+        int slot = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
+        Type[] args = Type.getArgumentTypes(method.desc);
+        for (int i = 0; i < args.length && i < finalParams.length; i++) {
+            ConstSet cs = finalParams[i];
+            if (isDummyCandidateType(args[i]) && cs != null && !cs.top && cs.values.length == 1) {
+                result.put(slot, cs.values[0]);
+            }
+            slot += args[i].getSize();
+        }
+        if (result.isEmpty()) {
+            return result;
+        }
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                .getNext()) {
+            if (insn instanceof VarInsnNode v && isStoreOpcode(v.getOpcode())) {
+                result.remove(v.var);
+            } else if (insn instanceof IincInsnNode ii) {
+                result.remove(ii.var);
+            }
+        }
+        return result;
+    }
+
+    private static AbstractInsnNode singleProducer(SourceValue value,
+            IdentityHashMap<AbstractInsnNode, Integer> consumerCounts) {
+        if (value == null || value.insns == null || value.insns.size() != 1) {
+            return null;
+        }
+        AbstractInsnNode producer = value.insns.iterator().next();
+        return consumerCounts.getOrDefault(producer, 0) == 1 ? producer : null;
+    }
+
+    private static Integer immutableParamConstant(AbstractInsnNode insn,
+            Map<Integer, Integer> singleConstParamBySlot) {
+        if (insn instanceof VarInsnNode load && load.getOpcode() == Opcodes.ILOAD) {
+            return singleConstParamBySlot.get(load.var);
+        }
+        return null;
+    }
+
+    private static boolean isBitwiseComplementInsn(AbstractInsnNode insn,
+            IdentityHashMap<AbstractInsnNode, Integer> indexOf, Frame<SourceValue>[] frames) {
+        if (insn.getOpcode() != Opcodes.IXOR) {
+            return false;
+        }
+        Integer idx = indexOf.get(insn);
+        if (idx == null || idx >= frames.length || frames[idx] == null
+                || frames[idx].getStackSize() < 2) {
+            return false;
+        }
+        Frame<SourceValue> f = frames[idx];
+        return isConstMinusOne(f.getStack(f.getStackSize() - 1))
+                || isConstMinusOne(f.getStack(f.getStackSize() - 2));
+    }
+
+    private static boolean isConstMinusOne(SourceValue value) {
+        if (value == null || value.insns == null || value.insns.size() != 1) {
+            return false;
+        }
+        OptionalInt cst = DeobInsnUtils.intConstantValue(value.insns.iterator().next());
+        return cst.isPresent() && cst.getAsInt() == -1;
+    }
+
     private int applyVerifiedGuardFolds(String ownerInternalName, MethodNode method, MethodCfg cfg,
             SimulationOutput sim,
             Map<MethodHierarchy.MemberKey, BinaryIntHelper> pureBinaryHelpers) {
@@ -438,8 +594,7 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
 
         Frame<SourceValue>[] sourceFrames;
         try {
-            sourceFrames = new Analyzer<>(new SourceInterpreter()).analyze(ownerInternalName,
-                    method);
+            sourceFrames = DeobInsnUtils.analyzeSources(ownerInternalName, method);
         } catch (AnalyzerException ignored) {
             return 0;
         }
@@ -785,7 +940,7 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
     }
 
     private int removeDeadWriteOnlyPrimitiveFields(Library library, Set<String> modifiedSet) {
-        Set<String> stringLiterals = collectAllStringLiterals(library);
+        Set<String> reflectiveFields = DeobInsnUtils.collectReflectiveFieldNames(library);
         Map<FieldKey, FieldNode> candidates = new TreeMap<>(Comparator.comparing(FieldKey::owner)
                 .thenComparing(FieldKey::name).thenComparing(FieldKey::desc));
 
@@ -807,7 +962,7 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
                         field.desc)) {
                     continue;
                 }
-                if (stringLiterals.contains(field.name)) {
+                if (reflectiveFields.contains(field.name)) {
                     continue;
                 }
                 candidates.put(new FieldKey(classNode.name, field.name, field.desc), field);
@@ -2199,21 +2354,6 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
             }
         }
         return names;
-    }
-
-    private static Set<String> collectAllStringLiterals(Library library) {
-        Set<String> strings = new HashSet<>();
-        for (ClassEntry entry : library.entries()) {
-            for (MethodNode method : entry.classNode().methods) {
-                for (AbstractInsnNode insn = method.instructions
-                        .getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String literal) {
-                        strings.add(literal);
-                    }
-                }
-            }
-        }
-        return strings;
     }
 
     private static Map<String, List<String>> buildSuperMap(Library library) {

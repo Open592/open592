@@ -951,6 +951,472 @@ public final class ZkmDeobfuscationTest {
         assertEquals(-1, calcMethod.invoke(null, 9, 10, new int[8]));
     }
 
+    /**
+     * Verifies {@link BitwiseComparisonTransformer} simplifies 64-bit {@code long} complement
+     * comparisons, widened {@code (long)(~int)} comparisons, and double complements ({@code ~~x})
+     * across boundary values including {@link Long#MIN_VALUE} and {@link Integer#MIN_VALUE}.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void simplifiesLongAndWidenedBitwiseComplementComparisons() throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "LongBitwiseSample", null, "java/lang/Object",
+                null);
+
+        emitLongBinaryComplementMethod(cw, "cmpLt", Opcodes.IFLT);
+        emitLongConstComplementMethod(cw, "cmpNeZero", Opcodes.IFNE, 0L);
+        emitLongConstComplementMethod(cw, "cmpLtZero", Opcodes.IFLT, 0L);
+        emitLongConstComplementMethod(cw, "cmpGeThreshold", Opcodes.IFGE, -268435457L);
+
+        MethodVisitor mixed = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "cmpMixed",
+                "(JI)Z", null, null);
+        mixed.visitCode();
+        Label mixedTrue = new Label();
+        mixed.visitVarInsn(Opcodes.LLOAD, 0);
+        mixed.visitLdcInsn(-1L);
+        mixed.visitInsn(Opcodes.LXOR);
+        mixed.visitVarInsn(Opcodes.ILOAD, 2);
+        mixed.visitInsn(Opcodes.ICONST_M1);
+        mixed.visitInsn(Opcodes.IXOR);
+        mixed.visitInsn(Opcodes.I2L);
+        mixed.visitInsn(Opcodes.LCMP);
+        mixed.visitJumpInsn(Opcodes.IFGT, mixedTrue);
+        mixed.visitInsn(Opcodes.ICONST_0);
+        mixed.visitInsn(Opcodes.IRETURN);
+        mixed.visitLabel(mixedTrue);
+        mixed.visitInsn(Opcodes.ICONST_1);
+        mixed.visitInsn(Opcodes.IRETURN);
+        mixed.visitMaxs(0, 0);
+        mixed.visitEnd();
+
+        MethodVisitor dbl = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "doubleComp",
+                "(J)J", null, null);
+        dbl.visitCode();
+        dbl.visitVarInsn(Opcodes.LLOAD, 0);
+        dbl.visitLdcInsn(-1L);
+        dbl.visitInsn(Opcodes.LXOR);
+        dbl.visitLdcInsn(-1L);
+        dbl.visitInsn(Opcodes.LXOR);
+        dbl.visitInsn(Opcodes.LRETURN);
+        dbl.visitMaxs(0, 0);
+        dbl.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformResult result = new BitwiseComparisonTransformer().transform(model,
+                TransformContext.defaults());
+        assertEquals(6, result.sitesPatched());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry entry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("LongBitwiseSample");
+        for (MethodNode method : entry.classNode().methods) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                    .getNext()) {
+                assertFalse(insn.getOpcode() == Opcodes.LXOR || insn.getOpcode() == Opcodes.IXOR,
+                        "Expected all complement XORs removed in " + method.name);
+            }
+        }
+
+        Class<?> loaded = loadSingleClass("LongBitwiseSample", entry.toBytecode(model.classPath()));
+        long[] longEdges = {Long.MIN_VALUE, -268435457L, -2L, -1L, 0L, 1L, 268435456L, 268435457L,
+                Long.MAX_VALUE};
+        for (long a : longEdges) {
+            assertEquals(~a != 0L, loaded.getMethod("cmpNeZero", long.class).invoke(null, a));
+            assertEquals(~a < 0L, loaded.getMethod("cmpLtZero", long.class).invoke(null, a));
+            assertEquals(~a >= -268435457L,
+                    loaded.getMethod("cmpGeThreshold", long.class).invoke(null, a));
+            assertEquals(a, loaded.getMethod("doubleComp", long.class).invoke(null, a));
+            for (long b : longEdges) {
+                assertEquals(~a < ~b,
+                        loaded.getMethod("cmpLt", long.class, long.class).invoke(null, a, b));
+            }
+        }
+        int[] intEdges = {Integer.MIN_VALUE, -2, -1, 0, 1, Integer.MAX_VALUE};
+        for (long a : new long[]{Long.MIN_VALUE, Integer.MIN_VALUE, -1L, 0L, 1L, Integer.MAX_VALUE,
+                Long.MAX_VALUE}) {
+            for (int b : intEdges) {
+                assertEquals(~a > (long) ~b,
+                        loaded.getMethod("cmpMixed", long.class, int.class).invoke(null, a, b));
+            }
+        }
+    }
+
+    /**
+     * Verifies {@link BitShiftTransformer} eliminates zero-count shifts and exact integer/long
+     * algebraic identities, {@link CounterFieldTransformer} removes single-char counters despite
+     * unrelated string literals while preserving reflectively looked-up fields, and
+     * {@link RedundantGotoTransformer} removes degenerate conditional jumps and dead pure
+     * {@code POP} instructions while preserving side-effecting operands.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void cleansZeroShiftsIdentitiesSingleCharCountersDegenerateJumpsAndPurePops()
+            throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_5, Opcodes.ACC_PUBLIC, "MiscCleanSample", null, "java/lang/Object",
+                null);
+        cw.visitField(Opcodes.ACC_STATIC, "a", "I", null, null).visitEnd();
+        cw.visitField(Opcodes.ACC_STATIC, "keptReflective", "I", null, null).visitEnd();
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "sideEffects", "I", null, null)
+                .visitEnd();
+
+        MethodVisitor bump = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "bump", "()I",
+                null, null);
+        bump.visitCode();
+        bump.visitFieldInsn(Opcodes.GETSTATIC, "MiscCleanSample", "sideEffects", "I");
+        bump.visitInsn(Opcodes.ICONST_2);
+        bump.visitInsn(Opcodes.IADD);
+        bump.visitFieldInsn(Opcodes.PUTSTATIC, "MiscCleanSample", "sideEffects", "I");
+        bump.visitFieldInsn(Opcodes.GETSTATIC, "MiscCleanSample", "sideEffects", "I");
+        bump.visitInsn(Opcodes.IRETURN);
+        bump.visitMaxs(0, 0);
+        bump.visitEnd();
+
+        MethodVisitor work = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "work",
+                "(II)I", null, null);
+        work.visitCode();
+        work.visitLdcInsn("a");
+        work.visitInsn(Opcodes.POP);
+        work.visitFieldInsn(Opcodes.GETSTATIC, "MiscCleanSample", "a", "I");
+        work.visitInsn(Opcodes.ICONST_1);
+        work.visitInsn(Opcodes.IADD);
+        work.visitFieldInsn(Opcodes.PUTSTATIC, "MiscCleanSample", "a", "I");
+
+        work.visitFieldInsn(Opcodes.GETSTATIC, "MiscCleanSample", "keptReflective", "I");
+        work.visitInsn(Opcodes.ICONST_1);
+        work.visitInsn(Opcodes.IADD);
+        work.visitFieldInsn(Opcodes.PUTSTATIC, "MiscCleanSample", "keptReflective", "I");
+
+        Label afterEmpty = new Label();
+        work.visitVarInsn(Opcodes.ILOAD, 1);
+        work.visitIntInsn(Opcodes.BIPUSH, 59);
+        work.visitJumpInsn(Opcodes.IF_ICMPGE, afterEmpty);
+        work.visitLabel(afterEmpty);
+
+        Label afterImpure = new Label();
+        work.visitMethodInsn(Opcodes.INVOKESTATIC, "MiscCleanSample", "bump", "()I", false);
+        work.visitJumpInsn(Opcodes.IFEQ, afterImpure);
+        work.visitLabel(afterImpure);
+
+        work.visitVarInsn(Opcodes.ILOAD, 0);
+        work.visitInsn(Opcodes.ICONST_M1);
+        work.visitInsn(Opcodes.IXOR);
+        work.visitInsn(Opcodes.POP);
+
+        work.visitVarInsn(Opcodes.ILOAD, 0);
+        work.visitLdcInsn(1359108736);
+        work.visitInsn(Opcodes.ISHL);
+        work.visitInsn(Opcodes.ICONST_0);
+        work.visitInsn(Opcodes.IADD);
+        work.visitInsn(Opcodes.ICONST_M1);
+        work.visitInsn(Opcodes.IAND);
+        work.visitInsn(Opcodes.INEG);
+        work.visitInsn(Opcodes.INEG);
+        work.visitInsn(Opcodes.IRETURN);
+        work.visitMaxs(0, 0);
+        work.visitEnd();
+
+        MethodVisitor reflect = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "lookup",
+                "()Ljava/lang/reflect/Field;", null, new String[]{"java/lang/Exception"});
+        reflect.visitCode();
+        reflect.visitLdcInsn(org.objectweb.asm.Type.getObjectType("MiscCleanSample"));
+        reflect.visitLdcInsn("keptReflective");
+        reflect.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Class", "getDeclaredField",
+                "(Ljava/lang/String;)Ljava/lang/reflect/Field;", false);
+        reflect.visitInsn(Opcodes.ARETURN);
+        reflect.visitMaxs(0, 0);
+        reflect.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformPipeline pipeline = new TransformPipeline(List.of(new BitShiftTransformer(),
+                new CounterFieldTransformer(), new RedundantGotoTransformer()),
+                new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry entry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("MiscCleanSample");
+        assertTrue(entry.classNode().fields.stream().noneMatch(f -> "a".equals(f.name)));
+        assertTrue(
+                entry.classNode().fields.stream().anyMatch(f -> "keptReflective".equals(f.name)));
+
+        MethodNode workMethod = entry.classNode().methods.stream()
+                .filter(m -> "work".equals(m.name)).findFirst().orElseThrow();
+        for (AbstractInsnNode insn = workMethod.instructions.getFirst(); insn != null; insn = insn
+                .getNext()) {
+            int op = insn.getOpcode();
+            assertFalse(
+                    op == Opcodes.ISHL || op == Opcodes.INEG || op == Opcodes.IXOR
+                            || op == Opcodes.IF_ICMPGE || op == Opcodes.IFEQ,
+                    "Expected obfuscated shift/identity/jump/pure-pop removed, saw opcode " + op);
+        }
+
+        Class<?> loaded = loadSingleClass("MiscCleanSample", entry.toBytecode(model.classPath()));
+        assertEquals(77, loaded.getMethod("work", int.class, int.class).invoke(null, 77, 10));
+        assertEquals(2, loaded.getField("sideEffects").getInt(null));
+    }
+
+    /**
+     * Verifies {@link DummyParameterTransformer} folds XOR-chained dummy parameters
+     * ({@code dummy ^ K}) and constant-substituted bitwise comparisons ({@code ~x == dummy}) so
+     * {@link BitwiseComparisonTransformer} and parameter stripping clean the entire call chain.
+     *
+     * @throws Exception if reflection invocation fails
+     */
+    @Test
+    public void foldsXorChainedAndBitwiseConstantSubstitutedDummyParameters() throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "client", null, "java/lang/Object", null);
+        MethodVisitor main = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "main",
+                "([Ljava/lang/String;)V", null, null);
+        main.visitCode();
+        main.visitInsn(Opcodes.ICONST_1);
+        main.visitVarInsn(Opcodes.ALOAD, 0);
+        main.visitInsn(Opcodes.ARRAYLENGTH);
+        main.visitMethodInsn(Opcodes.INVOKESTATIC, "ChainHelper", "outer", "(II)Z", false);
+        main.visitInsn(Opcodes.POP);
+        main.visitInsn(Opcodes.RETURN);
+        main.visitMaxs(0, 0);
+        main.visitEnd();
+        cw.visitEnd();
+
+        ClassWriter helperCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        helperCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "ChainHelper", null, "java/lang/Object",
+                null);
+
+        MethodVisitor outer = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "outer",
+                "(II)Z", null, null);
+        outer.visitCode();
+        Label notEq = new Label();
+        outer.visitVarInsn(Opcodes.ILOAD, 0);
+        outer.visitIntInsn(Opcodes.SIPUSH, 2701);
+        outer.visitInsn(Opcodes.IXOR);
+        outer.visitMethodInsn(Opcodes.INVOKESTATIC, "ChainHelper", "inner", "(I)V", false);
+        outer.visitVarInsn(Opcodes.ILOAD, 1);
+        outer.visitInsn(Opcodes.ICONST_M1);
+        outer.visitInsn(Opcodes.IXOR);
+        outer.visitVarInsn(Opcodes.ILOAD, 0);
+        outer.visitJumpInsn(Opcodes.IF_ICMPNE, notEq);
+        outer.visitInsn(Opcodes.ICONST_1);
+        outer.visitInsn(Opcodes.IRETURN);
+        outer.visitLabel(notEq);
+        outer.visitInsn(Opcodes.ICONST_0);
+        outer.visitInsn(Opcodes.IRETURN);
+        outer.visitMaxs(0, 0);
+        outer.visitEnd();
+
+        MethodVisitor inner = helperCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "inner",
+                "(I)V", null, null);
+        inner.visitCode();
+        Label ok = new Label();
+        inner.visitVarInsn(Opcodes.ILOAD, 0);
+        inner.visitIntInsn(Opcodes.SIPUSH, 2700);
+        inner.visitJumpInsn(Opcodes.IF_ICMPEQ, ok);
+        inner.visitInsn(Opcodes.RETURN);
+        inner.visitLabel(ok);
+        inner.visitInsn(Opcodes.RETURN);
+        inner.visitMaxs(0, 0);
+        inner.visitEnd();
+        helperCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(cw.toByteArray());
+        lib.putBytes(helperCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        TransformPipeline pipeline = new TransformPipeline(List.of(new DummyParameterTransformer(),
+                new BitwiseComparisonTransformer(), new RedundantGotoTransformer()),
+                new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry helperEntry = lib.require("ChainHelper");
+        assertTrue(helperEntry.classNode().methods.stream()
+                .anyMatch(m -> "outer".equals(m.name) && "(I)Z".equals(m.desc)));
+        assertTrue(helperEntry.classNode().methods.stream()
+                .anyMatch(m -> "inner".equals(m.name) && "()V".equals(m.desc)));
+
+        MethodNode outerNode = helperEntry.classNode().methods.stream()
+                .filter(m -> "outer".equals(m.name)).findFirst().orElseThrow();
+        for (AbstractInsnNode insn = outerNode.instructions.getFirst(); insn != null; insn = insn
+                .getNext()) {
+            assertFalse(insn.getOpcode() == Opcodes.IXOR,
+                    "Expected ~x == 1 simplified to x == -2 in outer");
+        }
+
+        Map<String, byte[]> compiled = Map.of("ChainHelper",
+                helperEntry.toBytecode(model.classPath()));
+        Class<?> helperClass = new MapClassLoader(compiled).loadClass("ChainHelper");
+        assertEquals(true, helperClass.getMethod("outer", int.class).invoke(null, -2));
+        assertEquals(false, helperClass.getMethod("outer", int.class).invoke(null, -1));
+    }
+
+    /**
+     * Verifies {@link ExpressionOrderTransformer} normalizes negated-LHS additions
+     * ({@code -a + b -> b - a}), negative {@code long} constants ({@code a - -500L -> a + 500L}),
+     * {@code long} LHS bitwise constants, {@code null != x -> x != null}, and inverted boolean
+     * ternaries ({@code !flag ? 0 : 1 -> flag ? 1 : 0}) with exact runtime equivalence.
+     *
+     * @param tempDir temporary test workspace
+     * @throws Exception if decompilation or reflection invocation fails
+     */
+    @Test
+    public void normalizesNegatedLhsLongConstsNullChecksAndInvertedTernaries(@TempDir Path tempDir)
+            throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "ExtendedExprSample", null, "java/lang/Object",
+                null);
+
+        MethodVisitor negLhsInt = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "negLhsInt", "(II)I", null, null);
+        negLhsInt.visitCode();
+        negLhsInt.visitVarInsn(Opcodes.ILOAD, 0);
+        negLhsInt.visitInsn(Opcodes.INEG);
+        negLhsInt.visitVarInsn(Opcodes.ILOAD, 1);
+        negLhsInt.visitInsn(Opcodes.IADD);
+        negLhsInt.visitInsn(Opcodes.IRETURN);
+        negLhsInt.visitMaxs(0, 0);
+        negLhsInt.visitEnd();
+
+        MethodVisitor negLhsFloat = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "negLhsFloat", "(F)F", null, null);
+        negLhsFloat.visitCode();
+        negLhsFloat.visitVarInsn(Opcodes.FLOAD, 0);
+        negLhsFloat.visitInsn(Opcodes.FNEG);
+        negLhsFloat.visitInsn(Opcodes.FCONST_1);
+        negLhsFloat.visitInsn(Opcodes.FADD);
+        negLhsFloat.visitInsn(Opcodes.FRETURN);
+        negLhsFloat.visitMaxs(0, 0);
+        negLhsFloat.visitEnd();
+
+        MethodVisitor longOps = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "longOps",
+                "(J)J", null, null);
+        longOps.visitCode();
+        longOps.visitLdcInsn(Long.MIN_VALUE);
+        longOps.visitVarInsn(Opcodes.LLOAD, 0);
+        longOps.visitInsn(Opcodes.LAND);
+        longOps.visitLdcInsn(-500L);
+        longOps.visitInsn(Opcodes.LSUB);
+        longOps.visitInsn(Opcodes.LRETURN);
+        longOps.visitMaxs(0, 0);
+        longOps.visitEnd();
+
+        MethodVisitor nullCheck = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "isNonNull", "(Ljava/lang/Object;)Z", null, null);
+        nullCheck.visitCode();
+        Label nonNull = new Label();
+        nullCheck.visitInsn(Opcodes.ACONST_NULL);
+        nullCheck.visitVarInsn(Opcodes.ALOAD, 0);
+        nullCheck.visitJumpInsn(Opcodes.IF_ACMPNE, nonNull);
+        nullCheck.visitInsn(Opcodes.ICONST_0);
+        nullCheck.visitInsn(Opcodes.IRETURN);
+        nullCheck.visitLabel(nonNull);
+        nullCheck.visitInsn(Opcodes.ICONST_1);
+        nullCheck.visitInsn(Opcodes.IRETURN);
+        nullCheck.visitMaxs(0, 0);
+        nullCheck.visitEnd();
+
+        MethodVisitor invTernary = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "boolToBit", "(Z)I", null, null);
+        invTernary.visitCode();
+        Label isTrue = new Label();
+        Label done = new Label();
+        invTernary.visitVarInsn(Opcodes.ILOAD, 0);
+        invTernary.visitJumpInsn(Opcodes.IFNE, isTrue);
+        invTernary.visitInsn(Opcodes.ICONST_0);
+        invTernary.visitJumpInsn(Opcodes.GOTO, done);
+        invTernary.visitLabel(isTrue);
+        invTernary.visitInsn(Opcodes.ICONST_1);
+        invTernary.visitLabel(done);
+        invTernary.visitInsn(Opcodes.IRETURN);
+        invTernary.visitMaxs(0, 0);
+        invTernary.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformPipeline pipeline = new TransformPipeline(
+                List.of(new ExpressionOrderTransformer()), new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        Path srcDir = tempDir.resolve("src");
+        new VineflowerDecompiler(null).decompile(model, BytecodeModel.LIB_CLIENT, srcDir,
+                DecompileOptions.defaults());
+        String src = java.nio.file.Files.readString(srcDir.resolve("ExtendedExprSample.java"));
+        assertTrue(src.contains("var1 - var0"), () -> "Expected var1 - var0 in:\n" + src);
+        assertTrue(src.contains("1.0F - var0"), () -> "Expected 1.0F - var0 in:\n" + src);
+        assertTrue(src.contains("+ 500L"), () -> "Expected + 500L in:\n" + src);
+        assertTrue(src.contains("var0 & Long.MIN_VALUE"),
+                () -> "Expected var0 & Long.MIN_VALUE in:\n" + src);
+        assertFalse(src.contains("null !="), () -> "Unexpected null != in:\n" + src);
+        assertTrue(src.contains("var0 ? 1 : 0"), () -> "Expected var0 ? 1 : 0 in:\n" + src);
+
+        ClassEntry entry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("ExtendedExprSample");
+        Class<?> loaded = loadSingleClass("ExtendedExprSample",
+                entry.toBytecode(model.classPath()));
+        assertEquals(7, loaded.getMethod("negLhsInt", int.class, int.class).invoke(null, 3, 10));
+        assertEquals(0.25F, loaded.getMethod("negLhsFloat", float.class).invoke(null, 0.75F));
+        assertEquals(Float.NaN,
+                loaded.getMethod("negLhsFloat", float.class).invoke(null, Float.NaN));
+        long signedLong = -123L;
+        assertEquals((signedLong & Long.MIN_VALUE) + 500L,
+                loaded.getMethod("longOps", long.class).invoke(null, signedLong));
+        assertEquals(500L, loaded.getMethod("longOps", long.class).invoke(null, 123L));
+        assertEquals(false,
+                loaded.getMethod("isNonNull", Object.class).invoke(null, (Object) null));
+        assertEquals(true, loaded.getMethod("isNonNull", Object.class).invoke(null, "ok"));
+        assertEquals(1, loaded.getMethod("boolToBit", boolean.class).invoke(null, true));
+        assertEquals(0, loaded.getMethod("boolToBit", boolean.class).invoke(null, false));
+    }
+
+    private static void emitLongBinaryComplementMethod(ClassWriter cw, String name, int jumpOp) {
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "(JJ)Z",
+                null, null);
+        mv.visitCode();
+        Label trueLabel = new Label();
+        mv.visitVarInsn(Opcodes.LLOAD, 0);
+        mv.visitLdcInsn(-1L);
+        mv.visitInsn(Opcodes.LXOR);
+        mv.visitVarInsn(Opcodes.LLOAD, 2);
+        mv.visitLdcInsn(-1L);
+        mv.visitInsn(Opcodes.LXOR);
+        mv.visitInsn(Opcodes.LCMP);
+        mv.visitJumpInsn(jumpOp, trueLabel);
+        mv.visitInsn(Opcodes.ICONST_0);
+        mv.visitInsn(Opcodes.IRETURN);
+        mv.visitLabel(trueLabel);
+        mv.visitInsn(Opcodes.ICONST_1);
+        mv.visitInsn(Opcodes.IRETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+    }
+
+    private static void emitLongConstComplementMethod(ClassWriter cw, String name, int jumpOp,
+            long rhsConst) {
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "(J)Z",
+                null, null);
+        mv.visitCode();
+        Label trueLabel = new Label();
+        mv.visitVarInsn(Opcodes.LLOAD, 0);
+        mv.visitLdcInsn(-1L);
+        mv.visitInsn(Opcodes.LXOR);
+        mv.visitLdcInsn(rhsConst);
+        mv.visitInsn(Opcodes.LCMP);
+        mv.visitJumpInsn(jumpOp, trueLabel);
+        mv.visitInsn(Opcodes.ICONST_0);
+        mv.visitInsn(Opcodes.IRETURN);
+        mv.visitLabel(trueLabel);
+        mv.visitInsn(Opcodes.ICONST_1);
+        mv.visitInsn(Opcodes.IRETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+    }
+
     private static void emitBinaryComplementMethod(ClassWriter cw, String name, int jumpOp) {
         MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "(II)Z",
                 null, null);

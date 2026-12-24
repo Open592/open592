@@ -13,7 +13,6 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
-import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.ClassEntry;
@@ -37,7 +36,8 @@ public final class CounterFieldTransformer implements BytecodeTransformer {
     }
 
     private static final Set<String> SHARED_ABI_OWNERS = Set.of("client", "loader", "et", "of",
-            "qn", "qt", "rp");
+            "qn", "qt", "rp", "SignLink", "MonotonicClock", "AudioPlayer", "SignLinkTask",
+            "BufferedFile");
 
     private final NativeAbiGuard abiGuard = new NativeAbiGuard();
 
@@ -74,7 +74,7 @@ public final class CounterFieldTransformer implements BytecodeTransformer {
     }
 
     private int transformLibrary(Library library, List<String> modifiedClasses) {
-        Set<String> stringLiterals = collectStrings(library);
+        Set<String> reflectiveFields = DeobInsnUtils.collectReflectiveFieldNames(library);
         Set<FieldKey> eligibleFields = new HashSet<>();
         Map<FieldKey, Integer> totalRefs = new HashMap<>();
         Map<FieldKey, Integer> incrementCounts = new HashMap<>();
@@ -99,7 +99,7 @@ public final class CounterFieldTransformer implements BytecodeTransformer {
                         field.desc)) {
                     continue;
                 }
-                if (stringLiterals.contains(field.name)) {
+                if (reflectiveFields.contains(field.name)) {
                     continue;
                 }
                 eligibleFields.add(new FieldKey(classNode.name, field.name, field.desc));
@@ -251,20 +251,5 @@ public final class CounterFieldTransformer implements BytecodeTransformer {
             return put;
         }
         return null;
-    }
-
-    private static Set<String> collectStrings(Library library) {
-        Set<String> strings = new HashSet<>();
-        for (ClassEntry entry : library.entries()) {
-            for (MethodNode method : entry.classNode().methods) {
-                for (AbstractInsnNode insn = method.instructions
-                        .getFirst(); insn != null; insn = insn.getNext()) {
-                    if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String literal) {
-                        strings.add(literal);
-                    }
-                }
-            }
-        }
-        return strings;
     }
 }

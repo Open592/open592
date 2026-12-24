@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -17,14 +18,16 @@ import org.open592.pipeline.transform.TransformResult;
 /**
  * Normalizes ZKM 4.5.0 obfuscated constant bit-shift counts ({@code x << 1359108752} to
  * {@code x << (1359108752 & 31)} for {@code int} shifts and {@code & 63} for {@code long} shifts),
- * which is strictly equivalent under the JVM specification.
+ * eliminates resulting zero-count no-op shifts ({@code x << 0}, {@code x >> 0}, {@code x >>> 0}),
+ * and strips provable integer/long algebraic identity no-ops ({@code + 0}, {@code - 0},
+ * {@code | 0}, {@code ^ 0}, {@code * 1}, {@code / 1}, {@code & -1}, and double {@code -(-x)}).
  */
 public final class BitShiftTransformer implements BytecodeTransformer {
 
     /** Stable identifier for this transformer. */
     public static final String ID = "deob.bit-shift";
 
-    /** Creates a new constant bit-shift normalizer. */
+    /** Creates a new constant bit-shift and algebraic-identity normalizer. */
     public BitShiftTransformer() {
     }
 
@@ -37,7 +40,8 @@ public final class BitShiftTransformer implements BytecodeTransformer {
     /** {@inheritDoc} */
     @Override
     public String description() {
-        return "Masks constant shift counts with & 31 (int) or & 63 (long) per JVMS semantics.";
+        return "Masks constant shift counts per JVMS semantics and removes zero shifts and"
+                + " exact integer/long identity operations.";
     }
 
     /** {@inheritDoc} */
@@ -69,34 +73,95 @@ public final class BitShiftTransformer implements BytecodeTransformer {
     }
 
     private static int normalizeMethod(MethodNode method) {
-        int hits = 0;
-        List<AbstractInsnNode> snapshot = new ArrayList<>(method.instructions.size());
-        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
-                .getNext()) {
-            snapshot.add(insn);
-        }
+        int totalHits = 0;
+        boolean changed;
+        do {
+            changed = false;
+            List<AbstractInsnNode> snapshot = new ArrayList<>(method.instructions.size());
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                    .getNext()) {
+                snapshot.add(insn);
+            }
 
-        for (AbstractInsnNode insn : snapshot) {
-            int mask = shiftMask(insn.getOpcode());
-            if (mask == 0) {
-                continue;
+            for (AbstractInsnNode insn : snapshot) {
+                if (!DeobInsnUtils.isAttached(method, insn)) {
+                    continue;
+                }
+                int op = insn.getOpcode();
+                int mask = shiftMask(op);
+                if (mask != 0) {
+                    AbstractInsnNode push = DeobInsnUtils.previousReal(insn);
+                    if (push == null || DeobInsnUtils.hasLabelBetween(push, insn)) {
+                        continue;
+                    }
+                    OptionalInt raw = DeobInsnUtils.intConstantValue(push);
+                    if (raw.isEmpty()) {
+                        continue;
+                    }
+                    int rawValue = raw.getAsInt();
+                    int normalized = rawValue & mask;
+                    if (normalized == 0) {
+                        method.instructions.remove(push);
+                        method.instructions.remove(insn);
+                        totalHits++;
+                        changed = true;
+                    } else if (normalized != rawValue) {
+                        method.instructions.set(push, DeobInsnUtils.pushIntInsn(normalized));
+                        totalHits++;
+                        changed = true;
+                    }
+                    continue;
+                }
+
+                if (tryRemoveIdentityOp(method, insn)) {
+                    totalHits++;
+                    changed = true;
+                }
             }
-            AbstractInsnNode push = DeobInsnUtils.previousReal(insn);
-            if (push == null || DeobInsnUtils.hasLabelBetween(push, insn)) {
-                continue;
-            }
-            OptionalInt raw = DeobInsnUtils.intConstantValue(push);
-            if (raw.isEmpty()) {
-                continue;
-            }
-            int rawValue = raw.getAsInt();
-            int normalized = rawValue & mask;
-            if (normalized != rawValue) {
-                method.instructions.set(push, DeobInsnUtils.pushIntInsn(normalized));
-                hits++;
-            }
+        } while (changed);
+        return totalHits;
+    }
+
+    private static boolean tryRemoveIdentityOp(MethodNode method, AbstractInsnNode insn) {
+        AbstractInsnNode prev = DeobInsnUtils.previousReal(insn);
+        if (prev == null || DeobInsnUtils.hasLabelBetween(prev, insn)) {
+            return false;
         }
-        return hits;
+        int op = insn.getOpcode();
+        boolean remove = switch (op) {
+            case Opcodes.INEG, Opcodes.LNEG -> prev.getOpcode() == op;
+            case Opcodes.IADD, Opcodes.ISUB, Opcodes.IOR, Opcodes.IXOR -> {
+                OptionalInt val = DeobInsnUtils.intConstantValue(prev);
+                yield val.isPresent() && val.getAsInt() == 0;
+            }
+            case Opcodes.IMUL, Opcodes.IDIV -> {
+                OptionalInt val = DeobInsnUtils.intConstantValue(prev);
+                yield val.isPresent() && val.getAsInt() == 1;
+            }
+            case Opcodes.IAND -> {
+                OptionalInt val = DeobInsnUtils.intConstantValue(prev);
+                yield val.isPresent() && val.getAsInt() == -1;
+            }
+            case Opcodes.LADD, Opcodes.LSUB, Opcodes.LOR, Opcodes.LXOR -> {
+                OptionalLong val = DeobInsnUtils.longConstantValue(prev);
+                yield val.isPresent() && val.getAsLong() == 0L;
+            }
+            case Opcodes.LMUL, Opcodes.LDIV -> {
+                OptionalLong val = DeobInsnUtils.longConstantValue(prev);
+                yield val.isPresent() && val.getAsLong() == 1L;
+            }
+            case Opcodes.LAND -> {
+                OptionalLong val = DeobInsnUtils.longConstantValue(prev);
+                yield val.isPresent() && val.getAsLong() == -1L;
+            }
+            default -> false;
+        };
+        if (remove) {
+            method.instructions.remove(prev);
+            method.instructions.remove(insn);
+            return true;
+        }
+        return false;
     }
 
     private static int shiftMask(int opcode) {
