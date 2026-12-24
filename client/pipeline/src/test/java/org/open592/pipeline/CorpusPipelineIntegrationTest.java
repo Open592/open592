@@ -371,6 +371,25 @@ public final class CorpusPipelineIntegrationTest {
         assertFalse(delayedStateSource.contains("<< 0"));
         assertTrue(delayedStateSource
                 .contains("1.0F - (100 - var1) * (100 - var1) * (100 - var1) / 1000000.0F"));
+        assertTrue(delayedStateSource.contains("switch(var0)"));
+
+        String basTypeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/BasType.java"), StandardCharsets.UTF_8);
+        assertTrue(basTypeSource.contains("switch(var1)"));
+        assertTrue(basTypeSource.contains("case 1 ->"));
+        assertFalse(basTypeSource.contains("var1 != 4"));
+
+        String glWaterSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/GlShaderWaterMaterial.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(glWaterSource.contains("switch(var0)"));
+        assertTrue(glWaterSource.contains("case 0 ->"));
+        assertFalse(glWaterSource.contains("var2 != 0"));
+
+        String locTypeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/LocType.java"), StandardCharsets.UTF_8);
+        assertTrue(locTypeSource.contains("if (var2 == 1 || var2 == 5)"));
+        assertFalse(locTypeSource.contains("var2 != 1 && var2 != 5"));
 
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},

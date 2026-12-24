@@ -200,6 +200,7 @@ public final class AstPostProcessor {
         for (InitializerDeclaration initializer : unit.findAll(InitializerDeclaration.class)) {
             fixes += widenCompoundMutatedNarrowLocals(initializer, findEnclosingType(initializer));
         }
+        fixes += ControlFlowNormalizer.normalize(unit);
         return fixes;
     }
 
