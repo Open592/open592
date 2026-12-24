@@ -80,6 +80,10 @@ classes:
     name: GlPostProcessFilter
     provenance: 592:crossref/toolkit-opengl
     doc: Abstract OpenGL post-processing filter node extending Linkable and executed by GlPostProcessor.
+  ck:
+    name: HintArrow
+    provenance: nxt:jag::HintArrow
+    doc: Active minimap and world hint arrow descriptor (NPC, world coordinate, or player target).
   client:
     name: client
     provenance: 592:entry-point
@@ -164,6 +168,10 @@ classes:
     name: GlAnimatedWaterMaterial
     provenance: 592:crossref/toolkit-opengl
     doc: ARB_vertex_program animated water surface material passing wave tables via program local parameters.
+  em:
+    name: LinkedListIterator
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: External cursor iterator traversing an intrusive circular LinkedList.
   eo:
     name: GlClientIndexBuffer
     provenance: 592:crossref/toolkit-opengl
@@ -248,6 +256,10 @@ classes:
     name: BrowserBridge
     provenance: 592:crossref/browser-bridge
     doc: Static bridge forwarding browser JavaScript calls (zap, unzap, loggedout, resizing) to HostBrowserBridge.
+  hp:
+    name: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange
+    doc: Queued client-predicted and server-confirmed UI/state change node (e.g. varcs, component props, SET_MAP_FLAG).
   hq:
     name: ByteArrayCopier
     provenance: 592:crossref/js5
@@ -585,6 +597,10 @@ classes:
     name: BufferedFile
     provenance: 592:signlink-abi
     doc: Bounded RandomAccessFile wrapper used for main_file_cache and preference storage.
+  rq:
+    name: QuestTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: Cache loader and LRU table for QuestType definitions from JS5 archive 2 group 35.
   rr:
     name: GlClientBuffer
     provenance: 592:crossref/toolkit-opengl
@@ -990,6 +1006,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text while connecting to JS5 update server.
+  bn.s Lib;:
+    name: changesByKey
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange
+    doc: HashTable indexing active DelayedStateChange nodes by (type << 32 | targetId).
   bo.e Lbf;:
     name: LOC_ANIM
     provenance: nxt:protocol/ZoneProt
@@ -1059,6 +1080,42 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for defaults archive.
+  ck.b I:
+    name: entityIndex
+    provenance: nxt:jag::HintArrow
+    doc: Target NPC or player index for entity-attached hint arrows.
+  ck.c I:
+    name: icon
+    provenance: nxt:jag::HintArrow
+    doc: Headicon/mapmarker sprite index for this HintArrow.
+  ck.d I:
+    name: plane
+    provenance: nxt:jag::HintArrow
+    doc: World plane for coordinate-targeted hint arrows.
+  ck.f I:
+    name: modelId
+    provenance: nxt:jag::HintArrow
+    doc: Optional 3D model ID for world-space hint arrows, or -1.
+  ck.g I:
+    name: distance
+    provenance: nxt:jag::HintArrow
+    doc: Maximum visibility distance threshold for coordinate hint arrows.
+  ck.i I:
+    name: type
+    provenance: nxt:jag::HintArrow
+    doc: Hint arrow target kind (0 cleared, 1 NPC, 2 tile coordinate, 10 player).
+  ck.j I:
+    name: x
+    provenance: nxt:jag::HintArrow
+    doc: Scene-relative fine X coordinate for tile-targeted hint arrows.
+  ck.l I:
+    name: z
+    provenance: nxt:jag::HintArrow
+    doc: Scene-relative fine Z coordinate for tile-targeted hint arrows.
+  ck.n I:
+    name: height
+    provenance: nxt:jag::HintArrow
+    doc: Vertical height offset above ground for tile-targeted hint arrows.
   client.fb Lsp;:
     name: WTRC
     provenance: nxt:libs/constants/ModeWhere
@@ -1076,6 +1133,10 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for wordpack archive.
+  ct.e I:
+    name: mapFlagZ
+    provenance: 592:crossref/minimap
+    doc: Scene-relative destination tile Z for the active minimap flag, or -1 when cleared.
   ct.f I:
     name: baseListId
     provenance: 592:crossref/toolkit-opengl
@@ -1272,6 +1333,10 @@ fields:
     name: rsaExponent
     provenance: 592:protocol/rsa
     doc: RSA public exponent used to encrypt revision 592 login payloads.
+  ee.j I:
+    name: sceneBaseZ
+    provenance: 592:crossref/scene-rebuild
+    doc: Absolute world tile Z origin of the currently loaded scene build area.
   ee.k [Llq;:
     name: cacheIndexFiles
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -1292,6 +1357,14 @@ fields:
     name: cacheDataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Shared main_file_cache.dat2 BufferedRandomAccessFile singleton.
+  em.e Lvu;:
+    name: cursor
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Next Linkable node to return during iteration.
+  em.f Lpk;:
+    name: list
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Underlying LinkedList traversed by this iterator.
   eo.j Lgk;:
     name: LOADING_INTERFACE_SCRIPTS
     move_to: LocalizedText
@@ -1316,6 +1389,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix wave2.
+  eu.e Ltn;:
+    name: serverQueue
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange
+    doc: Immediate FIFO queue of server-confirmed DelayedStateChange nodes without an active client delay.
   ev.L Lsl;:
     name: OPLOC1
     provenance: nxt:protocol/ClientProt
@@ -1658,6 +1736,22 @@ fields:
     name: INIT_GAME_CONNECTION
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(14, 1) initiating a world/game login handshake.
+  hp.F I:
+    name: intArg3
+    provenance: nxt:jag::DelayedStateChange
+    doc: Third integer payload field for DelayedStateChange entries.
+  hp.I Ljava/lang/String;:
+    name: stringArg
+    provenance: nxt:jag::DelayedStateChange
+    doc: String payload field for DelayedStateChange entries (e.g. text or varcstr updates).
+  hp.J I:
+    name: intArg2
+    provenance: nxt:jag::DelayedStateChange
+    doc: Second integer payload field (holds localZ for type-15 SET_MAP_FLAG updates).
+  hp.L I:
+    name: intArg1
+    provenance: nxt:jag::DelayedStateChange
+    doc: First integer payload field (holds localX for type-15 SET_MAP_FLAG updates).
   hp.N Leh;:
     name: INIT_JS5REMOTE_CONNECTION
     provenance: nxt:protocol/LoginProt
@@ -1765,6 +1859,10 @@ fields:
     name: size
     provenance: 592:crossref/toolkit-opengl
     doc: Edge dimension in texels of each square cubemap face.
+  in.j I:
+    name: rebuildZoneX
+    provenance: 592:crossref/scene-rebuild
+    doc: Center 8x8 zone X received in the latest REBUILD_NORMAL or REBUILD_REGION packet.
   io.E I:
     name: height
     provenance: 592:crossref/toolkit-opengl
@@ -1811,6 +1909,10 @@ fields:
     name: TEXT_COORD
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(4, -1) rendering floating colored text over a world coordinate.
+  jb.U I:
+    name: sceneBaseX
+    provenance: 592:crossref/scene-rebuild
+    doc: Absolute world tile X origin of the currently loaded scene build area.
   jc.b I:
     name: id
     provenance: nxt:libs/constants/ModeWhat
@@ -1839,6 +1941,10 @@ fields:
     name: MAP_ANIM
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(14, 7) playing a SpotAnimType graphical effect on a zone tile.
+  jf.J I:
+    name: minimapState
+    provenance: nxt:protocol/ServerProt
+    doc: Active MINIMAP_TOGGLE display/interaction lock state (0 normal, 1 unclickable, 2/5 hidden).
   ji.b [I:
     name: codewords
     provenance: nxt:jag::game::Huffman
@@ -2030,6 +2136,10 @@ fields:
     name: MOVE_GAMECLICK
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(5, 5) sending a 3D scene tile movement walk request.
+  ln.u Ll;:
+    name: minimapSprite
+    provenance: nxt:jag::ClientMiniMap
+    doc: Rendered 512x512 terrain and wall minimap texture for the active build area.
   lp.l Lsp;:
     name: WTI
     provenance: nxt:libs/constants/ModeWhere
@@ -2223,6 +2333,11 @@ fields:
     name: OPLOCT
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(16, 15) using a targeted spell or item on a scenery loc.
+  mo.y Ltn;:
+    name: clientQueue
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange
+    doc: 500ms client-prediction delay queue holding pending DelayedStateChange nodes awaiting expiry.
   mp.i Lsl;:
     name: REFLECTION_CHECK_REPLY
     provenance: nxt:protocol/ClientProt
@@ -2261,6 +2376,10 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded world map.
+  ng.b Lbg;:
+    name: MINIMAP_TOGGLE
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(38, 1) toggling minimap visibility and clickability state.
   nj.d Lvl;:
     name: diskCache
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -2320,6 +2439,10 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text while loading world list data.
+  og.e I:
+    name: buildAreaHeight
+    provenance: 592:crossref/scene-rebuild
+    doc: Active scene build-area height in tiles (104, 120, 136, or 168).
   oh.b Lfs;:
     name: JS5_MIDI_JINGLES
     provenance: 592:crossref/js5-archives
@@ -2419,6 +2542,11 @@ fields:
     name: REFLECTION_CHECKER
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(105, -2) queuing a ReflectionCheck field/method inspection batch.
+  pk.e [Lck;:
+    name: hintArrows
+    move_to: HintArrow
+    provenance: nxt:jag::HintArrowList
+    doc: Fixed 8-slot array of active world and minimap HintArrow indicators.
   pn.d Lsl;:
     name: SOUND_SONGEND
     provenance: nxt:protocol/ClientProt
@@ -2507,6 +2635,10 @@ fields:
     name: OPLOC5
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(11, 7) clicking scenery loc option 5.
+  qi.N I:
+    name: buildAreaWidth
+    provenance: 592:crossref/scene-rebuild
+    doc: Active scene build-area width in tiles (104, 120, 136, or 168).
   ql.b Lbg;:
     name: OBJ_ADD
     provenance: nxt:protocol/ServerProt
@@ -2531,6 +2663,10 @@ fields:
     name: LOC_ANIM
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(49, 4) standalone wrapper dispatching ZoneProt.LOC_ANIM.
+  qr.t [Ll;:
+    name: mapFlagSprites
+    provenance: 592:crossref/minimap
+    doc: Two-frame mapflag Sprite array (predicted [0] vs server-confirmed [1]).
   rb.i Lgk;:
     name: LOADED_UPDATE_LIST
     move_to: LocalizedText
@@ -2545,6 +2681,10 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Ignore list self-addition error message.
+  ri.d I:
+    name: mapFlagX
+    provenance: 592:crossref/minimap
+    doc: Scene-relative destination tile X for the active minimap flag, or -1 when cleared.
   rk.D Lbg;:
     name: LOC_ANIM_SPECIFIC
     provenance: nxt:protocol/ServerProt
@@ -2553,10 +2693,22 @@ fields:
     name: RC
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(1) release-candidate cache channel (.jagex_cache_33).
+  rq.b Z:
+    name: mapFlagServerConfirmed
+    provenance: 592:crossref/minimap
+    doc: Whether the current minimap flag position was committed by a server SET_MAP_FLAG update.
+  rq.e Lfa;:
+    name: cache
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: LRU cache of decoded QuestType definitions.
   rq.j Lfs;:
     name: JS5_MIDI_INSTRUMENTS
     provenance: 592:crossref/js5-archives
     doc: 'JS5 archive 15: MIDI instrument patch sound banks.'
+  rq.m Lfs;:
+    name: configArchive
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: Backing JS5 config archive supplying group 35 QuestType files.
   rs.zc Lsl;:
     name: WINDOW_STATUS
     provenance: nxt:protocol/ClientProt
@@ -2647,6 +2799,10 @@ fields:
     name: opcode
     provenance: nxt:protocol/ClientProt
     doc: Numeric revision 592 client-to-server packet opcode ID (0..81).
+  sl.h I:
+    name: mapFlagSpriteGroupId
+    provenance: 592:crossref/minimap
+    doc: JS5 archive 8 group ID for the mapflag sprite sheet.
   sm.d Lfs;:
     name: JS5_CONFIG_BILLBOARD
     provenance: nxt:jag::Js5Archive
@@ -2849,6 +3005,10 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Dialog Continue prompt.
+  ut.F Lsl;:
+    name: MAP_BUILD_COMPLETE
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(17, 0) notifying the server that client map loading finished.
   uu.Yc Lsl;:
     name: IF_BUTTON10
     provenance: nxt:protocol/ClientProt
@@ -2931,6 +3091,10 @@ fields:
     name: pendingCount
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Number of queued disk read/write requests awaiting completion.
+  vm.R Lsl;:
+    name: DETECT_MODIFIED_CLIENT
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(12, 4) sent on map load completion with a fixed validation constant.
   vn.A I:
     name: errors
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
@@ -3067,6 +3231,10 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Expanded item stack million suffix.
+  wu.u I:
+    name: rebuildZoneZ
+    provenance: 592:crossref/scene-rebuild
+    doc: Center 8x8 zone Z received in the latest REBUILD_NORMAL or REBUILD_REGION packet.
   wv.A I:
     name: currentPacketSize
     provenance: nxt:protocol/ServerProt
@@ -3201,6 +3369,11 @@ methods:
     name: pollNextValue
     provenance: nxt:libs/oldscape/jagex3/Isaac
     doc: Peeks at the next 32-bit ISAAC keystream word without consuming it.
+  dq.a (B)V:
+    name: applyMapFlagPrediction
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange::ApplyChange
+    doc: Schedules a 500ms type-15 DelayedStateChange prediction entry for the minimap flag.
   ec.a (I)I:
     name: getPercentComplete
     provenance: nxt:libs/oldscape/jagex3/js5/Js5QueueRequest
@@ -3215,6 +3388,30 @@ methods:
       1: size
     provenance: nxt:protocol/LoginProt
     doc: Creates a LoginProt descriptor with wire opcode and payload size.
+  em.<init> (Lpk;)V:
+    arguments:
+      0: list
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Creates an external iterator bound to the supplied LinkedList.
+  em.a (B)Lvu;:
+    name: next
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Advances and returns the next Linkable element, or null at list sentinel.
+  em.a (I)Lhp;:
+    name: pollNext
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange::MainLogic
+    doc: Polls the next server-confirmed DelayedStateChange from serverQueue or expired clientQueue.
+  em.a (Lpk;I)V:
+    name: setList
+    arguments:
+      0: list
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Rebinds this iterator to a different LinkedList.
+  em.a (Z)Lvu;:
+    name: first
+    provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
+    doc: Resets iteration to the head of the LinkedList and returns the first element, or null.
   eq.a (ILjava/lang/String;)J:
     name: encodeBase37
     provenance: nxt:libs/oldscape/jagex3/UserHashTools
@@ -3487,6 +3684,32 @@ methods:
     name: getServerProts
     provenance: nxt:protocol/ServerProt
     doc: Returns the 110-element ServerProt lookup table indexed by opcode 0..109.
+  hp.<init> (II)V:
+    arguments:
+      0: type
+      1: targetId
+    provenance: nxt:jag::DelayedStateChange
+    doc: Creates a DelayedStateChange keyed by (type << 32 | targetId).
+  hp.a (I)V:
+    name: setClientServerUpdate
+    provenance: nxt:jag::DelayedStateChange::SetClientServerUpdate
+    doc: Marks this node server-confirmed and enqueues it on serverQueue if no client delay is active.
+  hp.e (B)I:
+    name: getType
+    provenance: nxt:jag::DelayedStateChange
+    doc: Returns the 8-bit DelayedStateChange opcode type (e.g. 15 for SET_MAP_FLAG).
+  hp.e (I)J:
+    name: getExpiryTime
+    provenance: nxt:jag::DelayedStateChange
+    doc: Returns the monotonic millisecond expiry timestamp (lower 63 bits of secondary key).
+  hp.f (B)V:
+    name: applyChange
+    provenance: nxt:jag::DelayedStateChange::ApplyChange
+    doc: Schedules a 500ms client-prediction delay timestamp and inserts this node into clientQueue.
+  hp.g (B)I:
+    name: getTargetId
+    provenance: nxt:jag::DelayedStateChange
+    doc: Returns the 32-bit target identifier (component hash, varc ID, or 0 for SET_MAP_FLAG).
   hq.a (B)[B:
     name: get
     provenance: 592:crossref/js5
@@ -3499,6 +3722,14 @@ methods:
     name: put
     provenance: 592:crossref/js5
     doc: Stores a byte array inside this ByteArrayCopier.
+  ik.a (IIIIZIIII)Z:
+    name: predictLocalRoute
+    provenance: 592:crossref/minimap
+    doc: Runs client-side BFS route prediction and updates the predicted minimap flag coordinates.
+  is.a (I)Z:
+    name: readNextServerPacket
+    provenance: 592:crossref/networking
+    doc: Reads and dispatches one framed ServerProt packet from the active game socket.
   iv.<init> (I)V:
     arguments:
       0: capacity
@@ -3845,6 +4076,12 @@ methods:
       0: bitLengths
     provenance: nxt:jag::game::Huffman
     doc: Builds canonical Huffman encoding tables and the binary decoding trie from 256 codeword bit lengths.
+  ji.a (BI)V:
+    name: setMainState
+    arguments:
+      1: newState
+    provenance: nxt:jag::Client::SetMainState
+    doc: Transitions the client top-level gameState (0 boot, 5 title, 10 lobby, 25/28 loading, 30 in-game, 40 reconnect).
   ji.a ([BIBI[BI)I:
     name: compress
     param_order:
@@ -3897,6 +4134,14 @@ methods:
     name: getLocation
     provenance: nxt:jag::game::GWCWorld
     doc: Returns the GWCLocation metadata entry for this world's country.
+  kj.b (Z)Z:
+    name: pollServerPacket
+    provenance: 592:crossref/networking
+    doc: Invokes readNextServerPacket with T2 protocol error capture and reconnect handling.
+  kv.e (B)V:
+    name: processMapLoading
+    provenance: 592:crossref/scene-rebuild
+    doc: Drives state-25/28 map-square downloads, terrain/loc scene assembly, and transition back to state 30.
   lq.a (B)V:
     name: flushWriteBuffer
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -3925,6 +4170,12 @@ methods:
     name: read
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Reads an exact byte range from the buffered file, merging cached read and dirty write windows.
+  lq.b (Z)V:
+    name: decodeRebuildNormal
+    arguments:
+      0: loginRebuild
+    provenance: nxt:protocol/ServerProt
+    doc: Decodes REBUILD_NORMAL zone coordinates, build-area size, and XTEA keys before triggering rebuildScene.
   lq.c (I)Ljava/io/File;:
     name: getFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -4013,6 +4264,10 @@ methods:
     name: hashCp1252
     provenance: nxt:libs/oldscape/jagex3/CP1252Tools
     doc: Computes the JS5 CP1252 DJB/31x string hash used by Js5Index name tables.
+  oa.a (I)V:
+    name: invalidateMinimapSprite
+    provenance: nxt:jag::ClientMiniMap
+    doc: Clears the cached minimap terrain sprite so it is regenerated for the rebuilt scene.
   oi.a (B)Lrt;:
     name: getIndex
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
@@ -4037,6 +4292,28 @@ methods:
     name: decompress
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
     doc: Validates the 0x1F 0x8B GZIP header and inflates a JS5 container payload.
+  pp.a (ZBIIZ)V:
+    name: rebuildScene
+    arguments:
+      0: loginRebuild
+      2: zoneZ
+      3: zoneX
+      4: force
+    provenance: nxt:protocol/ServerProt
+    doc: Rebases sceneBaseX/sceneBaseZ, shifts live entities/hint arrows/mapFlagX/mapFlagZ, and enters map loading state 25.
+  rq.<init> (Ljk;ILfs;)V:
+    arguments:
+      0: modeGame
+      1: languageId
+      2: configArchive
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: Creates a QuestTypeList backed by JS5 archive 2 group 35.
+  rq.a (BI)Lhv;:
+    name: get
+    arguments:
+      1: id
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/QuestType
+    doc: Loads and caches the QuestType definition for the requested quest ID.
   rt.a ([BI)V:
     name: loadIndex
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
@@ -4073,6 +4350,27 @@ methods:
     name: get
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
     doc: Looks up an integer key (name hash) in the open-addressing table, returning its ordinal or -1.
+  uk.a (IBI)Lhp;:
+    name: findAdd
+    move_to: DelayedStateChange
+    arguments:
+      0: targetId
+      2: type
+    provenance: nxt:jag::DelayedStateChange::FindAdd
+    doc: Looks up or inserts a DelayedStateChange entry in changesByKey for (type, targetId).
+  ve.a (IIII)V:
+    name: sendWalkClick
+    arguments:
+      0: localX
+      2: clickType
+      3: localZ
+    provenance: nxt:protocol/ClientProt
+    doc: Emits MOVE_GAMECLICK or MOVE_MINIMAPCLICK and schedules a client-predicted minimap flag update.
+  vi.g (I)V:
+    name: clearAll
+    move_to: DelayedStateChange
+    provenance: nxt:jag::DelayedStateChange::ChangeMainState
+    doc: Clears changesByKey, clientQueue, and serverQueue during game-state resets.
   vl.a (I)V:
     name: stop
     provenance: nxt:libs/js5/Js5DiskCache
@@ -4157,6 +4455,10 @@ methods:
     name: writePacket
     provenance: nxt:protocol/ClientProt
     doc: Writes an ISAAC-enciphered ClientProt opcode header into outBuffer.
+  wa.a (I)V:
+    name: processGameTick
+    provenance: nxt:jag::MainLogicManager::ChangeMainState
+    doc: Runs one in-game logic cycle, draining inbound server packets before committing DelayedStateChange entries.
   wb.a (I)V:
     name: release
     provenance: 592:crossref/toolkit-opengl
@@ -4181,6 +4483,35 @@ methods:
     name: isSupported
     provenance: 592:crossref/toolkit-opengl
     doc: Returns whether FBO post-processing resources were initialized.
+  wh.a (III)V:
+    name: setMapFlag
+    move_to: DelayedStateChange
+    arguments:
+      1: localX
+      2: localZ
+    provenance: nxt:protocol/ServerProt
+    doc: Enqueues a server-confirmed type-15 DelayedStateChange for SET_MAP_FLAG (localX, localZ).
+  wh.a (IZLl;Luu;Lma;III)V:
+    name: drawMapDot
+    arguments:
+      0: clipX
+      2: sprite
+      3: component
+      4: clipMask
+      5: offsetZ
+      6: offsetX
+      7: clipY
+    provenance: nxt:jag::ClientMiniMap::DrawMapDot
+    doc: Projects a rotated minimap marker (dot or flag) relative to the player and clips it to the minimap circle.
+  wq.a (Luu;IIILya;)V:
+    name: drawMinimap
+    arguments:
+      0: component
+      1: x
+      3: y
+      4: toolkit
+    provenance: nxt:jag::ClientComponentMiniMap::MainDraw
+    doc: Renders the rotated minimap terrain sprite, icons, entities, hint arrows, and destination map flag.
   wu.a ([BZ)[B:
     name: decompressJs5Container
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression

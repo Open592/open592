@@ -288,6 +288,20 @@ public final class CorpusPipelineIntegrationTest {
                 StandardCharsets.UTF_8);
         assertTrue(clientProtSource.contains("ClientProt(int opcode, int size)"));
 
+        String delayedStateSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/DelayedStateChange.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(delayedStateSource.contains("DelayedStateChange(int type, int targetId)"));
+        assertTrue(delayedStateSource
+                .contains("static final void setMapFlag(int localX, int localZ)"));
+        assertTrue(delayedStateSource.contains("static final void applyMapFlagPrediction()"));
+
+        String hintArrowSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/HintArrow.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(hintArrowSource
+                .contains("static final HintArrow[] hintArrows = new HintArrow[8];"));
+
         String modeGameSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/ModeGame.java"), StandardCharsets.UTF_8);
         assertFalse(modeGameSource.contains("gpi1"));
