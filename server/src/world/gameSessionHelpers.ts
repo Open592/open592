@@ -18,6 +18,7 @@ import {
   buildIfOpenTop,
   buildIfSetHide,
   buildMessageGame,
+  buildMinimapFlag,
   buildRunClientScript,
   buildToplevelVarTransmit,
   buildUpdateRunEnergy,
@@ -28,7 +29,9 @@ import {
   buildVarp,
   SUB_INTERFACE_TYPE,
 } from "./packets.ts";
+import type { TilePoint } from "./pathfinder.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
+import type { Scene } from "./scene.ts";
 
 /** Parsed coordinates and run flag from a client-to-server scenery interaction packet. */
 export interface ParsedLocOp {
@@ -202,4 +205,20 @@ export function resolveGameframeButtonAction(
     return { kind: "restore_frame" };
   }
   return { kind: "none" };
+}
+
+/** Builds a {@code MINIMAP_FLAG} packet rebased to the active scene origin, or clears if absent or out of bounds. */
+export function buildMinimapFlagForScene(
+  scene: Pick<Scene, "baseX" | "baseZ" | "buildSize">,
+  destination: TilePoint | undefined,
+): ServerPacket {
+  if (destination === undefined) {
+    return buildMinimapFlag();
+  }
+  const localX = destination.x - scene.baseX;
+  const localZ = destination.z - scene.baseZ;
+  if (localX >= 0 && localX < scene.buildSize && localZ >= 0 && localZ < scene.buildSize) {
+    return buildMinimapFlag(localX, localZ);
+  }
+  return buildMinimapFlag();
 }

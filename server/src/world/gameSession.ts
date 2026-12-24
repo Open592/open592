@@ -14,6 +14,7 @@ import { frameStyleFromDisplayMode, VARP_RUN_MODE } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import {
   buildGameframePackets,
+  buildMinimapFlagForScene,
   buildPlayerStatePackets,
   parseLocOpPacket,
   resolveGameframeButtonAction,
@@ -168,15 +169,20 @@ export class GameSession {
       return;
     }
     const outcome = this.#movement.stepTick(this.#player, this.#scene.clip);
-    if (outcome.clearMinimapFlag) {
-      this.#sendPacket(buildMinimapFlag());
-    }
-    if (this.#scene.needsRebuild(this.#player.x, this.#player.z, this.#player.plane)) {
+    const packets: ServerPacket[] = [];
+    const rebuilt = this.#scene.needsRebuild(this.#player.x, this.#player.z, this.#player.plane);
+    if (rebuilt) {
       const rebuild = this.#scene.rebuild(this.#player.x, this.#player.z, this.#player.plane, true);
       this.#gpi.rebase(this.#scene.baseX, this.#scene.baseZ);
-      this.#sendPacket(rebuild);
+      packets.push(rebuild);
     }
-    this.#sendPacket(buildPlayerInfo(this.#gpi.buildTick()));
+    if (outcome.clearMinimapFlag) {
+      packets.push(buildMinimapFlag());
+    } else if (rebuilt && this.#movement.destination !== undefined) {
+      packets.push(buildMinimapFlagForScene(this.#scene, this.#movement.destination));
+    }
+    packets.push(buildPlayerInfo(this.#gpi.buildTick()));
+    this.#sendMany(packets);
   }
 
   /** Marks this session closed so further ticks or socket callbacks become no-ops. */
@@ -250,22 +256,7 @@ export class GameSession {
       targetZ,
       ctrlRun,
     );
-    if (endpoint === undefined) {
-      this.#sendPacket(buildMinimapFlag());
-      return;
-    }
-    const localX = endpoint.x - this.#scene.baseX;
-    const localZ = endpoint.z - this.#scene.baseZ;
-    if (
-      localX >= 0 &&
-      localX < this.#scene.buildSize &&
-      localZ >= 0 &&
-      localZ < this.#scene.buildSize
-    ) {
-      this.#sendPacket(buildMinimapFlag(localX, localZ));
-    } else {
-      this.#sendPacket(buildMinimapFlag());
-    }
+    this.#sendPacket(buildMinimapFlagForScene(this.#scene, endpoint));
   }
 
   #handleIfButton(op: number, body: Uint8Array): void {
@@ -291,7 +282,11 @@ export class GameSession {
     } else if (action.kind === "restore_frame") {
       const rebuild = this.#scene.rebuild(this.#player.x, this.#player.z, this.#player.plane, true);
       this.#gpi.rebase(this.#scene.baseX, this.#scene.baseZ);
-      this.#sendPacket(rebuild);
+      const batch: ServerPacket[] = [rebuild];
+      if (this.#movement.destination !== undefined) {
+        batch.push(buildMinimapFlagForScene(this.#scene, this.#movement.destination));
+      }
+      this.#sendMany(batch);
       this.#player.pendingAppearance = true;
       this.#sendMany(buildGameframePackets(this.#frameStyle, 2, () => this.#nextSequence()));
       this.#sendMany(buildPlayerStatePackets(this.#profile, this.#movement.runMode, false));

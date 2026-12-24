@@ -32,6 +32,11 @@ export class MovementQueue {
     return this.#waypoints.length;
   }
 
+  /** Final queued destination tile, or {@code undefined} when no route is active. */
+  get destination(): TilePoint | undefined {
+    return this.#waypoints.at(-1);
+  }
+
   /** Flips persistent run mode and applies it to any active journey. */
   toggleRunMode(): boolean {
     this.#runMode = !this.#runMode;
