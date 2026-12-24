@@ -116,6 +116,10 @@ classes:
     name: da
     provenance: 592:sw3d-abi
     doc: Native sw3d lit 3D model peer extending t. Binary name pinned by sw3d JNI ABI.
+  db:
+    name: TriggerType
+    provenance: 592:crossref/script
+    doc: Marker interface implemented by CS2 script trigger descriptors such as ClientTriggerType.
   dc:
     name: SafeModeAlphaFont
     provenance: 592:crossref/toolkit-safemode
@@ -256,6 +260,10 @@ classes:
     name: BrowserBridge
     provenance: 592:crossref/browser-bridge
     doc: Static bridge forwarding browser JavaScript calls (zap, unzap, loggedout, resizing) to HostBrowserBridge.
+  ho:
+    name: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChat dynamic command descriptor specifying client/server transmit byte widths and parameter count.
   hp:
     name: DelayedStateChange
     provenance: nxt:jag::DelayedStateChange
@@ -288,6 +296,10 @@ classes:
     name: DisplayModeInfo
     provenance: 592:crossref/display-mode
     doc: Fullscreen display mode descriptor holding width, height, bit depth, and refresh rate queried via SignLink.
+  id:
+    name: PrivateChatMode
+    provenance: 592:crossref/chat
+    doc: Private chat filter mode descriptor (ALL, FRIENDS, OFF) synchronized with CHAT_FILTER_SETTINGS_PRIVATECHAT.
   im:
     name: GlCubeMapTexture
     provenance: 592:crossref/toolkit-opengl
@@ -529,6 +541,10 @@ classes:
     name: LinkedList
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
     doc: Intrusive circular doubly-linked list over Linkable nodes.
+  pn:
+    name: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: Client-side CS2 script trigger descriptor for world-map element ops and hover/leave/repeat hooks.
   pp:
     name: GzipDecompressor
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
@@ -813,8 +829,14 @@ classes:
 fields:
   a.f Lbg;:
     name: LOC_DEL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(45, 2) standalone wrapper dispatching ZoneProt.LOC_DEL.
+  ab.k Lbg;:
+    name: IF_SETGRAPHIC
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(5, 8) updating an interface component sprite/graphic ID via DelayedStateChange type 14.
   ab.o Lgk;:
     name: LOADED_WORDPACK
     move_to: LocalizedText
@@ -826,6 +848,7 @@ fields:
     doc: Global outbound game/login IsaacPacket buffer.
   ac.w Lbg;:
     name: UPDATE_CLANCHAT_CHANNEL_FULL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(81, -2) sending the full member list for a 592-era clan chat channel.
   ac.x Lgk;:
@@ -843,10 +866,22 @@ fields:
     doc: 2D texture width in texels.
   af.L Lsl;:
     name: IF_BUTTON6
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(66, 8) for interface component option 6 clicks.
+  af.N Lbg;:
+    name: IF_SETSCROLLPOS
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(89, 8) setting an interface container vertical scroll offset via DelayedStateChange type 12.
+  ag.j Lbg;:
+    name: IF_SETANGLE
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(82, 12) setting an interface component model rotation and zoom via DelayedStateChange type 8.
   aj.x Lbg;:
     name: UPDATE_UID192
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(0, 28) updating the 24-byte random.dat UID192 cookie with CRC check.
   ak.b Ljava/lang/String;:
@@ -855,6 +890,7 @@ fields:
     doc: Country or region name.
   ak.j Lbg;:
     name: VARBIT_SMALL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(14, 3) updating a player varbit with a 1-byte value.
   ak.l I:
@@ -907,6 +943,7 @@ fields:
     doc: Sticky flag set when the background writer thread encounters an IOException.
   am.b Lsl;:
     name: NO_TIMEOUT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(74, 0) keepalive heartbeat transmitted every 50 idle ticks.
   ap.c I:
@@ -943,6 +980,7 @@ fields:
     doc: Loading status text for allocated memory.
   ba.z Lbg;:
     name: VARP_SMALL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(40, 3) updating a player varp with a signed 1-byte value.
   bb.a I:
@@ -983,14 +1021,17 @@ fields:
     doc: Bottom trim padding in pixels.
   be.z Lbg;:
     name: MESSAGE_QUICKCHAT_PRIVATE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(87, -1) delivering an inbound quickchat private message.
   bf.e Lsl;:
     name: PING_STATISTICS
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(19, 2) reporting measured ICMP ping latency to the server.
   bf.f Lbg;:
     name: UPDATE_RUNENERGY
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(18, 1) updating the local player run energy percentage.
   bg.f I:
@@ -1013,10 +1054,12 @@ fields:
     doc: HashTable indexing active DelayedStateChange nodes by (type << 32 | targetId).
   bo.e Lbf;:
     name: LOC_ANIM
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(6, 4) playing a SeqType animation on a placed scenery loc.
   bs.h Lbf;:
     name: PROJANIM_SPECIFIC
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(11, 18) spawning a half-tile projectile anchored to source and target entities.
   bs.p Lgk;:
@@ -1024,8 +1067,14 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/localized-text
     doc: Item Discard action label.
+  bv.B Lho;:
+    name: ENUM_STRING_STATBASE
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(11, 0, 1, 2) resolving a 1-byte stat-based server value through an EnumType table.
   bv.M Lbg;:
     name: MESSAGE_QUICKCHAT_PRIVATE_ECHO
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(69, -1) echoing an outgoing quickchat private message.
   bw.k Lgk;:
@@ -1035,10 +1084,12 @@ fields:
     doc: Loading status text for loaded textures.
   bw.l Lsl;:
     name: IF_BUTTON5
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(64, 8) for interface component option 5 clicks.
   bw.v Lbg;:
     name: MESSAGE_GAME
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(26, -1) delivering a typed game or chat message to the chatbox.
   bw.w Lgk;:
@@ -1053,28 +1104,52 @@ fields:
     doc: Loading status text for loaded core fonts.
   c.d Lbg;:
     name: REBUILD_REGION
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(59, -2) rebuilding a dynamically constructed instanced scene.
+  ca.A Lsl;:
+    name: MESSAGE_PUBLIC
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(79, -1) sending a Huffman-compressed public or clan chat message.
   ca.v Lsl;:
     name: EVENT_APPLET_FOCUS
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(48, 1) reporting AWT applet window focus gain or loss.
+  cb.b Lbg;:
+    name: CAM_MOVETO
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(108, 8) moving the scripted cutscene camera to a target world coordinate.
+  cc.d Lho;:
+    name: ENUM_STRING
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(6, 0, 4, 2) resolving a 4-byte server value through an EnumType table.
   cc.g Lfs;:
     name: JS5_MIDI_SONGS
     provenance: 592:crossref/js5-archives
     doc: 'JS5 archive 6: streamed MIDI music tracks.'
   cf.E Lbg;:
     name: LOC_PREFETCH
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(30, 3) standalone wrapper dispatching ZoneProt.LOC_PREFETCH.
   cg.n Lbg;:
     name: LOGOUT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(33, 0) terminating the active world session and returning to the login screen.
   cg.v Lfs;:
     name: JS5_MAPS
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 5: map-square terrain (m/um) and XTEA-encrypted location (l/ul) files.'
+  ch.d Lsl;:
+    name: CLOSE_MODAL
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(69, 0) notifying the server that active modal interfaces were closed.
   ch.g Lgk;:
     name: LOADING_DEFAULTS
     move_to: LocalizedText
@@ -1118,14 +1193,21 @@ fields:
     doc: Vertical height offset above ground for tile-targeted hint arrows.
   client.fb Lsp;:
     name: WTRC
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(1) release-candidate staging environment.
+  client.mb Lpn;:
+    name: OPWORLDMAPELEMENT2
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(11) fired when world-map element option 2 is clicked.
   cn.C Lfs;:
     name: JS5_CONFIG_SPOT
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 21: SpotAnimType graphical effect definitions.'
   ct.b Lbg;:
     name: OBJ_REVEAL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(99, 7) standalone wrapper dispatching ZoneProt.OBJ_REVEAL.
   ct.d Lgk;:
@@ -1158,8 +1240,14 @@ fields:
     name: JS5_CONFIG_VARBIT
     provenance: 592:crossref/js5-archives
     doc: 'JS5 archive 22: VarBitType bit-range variable definitions.'
+  dd.z Lsl;:
+    name: OPPLAYER8
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(60, 3) clicking player option 8.
   de.c Ljc;:
     name: WIP
+    move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(2) work-in-progress cache channel (.jagex_cache_34).
   df.o Lfs;:
@@ -1263,8 +1351,14 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu collapsed more-options suffix.
+  dk.x Lho;:
+    name: COMMAND_2
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(2, 4, 4, 0) carrying a 4-byte integer payload formatted with Long.toString.
   dm.o Lbg;:
     name: NPC_INFO
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(77, -2) synchronising nearby NPCs with standard 12-bit type IDs.
   dp.a I:
@@ -1277,8 +1371,14 @@ fields:
     doc: ISAAC mixing accumulator (aa).
   dp.e Lbg;:
     name: UPDATE_IGNORELIST
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(35, -2) replacing the player's ignore list entries.
+  dp.f Lho;:
+    name: COMMAND_8
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(8, 0, 4, 1) carrying a 4-byte server-evaluated integer payload.
   dp.j [I:
     name: state
     provenance: nxt:libs/oldscape/jagex3/Isaac
@@ -1299,6 +1399,16 @@ fields:
     name: JS5_CONFIG
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 2: general config groups (flu, idk, flo, inv, param, varp, varc, struct, bas, cursor, msi, quest, mel).'
+  dq.c Lbg;:
+    name: CAM_FORCEANGLE
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(71, 6) forcing camera yaw and pitch angles when in scripted camera mode.
+  dq.d Lid;:
+    name: FRIENDS
+    move_to: PrivateChatMode
+    provenance: 592:crossref/chat
+    doc: PrivateChatMode(1) restricting private messages to friends only (default fallback).
   dr.s Lgk;:
     name: UNABLE_TO_FIND
     move_to: LocalizedText
@@ -1309,8 +1419,19 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu Attack action label.
+  dw.t Lsl;:
+    name: IGNORELIST_ADD
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(9, -1) adding a player to the ignore list.
+  e.f Lsl;:
+    name: OPPLAYER5
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(36, 3) clicking player option 5.
   e.h Lbg;:
     name: IF_SETTEXT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(1, -2) setting the displayed text of an interface Component.
   e.i Lpp;:
@@ -1329,6 +1450,11 @@ fields:
     name: orphan
     provenance: nxt:libs/oldscape/jagex3/js5/Js5QueueRequest
     doc: Marks completed urgent requests eligible for periodic orphan eviction.
+  ed.G Lsl;:
+    name: IGNORELIST_DEL
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(0, -1) removing a player from the ignore list.
   ed.L Ljava/math/BigInteger;:
     name: rsaExponent
     provenance: 592:protocol/rsa
@@ -1347,6 +1473,7 @@ fields:
     doc: Wire service selector or login handshake opcode byte.
   eh.c Lsl;:
     name: MOVE_MINIMAPCLICK
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(59, 18) sending a minimap movement walk request.
   eh.e Lfs;:
@@ -1357,6 +1484,11 @@ fields:
     name: cacheDataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Shared main_file_cache.dat2 BufferedRandomAccessFile singleton.
+  em.c Lpn;:
+    name: WORLDMAPELEMENTMOUSEREPEAT
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(17) fired every tick while the pointer hovers over a world-map element.
   em.e Lvu;:
     name: cursor
     provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
@@ -1370,10 +1502,20 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for CS2 interface scripts.
+  eo.l Lsl;:
+    name: OPOBJ3
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(80, 7) clicking ground-item option 3.
   eo.n Lnj;:
     name: js5MasterIndex
     provenance: nxt:libs/js5/Js5MasterIndex
     doc: Global Js5MasterIndex singleton managing archive providers.
+  eq.H Lpn;:
+    name: OPWORLDMAPELEMENT3
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(12) fired when world-map element option 3 is clicked.
   eq.I Lgk;:
     name: CHECKING_UPDATES
     move_to: LocalizedText
@@ -1396,6 +1538,7 @@ fields:
     doc: Immediate FIFO queue of server-confirmed DelayedStateChange nodes without an active client delay.
   ev.L Lsl;:
     name: OPLOC1
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(77, 7) clicking scenery loc option 1.
   fd.Bf Z:
@@ -1406,6 +1549,11 @@ fields:
     name: farPlane
     provenance: 592:crossref/toolkit-opengl
     doc: Far clipping plane Z distance (default 3584).
+  fd.Ec Lsl;:
+    name: MESSAGE_QUICKCHAT_PRIVATE
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(2, -1) sending a private QuickChat message to a target player.
   fd.Gf I:
     name: maxTextureCoords
     provenance: 592:crossref/toolkit-opengl
@@ -1584,14 +1732,27 @@ fields:
     doc: Map of additional prepared AWT Canvases to native OpenGL surface handles.
   fe.j Lbg;:
     name: NPC_INFO_LARGE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(95, -2) synchronising nearby NPCs with extended 14-bit type IDs.
+  ff.c Lbg;:
+    name: IF_SETNPCHEAD
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(39, 8) displaying an NPC chathead on an interface component.
   ff.k Lbf;:
     name: OBJ_COUNT
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(3, 7) updating the quantity of an existing ground item stack.
+  ff.l Lsl;:
+    name: CLIENT_CHEAT
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(78, -1) executing a developer console command on the server.
   fg.a Lbg;:
     name: UPDATE_ZONE_PARTIAL_FOLLOWS
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(28, 3) setting the active 8x8 zone origin for subsequent partial zone packets.
   fg.d Lgk;:
@@ -1601,14 +1762,27 @@ fields:
     doc: Loading status text while allocating memory.
   fj.u Lsl;:
     name: OPLOC6
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(73, 2) requesting examine text for a scenery loc.
+  fk.t Lsl;:
+    name: OPPLAYER1
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(40, 3) clicking player option 1.
   fn.g Lbg;:
     name: SOUND_AREA
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(104, 6) standalone wrapper dispatching ZoneProt.SOUND_AREA.
+  fp.c Lsl;:
+    name: OPOBJ2
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(29, 7) clicking ground-item option 2.
   fp.e Lbg;:
     name: UPDATE_INV_PARTIAL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(32, -2) applying incremental slot updates to an item container.
   fp.g Lgk;:
@@ -1645,6 +1819,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded world list data.
+  ft.N Lbg;:
+    name: IF_SETPLAYERMODEL_OTHER
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(20, 12) displaying another player model on an interface component.
   gb.a I:
     name: flags
     provenance: nxt:jag::game::GWCWorld
@@ -1657,6 +1836,16 @@ fields:
     name: players
     provenance: nxt:jag::game::GWCWorld
     doc: Current online player count reported by the world list.
+  gd.o Lsl;:
+    name: OPPLAYER6
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(76, 3) clicking player option 6.
+  gd.q Lsl;:
+    name: RESUME_PAUSEBUTTON
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(18, 6) continuing a server-paused dialogue component.
   gd.r Lya;:
     name: activeToolkit
     provenance: 592:crossref/toolkit-state
@@ -1679,10 +1868,36 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded config.
+  gm.Q Lsl;:
+    name: OPPLAYER4
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(65, 3) clicking player option 4.
+  gn.f Lsl;:
+    name: RESUME_P_COUNTDIALOG
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(81, 4) submitting a 32-bit integer count input dialogue.
+  gn.l Lbg;:
+    name: IF_SETCOLOUR
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(62, 8) updating an interface component RGB555 colour via DelayedStateChange type 6.
+  go.l Lsl;:
+    name: FRIENDLIST_DEL
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(27, -1) removing a player from the friends list.
   gq.a Lbf;:
     name: OBJ_ADD
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(10, 5) adding a ground item stack to the active zone.
+  gs.G Lbg;:
+    name: IF_SETPLAYERHEAD
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(24, 6) displaying the local player chathead on an interface component.
   gt.o Lgk;:
     name: CANCEL
     move_to: LocalizedText
@@ -1697,12 +1912,19 @@ fields:
     name: canvasWidth
     provenance: 592:crossref/window-state
     doc: Active game canvas width in logical pixels.
+  he.k Lbg;:
+    name: MESSAGE_QUICKCHAT_PUBLIC
+    move_to: ServerProt
+    provenance: 592:crossref/protocol
+    doc: Inbound ServerProt(91, -1) delivering a quick-chat message with sender name, crown, and phrase payload.
   hg.f Lsl;:
     name: IF_BUTTON3
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(62, 8) for interface component option 3 clicks.
   hh.b Lbf;:
     name: LOC_ADD_CHANGE
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(12, 4) placing or replacing a scenery loc in the active zone.
   hh.e Lgk;:
@@ -1712,6 +1934,7 @@ fields:
     doc: Colon separator label.
   hh.g Lbg;:
     name: UPDATE_STOCKMARKET_SLOT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(47, 20) updating a Grand Exchange (stockmarket) offer slot.
   hh.h Lcw;:
@@ -1728,12 +1951,35 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Ground item context menu Take action label.
+  hk.Ib Lbg;:
+    name: VORBIS_SOUND
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(100, 6) playing a JS5_VORBIS speech/sound stream.
+  ho.a I:
+    name: clientTransmitSize
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Byte width packed by the client when transmitting a dynamic QuickChat command value.
+  ho.b I:
+    name: paramCount
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Number of 16-bit static configuration parameters decoded per command in QuickChatPhraseType.
+  ho.c I:
+    name: serverTransmitSize
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Byte width read from the server when decoding a dynamic QuickChat command value.
+  ho.e I:
+    name: id
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Numeric QuickChatDynamicCommand identifier.
   ho.f Lbf;:
     name: SOUND_AREA
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(2, 6) playing a positional area sound effect in the active zone.
   hp.D Leh;:
     name: INIT_GAME_CONNECTION
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(14, 1) initiating a world/game login handshake.
   hp.F I:
@@ -1754,38 +2000,47 @@ fields:
     doc: First integer payload field (holds localX for type-15 SET_MAP_FLAG updates).
   hp.N Leh;:
     name: INIT_JS5REMOTE_CONNECTION
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(15, 4) initiating a JS5 update-server session.
   hp.P Leh;:
     name: GAMELOGIN
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(16, -2) submitting a new game-world login payload.
   hp.Q Leh;:
     name: GAMELOGIN_CONTINUE
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(17, 0) continuing a deferred game login after status 1.
   hp.R Leh;:
     name: RECONNECT_LOGIN
+    move_to: LoginProt
     provenance: 592:crossref/login
     doc: LoginProt(18, -2) submitting a reconnect login payload from state 40.
   hp.S Leh;:
     name: CREATE_CHECK_DOB
+    move_to: LoginProt
     provenance: 592:crossref/login
     doc: LoginProt(20, 6) validating account-creation date of birth and country.
   hp.T Leh;:
     name: CREATE_CHECK_NAME
+    move_to: LoginProt
     provenance: 592:crossref/login
     doc: LoginProt(21, 8) checking account-creation Base37 display-name availability.
   hp.U Leh;:
     name: CREATE_ACCOUNT
+    move_to: LoginProt
     provenance: 592:crossref/login
     doc: LoginProt(22, -2) submitting an RSA+XTEA account creation request.
   hp.V Leh;:
     name: REQUEST_WORLDLIST
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(23, 4) requesting the GWC world list with cached checksum.
   hp.X Leh;:
     name: CHECK_WORLD_SUITABILITY
+    move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: LoginProt(24, -1) requesting an auto-selected world ID redirect (status 101 + u16 worldId).
   hp.Z Lgk;:
@@ -1798,6 +2053,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for created gameworld.
+  hq.a Lbg;:
+    name: CAM_SMOOTHRESET
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(78, 2) smoothly interpolating the scripted camera back to standard player follow.
   hq.d Lgk;:
     name: PLEASEWAIT
     move_to: LocalizedText
@@ -1838,16 +2098,22 @@ fields:
     name: bitDepth
     provenance: 592:crossref/display-mode
     doc: Display mode color bit depth.
+  id.e I:
+    name: id
+    provenance: 592:crossref/chat
+    doc: Wire byte identifier for this PrivateChatMode (0=ALL, 1=FRIENDS, 2=OFF).
   ig.x Lfs;:
     name: JS5_WORLDMAPDATA
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 23: world map geography, labels, and static elements.'
   ii.B Lbg;:
     name: MAP_PROJANIM
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(57, 15) standalone wrapper dispatching ZoneProt.MAP_PROJANIM.
   il.a Lbg;:
     name: UPDATE_REBOOT_TIMER
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(92, 2) setting the server-shutdown countdown timer.
   im.B Lgk;:
@@ -1859,6 +2125,11 @@ fields:
     name: size
     provenance: 592:crossref/toolkit-opengl
     doc: Edge dimension in texels of each square cubemap face.
+  in.i Lbg;:
+    name: CLIENT_SETVARCSTR_LARGE
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(54, -2) updating a client string variable (varcstr) with a 2-byte length prefix.
   in.j I:
     name: rebuildZoneX
     provenance: 592:crossref/scene-rebuild
@@ -1882,12 +2153,19 @@ fields:
     doc: Loading status prefix for textures.
   iq.b Lbg;:
     name: MESSAGE_PRIVATE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(46, -1) delivering an inbound Huffman-compressed private message.
   ir.b Lsl;:
     name: FACE_SQUARE
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(22, 4) requesting facing or walking to a specific square.
+  it.g Lho;:
+    name: COMMAND_4
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(4, 1, 1, 1) carrying a 1-byte payload with 1 config parameter.
   iv.S I:
     name: activeToolkitMode
     provenance: 592:crossref/toolkit-state
@@ -1900,6 +2178,11 @@ fields:
     name: data
     provenance: nxt:libs/oldscape/jagex3/Packet
     doc: Backing byte array holding Packet wire bytes.
+  j.i Lbg;:
+    name: SETDRAWORDER
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(48, 3) adjusting scene entity draw-priority ordering mode.
   j.p Lgk;:
     name: MILLION_SHORT
     move_to: LocalizedText
@@ -1907,6 +2190,7 @@ fields:
     doc: Compact item-icon million stack suffix.
   ja.c Lbf;:
     name: TEXT_COORD
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(4, -1) rendering floating colored text over a world coordinate.
   jb.U I:
@@ -1919,6 +2203,7 @@ fields:
     doc: Numeric ModeWhat channel ID added to 32 for cache directory naming.
   je.H Ljc;:
     name: LIVE
+    move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(0) live cache channel (.jagex_cache_32).
   je.I Liv;:
@@ -1935,12 +2220,19 @@ fields:
     doc: Trailing byte count reserved at the end of packet.data (2 for group version trailer, 0 for index).
   je.M Lbf;:
     name: LOC_PLAYER_MERGE
+    move_to: ZoneProt
     provenance: 592:crossref/zone-prot
     doc: ZoneProt(5, 14) attaching a loc model overlay to a player for exact-move traversal.
   je.N Lbf;:
     name: MAP_ANIM
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(14, 7) playing a SpotAnimType graphical effect on a zone tile.
+  jf.I Lbg;:
+    name: IF_SETPLAYERHEAD_IGNOREWORN
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(90, 12) rendering a 3-IDKit player chathead ignoring worn equipment on an interface component.
   jf.J I:
     name: minimapState
     provenance: nxt:protocol/ServerProt
@@ -1964,6 +2256,7 @@ fields:
     doc: Bit length of the Huffman codeword for each byte value 0..255.
   ji.n Lbg;:
     name: URL_OPEN
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(16, -1) opening an ISAAC-encrypted URL via SignLink.
   jj.f Lgk;:
@@ -1977,6 +2270,7 @@ fields:
     doc: Numeric ModeGame product ID.
   jk.e Lbg;:
     name: VARP_LARGE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(79, 6) updating a player varp with a 32-bit integer value.
   jk.h Ljava/lang/String;:
@@ -1988,17 +2282,29 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu Walk here action label.
+  jm.L Lho;:
+    name: COMMAND_9
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(9, 0, 4, 1) carrying a 4-byte server-evaluated integer payload.
   jn.c Lgk;:
     name: CHATCOL_GLOW1
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix glow1.
+  jq.T Lbg;:
+    name: IF_SETPOSITION
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(67, 10) repositioning an interface component via DelayedStateChange type 11.
   jr.I Lbg;:
     name: REBUILD_NORMAL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(13, -2) loading a static map-square scene and XTEA region keys.
   jt.D Ljk;:
     name: RUNESCAPE
+    move_to: ModeGame
     provenance: nxt:libs/constants/ModeGame
     doc: ModeGame(0, "runescape").
   jt.L Lfs;:
@@ -2007,14 +2313,21 @@ fields:
     doc: 'JS5 archive 9: procedural texture definitions.'
   ju.I Lsl;:
     name: CLIENT_DETAILOPTIONS_STATUS
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(32, -1) transmitting the serialized ClientOptions preferences blob.
   ju.K Lfs;:
     name: JS5_CLIENTSCRIPTS
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 12: compiled CS2 client scripts.'
+  kb.i Lbg;:
+    name: CAM_LOOKAT
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(37, 8) rotating the scripted cutscene camera to look at a world coordinate.
   kd.p Lbg;:
     name: TEXT_COORD
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(42, -1) standalone wrapper dispatching ZoneProt.TEXT_COORD.
   kf.h I:
@@ -2025,6 +2338,11 @@ fields:
     name: activity
     provenance: nxt:jag::game::GWCWorld
     doc: World activity or theme label.
+  kf.j Lsl;:
+    name: OPNPC2
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(35, 3) clicking NPC option 2.
   kf.l Ljava/lang/String;:
     name: address
     provenance: nxt:jag::game::GWCWorld
@@ -2039,6 +2357,7 @@ fields:
     doc: Global SignLink service worker singleton.
   kj.c Lbg;:
     name: UPDATE_ZONE_FULL_FOLLOWS
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(83, 3) clearing and selecting an 8x8 zone for full state reconstruction.
   kj.g I:
@@ -2063,15 +2382,42 @@ fields:
     doc: 'JS5 archive 13: bitmap font glyph advance and kerning tables.'
   km.e Lbg;:
     name: OBJ_DEL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(43, 3) standalone wrapper dispatching ZoneProt.OBJ_DEL.
+  km.k Lpn;:
+    name: OPWORLDMAPELEMENT4
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(13) fired when world-map element option 4 is clicked.
+  kn.c Lsl;:
+    name: FRIENDLIST_ADD
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(50, -1) adding a player to the friends list.
+  kq.b Lbg;:
+    name: IF_SETTARGETPARAM
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(36, 12) updating target parameter values for an interface component slot range.
   kq.f Lgk;:
     name: THOUSAND
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Expanded item stack thousand suffix.
+  kr.C Lsl;:
+    name: SEND_SNAPSHOT
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(52, -1) submitting an abuse report snapshot for a player.
+  kt.D Lsl;:
+    name: OPPLAYER3
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(45, 3) clicking player option 3.
   ku.m Lsp;:
     name: WTQA
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(2) QA staging environment.
   kv.P Lgk;:
@@ -2079,6 +2425,16 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu Face here action label.
+  la.c Lpn;:
+    name: WORLDMAPELEMENTMOUSELEAVE
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(16) fired when the pointer leaves a world-map element.
+  lc.E Lho;:
+    name: COMMAND_15
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(15, 0, 1, 0) carrying a 1-byte server-evaluated integer payload.
   lf.G Lst;:
     name: cache
     provenance: nxt:libs/js5/Js5DiskCache
@@ -2098,22 +2454,27 @@ fields:
     doc: Self-target label.
   lh.sd Lbg;:
     name: RUNCLIENTSCRIPT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(27, -2) invoking a CS2 ClientScript with typed integer and string arguments.
   lj.c Lsl;:
     name: EVENT_KEYBOARD
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(21, -1) reporting batched keyboard input timing telemetry.
   lj.d Lsl;:
     name: OPOBJ6
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(1, 2) requesting examine text for a ground item.
   lk.w Lsl;:
     name: IF_BUTTON8
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(28, 8) for interface component option 8 clicks.
   lk.x Lbg;:
     name: IF_CLOSESUB
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(44, 6) unmounting a mounted SubInterface from a target component slot.
   lk.z Lst;:
@@ -2122,6 +2483,7 @@ fields:
     doc: Js5LocalCache for archive 255 storing cached reference tables.
   ll.g Lsl;:
     name: EVENT_MOUSE_CLICK
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(49, 6) reporting mouse click coordinates, button, and elapsed time.
   ll.j Ljava/awt/Frame;:
@@ -2130,10 +2492,12 @@ fields:
     doc: Primary top-level AWT Frame when running as a standalone desktop window.
   ln.m Lsl;:
     name: APCOORDT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(54, 12) targeting a world tile with an active interface spell or item.
   ln.r Lsl;:
     name: MOVE_GAMECLICK
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(5, 5) sending a 3D scene tile movement walk request.
   ln.u Ll;:
@@ -2142,6 +2506,7 @@ fields:
     doc: Rendered 512x512 terrain and wall minimap texture for the active build area.
   lp.l Lsp;:
     name: WTI
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(5) internal staging environment.
   lq.a J:
@@ -2150,6 +2515,7 @@ fields:
     doc: Logical byte cursor within the buffered file.
   lq.d Lbg;:
     name: UPDATE_ZONE_PARTIAL_ENCLOSED
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(8, -2) delivering an enclosed batch of ZoneProt updates for an 8x8 zone.
   lq.f J:
@@ -2203,13 +2569,24 @@ fields:
     doc: Friend list conflict removal suffix.
   lt.h Lbg;:
     name: UPDATE_FRIENDLIST
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(2, -2) updating entries on the player's friends list.
+  lt.i Lbg;:
+    name: IF_SETMODEL
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(23, 8) binding a raw 3D model ID to an interface component.
   lu.D Lgk;:
     name: CHATCOL_GLOW3
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix glow3.
+  lu.L Lbg;:
+    name: SYNTH_SOUND
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(19, 6) playing a JS5_SYNTH_SOUNDS sound effect.
   lv.B Lvl;:
     name: diskCache
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
@@ -2288,12 +2665,23 @@ fields:
     doc: In-flight disk or network request loading this archive's reference table.
   m.c Lbg;:
     name: PLAYER_INFO
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(97, -2) synchronising player positions and extended update blocks (GPI).
   mb.A I:
     name: loginState
     provenance: 592:crossref/login
     doc: World login handshake state machine step (0..12).
+  mb.y Lsl;:
+    name: MESSAGE_QUICKCHAT_PUBLIC
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(3, -1) sending a public or clan-chat QuickChat message.
+  mc.l Lbg;:
+    name: MIDI_JINGLE
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(21, 6) playing a one-shot jingle from JS5_MIDI_JINGLES.
   md.b Lgk;:
     name: LOADING_SPRITES
     move_to: LocalizedText
@@ -2303,6 +2691,11 @@ fields:
     name: js5Socket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Transient BufferedSocket performing the JS5 service-15 handshake.
+  mf.b Lsl;:
+    name: RESUME_P_NAMEDIALOG
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(53, -1) submitting a player name input dialogue.
   mg.h Lgk;:
     name: STARTING_3D_LIBRARY
     move_to: LocalizedText
@@ -2313,10 +2706,26 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix wave.
+  mg.k Lsl;:
+    name: RESUME_P_STRINGDIALOG
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(72, -1) submitting a free-form string input dialogue.
   mj.P Lbg;:
     name: MAP_ANIM
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(72, 6) standalone wrapper dispatching ZoneProt.MAP_ANIM.
+  ml.D Lsl;:
+    name: OPOBJ5
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(26, 7) clicking ground-item option 5.
+  ml.G Lsl;:
+    name: OPPLAYER7
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(68, 3) clicking player option 7.
   ml.b I:
     name: width
     provenance: 592:crossref/toolkit-opengl
@@ -2331,6 +2740,7 @@ fields:
     doc: Framebuffer height in pixels derived from attached targets.
   mm.d Lsl;:
     name: OPLOCT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(16, 15) using a targeted spell or item on a scenery loc.
   mo.y Ltn;:
@@ -2340,14 +2750,17 @@ fields:
     doc: 500ms client-prediction delay queue holding pending DelayedStateChange nodes awaiting expiry.
   mp.i Lsl;:
     name: REFLECTION_CHECK_REPLY
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(4, -1) returning completed ReflectionCheck results.
   mr.K Lsl;:
     name: EVENT_CAMERA_POSITION
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(51, 4) reporting updated camera yaw and pitch angles.
   ms.e Lbg;:
     name: IF_OPENTOP
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(102, 5) switching the top-level root interface (e.g. 548 fixed or 746 resizable).
   mu.f Lgk;:
@@ -2359,18 +2772,35 @@ fields:
     name: JS5_INTERFACES
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 3: interface component hierarchies.'
+  mv.V Lbg;:
+    name: NPC_ANIM_SPECIFIC
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(61, 5) triggering a specific SeqType animation on an NPC entity.
   mv.Y Lsl;:
     name: OPNPCT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(33, 11) using a targeted spell or item on an NPC.
+  nc.b Lpn;:
+    name: OPWORLDMAPELEMENT1
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(10) fired when world-map element option 1 is clicked.
   nf.V Lvn;:
     name: js5NetQueue
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
     doc: Global Js5NetQueue singleton multiplexing remote JS5 downloads.
   nf.Z Lbg;:
     name: SET_MAP_FLAG
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(84, 2) placing or clearing the minimap destination flag coordinates.
+  nf.ab Lsl;:
+    name: IF_BUTTOND
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(75, 16) completing an interface component drag-and-drop operation.
   nf.v Lgk;:
     name: LOADED_WORLDMAP
     move_to: LocalizedText
@@ -2378,6 +2808,7 @@ fields:
     doc: Loading status text for loaded world map.
   ng.b Lbg;:
     name: MINIMAP_TOGGLE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(38, 1) toggling minimap visibility and clickability state.
   nj.d Lvl;:
@@ -2400,8 +2831,24 @@ fields:
     name: masterIndexPacket
     provenance: nxt:libs/js5/Js5MasterIndex
     doc: Decoded master index payload holding per-archive {crc32, version} pairs.
+  nj.m Lsl;:
+    name: OPNPC5
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(47, 3) clicking NPC option 5.
+  nj.p Lbg;:
+    name: IF_SETANIM
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(86, 8) setting an interface component model SeqType animation via DelayedStateChange type 5.
+  nk.q Lsl;:
+    name: OPNPC3
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(30, 3) clicking NPC option 3.
   nk.v Lsl;:
     name: EVENT_MOUSE_MOVE
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(42, -1) reporting compressed mouse cursor movement samples.
   nm.s Lgk;:
@@ -2416,24 +2863,43 @@ fields:
     doc: Loading status prefix for world map.
   ns.v Lbg;:
     name: CAM_SHAKE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(93, 8) configuring procedural camera shake amplitude and frequency.
   nt.m Ljava/awt/Canvas;:
     name: gameCanvas
     provenance: 592:crossref/window-state
     doc: Active AWT GameCanvas hosted inside the applet or desktop Frame.
+  o.N Lpn;:
+    name: OPWORLDMAPELEMENT5
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(14) fired when world-map element option 5 is clicked.
   oa.d Lbg;:
     name: UPDATE_SITESETTINGS
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(98, -1) updating persistent browser site settings.
   ob.j Lbg;:
     name: CLIENT_SETVARC_LARGE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(52, 8) updating a client-side integer variable (varc) with a 32-bit value.
+  ob.s Lsl;:
+    name: OPPLAYER2
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(41, 3) clicking player option 2.
   oc.u Lbg;:
     name: CLIENT_SETVARC_SMALL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(12, 5) updating a client-side integer variable (varc) with a 1-byte value.
+  od.C Lho;:
+    name: COMMAND_13
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(13, 0, 1, 0) carrying a 1-byte server-evaluated integer payload.
   od.F Lgk;:
     name: LOADING_WORLDLIST
     move_to: LocalizedText
@@ -2449,16 +2915,29 @@ fields:
     doc: 'JS5 archive 11: one-shot MIDI jingles.'
   oj.a Lsl;:
     name: IF_BUTTON7
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(8, 8) for interface component option 7 clicks.
   oj.m Lsp;:
     name: LOCAL
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(4) local loopback environment (127.0.0.1).
+  ok.h Lbg;:
+    name: LAST_LOGIN_INFO
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(56, 4) delivering the previous login IPv4 address for SignLink reverse-DNS lookup.
   ok.m Lbg;:
     name: LOC_PLAYER_MERGE
+    move_to: ServerProt
     provenance: 592:crossref/server-prot
     doc: Inbound ServerProt(51, 14) standalone wrapper dispatching ZoneProt.LOC_PLAYER_MERGE.
+  om.g Lho;:
+    name: LISTDIALOG
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(0, 2, 2, 1) selecting a value from an EnumType list dialog.
   oq.G Lfs;:
     name: JS5_SPRITES
     provenance: nxt:jag::Js5Archive
@@ -2470,6 +2949,7 @@ fields:
     doc: Duplicate friend list entry error suffix.
   os.o Lbf;:
     name: MAP_PROJANIM
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(0, 15) spawning a tile-aligned projectile animation.
   ou.l Lgk;:
@@ -2483,6 +2963,7 @@ fields:
     doc: Latest login or world-suitability status code surfaced to CS2 scripts.
   ou.p Lbg;:
     name: MAP_PROJANIM_HALFSQ
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(34, 16) standalone wrapper dispatching ZoneProt.MAP_PROJANIM_HALFSQ.
   ov.m [[[B:
@@ -2528,18 +3009,25 @@ fields:
     doc: Active inbound ServerProt currently being parsed by the packet dispatcher.
   pf.i Lbg;:
     name: IF_OPENSUB
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(22, 9) mounting a child SubInterface into a parent component slot.
   pf.l I:
     name: canvasHeight
     provenance: 592:crossref/window-state
     doc: Active game canvas height in logical pixels.
+  pf.n Lbg;:
+    name: IF_SETOBJECT
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(10, 12) setting an item icon, stack size, angle, and offset on an interface component.
   pg.w I:
     name: canvasY
     provenance: 592:crossref/window-state
     doc: Vertical inset of gameCanvas inside its parent container.
   pj.m Lbg;:
     name: REFLECTION_CHECKER
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(105, -2) queuing a ReflectionCheck field/method inspection batch.
   pk.e [Lck;:
@@ -2549,8 +3037,13 @@ fields:
     doc: Fixed 8-slot array of active world and minimap HintArrow indicators.
   pn.d Lsl;:
     name: SOUND_SONGEND
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(25, 4) notifying the server that a music track finished playing.
+  pn.f I:
+    name: id
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: Numeric ClientTriggerType opcode encoded in the low byte of CS2 trigger lookup keys.
   pn.g Ljava/math/BigInteger;:
     name: rsaModulus
     provenance: 592:protocol/rsa
@@ -2562,30 +3055,50 @@ fields:
     doc: Loading status text for prepared sound engine.
   pn.l Lbf;:
     name: MAP_PROJANIM_HALFSQ
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(7, 16) spawning a half-tile-resolution projectile animation.
   pn.n Lsl;:
     name: OPLOC2
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(14, 7) clicking scenery loc option 2.
+  po.m Lbg;:
+    name: CAM_RESET
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(55, 2) immediately resetting the scripted camera back to standard player follow.
   pp.a Ljava/util/zip/Inflater;:
     name: inflater
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
     doc: Reusable raw-deflate Inflater instance backing GZIP container decompression.
   pp.c Lbg;:
     name: LOC_ADD_CHANGE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(70, 4) standalone wrapper dispatching ZoneProt.LOC_ADD_CHANGE.
+  pp.f Lsl;:
+    name: MESSAGE_PRIVATE
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(44, -1) sending a Huffman-compressed private message.
   pq.c Lfs;:
     name: JS5_VORBIS
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 14: streamed Vorbis sound effects.'
+  pq.d Lpn;:
+    name: WORLDMAPELEMENTMOUSEOVER
+    move_to: ClientTriggerType
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: ClientTriggerType(15) fired when the pointer enters a world-map element.
   pr.c Lsl;:
     name: IF_BUTTON1
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(6, 8) for interface component option 1 clicks.
   pv.p Ljk;:
     name: STELLARDAWN
+    move_to: ModeGame
     provenance: nxt:libs/constants/ModeGame
     doc: ModeGame(1, "stellardawn").
   q.r Lgk;:
@@ -2595,6 +3108,7 @@ fields:
     doc: Chat color prefix yellow.
   qb.A Lbg;:
     name: IF_SETHIDE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(41, 7) toggling the hidden visibility state of an interface Component.
   qb.q Lgk;:
@@ -2617,6 +3131,7 @@ fields:
     doc: Loading status text after connecting to JS5 update server.
   qf.I Lsl;:
     name: OPNPC6
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(43, 2) requesting examine text for an NPC.
   qf.O Ljb;:
@@ -2625,42 +3140,65 @@ fields:
     doc: Global ClientOptions singleton holding active graphics and audio preferences.
   qg.a Lbg;:
     name: TOPLEVEL_VARTRANSMIT
+    move_to: ServerProt
     provenance: 592:crossref/server-prot
     doc: Inbound ServerProt(7, 0) re-triggering vartransmit hooks across the active top-level interface.
   qg.d Lfs;:
     name: JS5_BASES
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 1: animation skeleton bases.'
+  qg.e Lid;:
+    name: 'OFF'
+    move_to: PrivateChatMode
+    provenance: 592:crossref/chat
+    doc: PrivateChatMode(2) disabling incoming private messages.
   qi.J Lsl;:
     name: OPLOC5
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(11, 7) clicking scenery loc option 5.
   qi.N I:
     name: buildAreaWidth
     provenance: 592:crossref/scene-rebuild
     doc: Active scene build-area width in tiles (104, 120, 136, or 168).
+  qj.k Lsl;:
+    name: CLAN_JOINCHAT_LEAVECHAT
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(15, -1) joining a clan chat channel or leaving the current channel.
   ql.b Lbg;:
     name: OBJ_ADD
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(68, 5) standalone wrapper dispatching ZoneProt.OBJ_ADD.
   qm.w Lsl;:
     name: OPOBJT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(37, 15) using a targeted spell or item on a ground item.
   qm.x Lbg;:
     name: OBJ_COUNT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(80, 7) standalone wrapper dispatching ZoneProt.OBJ_COUNT.
   qp.S Lsl;:
     name: OPLOC4
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(67, 7) clicking scenery loc option 4.
   qp.U Lbg;:
     name: VARBIT_LARGE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(85, 6) updating a player varbit with a 32-bit integer value.
+  qq.c Lho;:
+    name: COMMAND_14
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(14, 0, 4, 1) carrying a 4-byte server-evaluated integer payload.
   qq.d Lbg;:
     name: LOC_ANIM
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(49, 4) standalone wrapper dispatching ZoneProt.LOC_ANIM.
   qr.t [Ll;:
@@ -2672,25 +3210,43 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded JS5 update list.
+  rd.w Lsl;:
+    name: OPOBJ4
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(39, 7) clicking ground-item option 4.
   re.N Lsl;:
     name: OPPLAYERT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(34, 11) using a targeted spell or item on a player.
+  rf.b Lho;:
+    name: OBJTRADEDIALOG
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(10, 2, 2, 0) selecting a tradeable item name via ObjType dialog.
   rf.c Lgk;:
     name: IGNORECANTADDSELF
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Ignore list self-addition error message.
+  rg.h Lsl;:
+    name: BUG_REPORT
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(56, -1) submitting an in-game bug report.
   ri.d I:
     name: mapFlagX
     provenance: 592:crossref/minimap
     doc: Scene-relative destination tile X for the active minimap flag, or -1 when cleared.
   rk.D Lbg;:
     name: LOC_ANIM_SPECIFIC
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(76, 7) playing a SeqType animation on a scenery loc at an explicit packed coordinate.
   rl.d Ljc;:
     name: RC
+    move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(1) release-candidate cache channel (.jagex_cache_33).
   rq.b Z:
@@ -2711,6 +3267,7 @@ fields:
     doc: Backing JS5 config archive supplying group 35 QuestType files.
   rs.zc Lsl;:
     name: WINDOW_STATUS
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(58, 6) reporting display mode, canvas dimensions, and antialias level.
   rt.a [I:
@@ -2731,6 +3288,7 @@ fields:
     doc: Per-group CRC-32 checksums verified on disk and network loads.
   rt.g Lbg;:
     name: SET_PLAYER_OP
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(74, -1) configuring a right-click player interaction option slot (1..8).
   rt.h [[I:
@@ -2769,6 +3327,16 @@ fields:
     name: groupNameHashes
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
     doc: Per-group CP1252 name hashes indexed by group ID.
+  rt.u Lsl;:
+    name: TRANSMITVAR_VERIFYID
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(71, 2) acknowledging the current 16-bit interface transmit verify ID.
+  rt.v Lbg;:
+    name: MIDI_SONG
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(63, 4) switching the active music track from JS5_MIDI_SONGS.
   rt.w [I:
     name: groupCapacities
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
@@ -2777,12 +3345,18 @@ fields:
     name: programHandle
     provenance: 592:crossref/toolkit-opengl
     doc: Native GLhandleARB shader program handle.
+  rv.l Lsl;:
+    name: OPNPC1
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(13, 3) clicking NPC option 1.
   sd.h Lfs;:
     name: JS5_MODELS
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 7: unlit 3D model meshes.'
   sg.c Lbg;:
     name: IF_MOVESUB
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(106, 10) relocating a mounted SubInterface between component slots.
   sj.b Lgk;:
@@ -2799,6 +3373,11 @@ fields:
     name: opcode
     provenance: nxt:protocol/ClientProt
     doc: Numeric revision 592 client-to-server packet opcode ID (0..81).
+  sl.e Lid;:
+    name: ALL
+    move_to: PrivateChatMode
+    provenance: 592:crossref/chat
+    doc: PrivateChatMode(0) allowing private messages from all players.
   sl.h I:
     name: mapFlagSpriteGroupId
     provenance: 592:crossref/minimap
@@ -2816,16 +3395,36 @@ fields:
     name: id
     provenance: nxt:libs/constants/ModeWhere
     doc: Numeric ModeWhere environment ID.
+  sp.c Lbg;:
+    name: VORBIS_SPEECH_STOP
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(66, 0) stopping all active JS5_VORBIS speech audio streams.
+  sq.i Lho;:
+    name: ENUM_STRING_CLAN
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(7, 0, 1, 1) resolving a 1-byte server value through a clan EnumType table.
   sr.l Lgk;:
     name: FRIENDLOGOUT
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Friend logout chat notification suffix.
+  ss.I Lbg;:
+    name: SPOTANIM_SPECIFIC
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(6, 11) playing a targeted SpotAnim on a specific NPC, player, or map coordinate.
   ss.J Lgk;:
     name: STARTED_3D_LIBRARY
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text after starting 3D toolkit.
+  ss.M Lsl;:
+    name: CLICKWORLDMAP
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(57, 4) sending a packed world-map click coordinate.
   st.a Llq;:
     name: dataFile
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -2836,6 +3435,7 @@ fields:
     doc: Per-archive main_file_cache.idx* BufferedRandomAccessFile storing 6-byte index records.
   st.f Lsp;:
     name: LIVE
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(0) production live environment (ports 43594 / 443).
   st.g I:
@@ -2861,8 +3461,14 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Stellar Dawn boot loading banner.
+  sv.b Lho;:
+    name: COMMAND_12
+    move_to: QuickChatDynamicCommand
+    provenance: 592:crossref/quickchat
+    doc: QuickChatDynamicCommand(12, 0, 1, 0) carrying a 1-byte server-evaluated integer payload.
   t.m Lbg;:
     name: UPDATE_STAT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(9, 6) updating a skill experience total and boosted level.
   td.c I:
@@ -2874,6 +3480,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded interfaces.
+  td.f Lbg;:
+    name: CLIENT_SETVARCSTR_SMALL
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(53, -1) updating a client string variable (varcstr) with a 1-byte length prefix.
   tf.a Lfs;:
     name: JS5_CONFIG_NPC
     provenance: nxt:jag::Js5Archive
@@ -2894,6 +3505,7 @@ fields:
     doc: Friend list capacity error message.
   tn.h Lsl;:
     name: IF_BUTTON2
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(38, 8) for interface component option 2 clicks.
   to.e Lfs;:
@@ -2902,6 +3514,7 @@ fields:
     doc: 'JS5 archive 20: SeqType animation sequence definitions.'
   tq.f Lbg;:
     name: UPDATE_INV_FULL
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(11, -2) replacing all slots of an item container.
   tr.c Lgk;:
@@ -2918,6 +3531,11 @@ fields:
     name: JS5_CONFIG_OBJ
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 19: ObjType item definitions.'
+  ts.m Lsl;:
+    name: RESUME_P_OBJDIALOG
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(61, 2) submitting a selected item ID from an object search dialogue.
   ts.r Lgk;:
     name: LOADING_ADDITIONAL_FONTS
     move_to: LocalizedText
@@ -2935,6 +3553,11 @@ fields:
     name: JS5_ANIMS
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 0: animation frame sequences.'
+  u.l Lbg;:
+    name: IF_SET_DELAYED_13
+    move_to: ServerProt
+    provenance: 592:crossref/protocol
+    doc: Inbound ServerProt(64, 10) enqueuing vestigial DelayedStateChange type 13 for an interface component.
   ua.r Lgk;:
     name: MEMBERS_OBJECT
     move_to: LocalizedText
@@ -2946,6 +3569,7 @@ fields:
     doc: Interleaved [hash, ordinal] open-addressing probe array.
   ud.e Lbg;:
     name: RESET_ANIMS
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(109, 0) resetting active animations across all player and NPC entities.
   ud.f Lgk;:
@@ -2953,10 +3577,26 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded CS2 interface scripts.
+  ud.g Lbg;:
+    name: SET_MOVEACTION
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(60, -1) overriding the default Walk-here context menu text and cursor.
+  ue.B Lsl;:
+    name: SET_CHATFILTERSETTINGS
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(23, 3) updating public, private, and trade chat filter settings.
   uf.e Lsl;:
     name: IF_BUTTON9
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(20, 8) for interface component option 9 clicks.
+  uf.r Lbg;:
+    name: DEBUG_SERVER_TRIGGERS
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(88, -1) populating 24-bit server trigger debug masks on interface components.
   ug.C Lvo;:
     name: pingRequester
     provenance: 592:crossref/network
@@ -2967,14 +3607,17 @@ fields:
     doc: Client lifecycle state (0 boot, 5 login screen, 10 lobby, 25/28 loading, 30 in-game, 40 reconnect, 1000 fatal).
   uk.o Lbf;:
     name: LOC_DEL
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(9, 2) removing a scenery loc from the active zone.
   ul.A Lbg;:
     name: RESET_CLIENT_VARCACHE
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(94, 0) clearing client-side player varp values on session reset.
   ul.p Lbg;:
     name: UPDATE_RUNWEIGHT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(96, 2) updating the local player carried weight in kilograms.
   uo.d Lgk;:
@@ -2984,6 +3627,7 @@ fields:
     doc: Chat color prefix flash2.
   up.b Lbg;:
     name: MESSAGE_PRIVATE_ECHO
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(3, -1) echoing an outgoing Huffman-compressed private message.
   up.e Lgk;:
@@ -2998,6 +3642,7 @@ fields:
     doc: Chat color prefix red.
   uq.f Lbf;:
     name: OBJ_REVEAL
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(1, 7) revealing a ground item stack to players other than its owner.
   ut.B Lgk;:
@@ -3007,10 +3652,12 @@ fields:
     doc: Dialog Continue prompt.
   ut.F Lsl;:
     name: MAP_BUILD_COMPLETE
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(17, 0) notifying the server that client map loading finished.
   uu.Yc Lsl;:
     name: IF_BUTTON10
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(70, 8) for interface component option 10 clicks.
   v.e Lgk;:
@@ -3018,6 +3665,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix white.
+  va.l Lsl;:
+    name: FRIEND_SETRANK
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: 'Outbound ClientProt(24, -1) setting a friend''s clan chat rank.'
   va.m I:
     name: ping
     provenance: 592:crossref/network
@@ -3032,14 +3684,27 @@ fields:
     doc: 'JS5 archive 27: particle emitter and effector definitions.'
   vf.l Lbf;:
     name: OBJ_DEL
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(8, 3) removing a ground item stack from the active zone.
   vf.q Lsp;:
     name: WTWIP
+    move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(3) work-in-progress staging environment.
+  vg.d Lbg;:
+    name: UPDATE_IGNORELIST_SINGLEUSER
+    move_to: ServerProt
+    provenance: 592:crossref/protocol
+    doc: Inbound ServerProt(25, -1) adding or renaming a single ignore-list entry.
+  vg.j Lsl;:
+    name: OPNPC4
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(31, 3) clicking NPC option 4.
   vg.n Lbg;:
     name: IF_SETEVENTS
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(75, 14) assigning server-active event masks over a component slot range.
   vh.f Lgk;:
@@ -3049,18 +3714,27 @@ fields:
     doc: Ignore list conflict removal suffix.
   vh.j Lbg;:
     name: MESSAGE_PUBLIC
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(58, -1) delivering a Huffman-compressed public chat line.
   vh.l Lbg;:
     name: PROJANIM_SPECIFIC
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(31, 18) standalone wrapper dispatching ZoneProt.PROJANIM_SPECIFIC.
   vi.H Lbg;:
     name: FRIENDLIST_LOADED
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(17, 0) signalling that initial friends-list transmission is complete.
+  vi.I Lbg;:
+    name: IF_SETTEXTFONT
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(15, 8) changing an interface component BitmapFont ID via DelayedStateChange type 16.
   vj.m Lbg;:
     name: HINT_ARROW
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(73, 12) setting or clearing a hint arrow on an entity or world tile.
   vj.s Lfs;:
@@ -3093,6 +3767,7 @@ fields:
     doc: Number of queued disk read/write requests awaiting completion.
   vm.R Lsl;:
     name: DETECT_MODIFIED_CLIENT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(12, 4) sent on map load completion with a fixed validation constant.
   vn.A I:
@@ -3157,30 +3832,47 @@ fields:
     doc: Daemon worker thread running jagmisc.ping.
   vq.g Lbg;:
     name: UPDATE_INV_STOP_TRANSMIT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(50, 3) clearing and stopping transmission for an item container.
   vt.a Lbg;:
     name: MESSAGE_CLANCHAT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(107, -1) delivering a Huffman-compressed message in a 592-era clan chat channel.
+  vt.g Lbg;:
+    name: IF_SETPLAYERMODEL_SELF
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(103, 6) displaying the local player full body model on an interface component.
+  vu.i Lbg;:
+    name: CHAT_FILTER_SETTINGS
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(65, 2) updating public and trade chat filter settings.
   vv.e Lbg;:
     name: MESSAGE_QUICKCHAT_CLANCHAT
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(4, -1) delivering a quickchat message in a 592-era clan chat channel.
   vv.h Lbf;:
     name: LOC_PREFETCH
+    move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(13, 3) prefetching a LocType model into cache.
   w.J Lsl;:
     name: IF_BUTTON4
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(46, 8) for interface component option 4 clicks.
   wa.b Lsl;:
     name: IF_BUTTONT
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(55, 16) using a targeted spell or item on another interface Component.
   wb.G Lsl;:
     name: CLAN_KICKUSER
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(63, -1) requesting a user kick from the active 592-era clan chat channel.
   wb.b I:
@@ -3215,6 +3907,7 @@ fields:
     doc: Loading overlay prompt.
   wi.o Lbg;:
     name: UPDATE_CLANCHAT_CHANNEL_SINGLEUSER
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(101, -1) updating or removing a single member in a 592-era clan chat channel.
   wj.i Lgk;:
@@ -3222,6 +3915,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/localized-text
     doc: Connection lost overlay header.
+  wl.c Lho;:
+    name: OBJDIALOG
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: QuickChatDynamicCommand(1, 2, 2, 0) selecting an item name via ObjType dialog.
   wl.f J:
     name: shaderHandle
     provenance: 592:crossref/toolkit-opengl
@@ -3231,6 +3929,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Expanded item stack million suffix.
+  wt.q Lbg;:
+    name: CHAT_FILTER_SETTINGS_PRIVATECHAT
+    move_to: ServerProt
+    provenance: nxt:protocol/ServerProt
+    doc: Inbound ServerProt(29, 1) updating the active PrivateChatMode filter setting.
   wu.u I:
     name: rebuildZoneZ
     provenance: 592:crossref/scene-rebuild
@@ -3244,11 +3947,33 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix flash1.
+  ya.p Lsl;:
+    name: OPOBJ1
+    move_to: ClientProt
+    provenance: nxt:protocol/ClientProt
+    doc: Outbound ClientProt(7, 7) clicking ground-item option 1.
   ya.r Lsl;:
     name: OPLOC3
+    move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(10, 7) clicking scenery loc option 3.
 methods:
+  aa.a (II)Lid;:
+    name: forId
+    move_to: PrivateChatMode
+    arguments:
+      0: startIndex
+      1: id
+    provenance: 592:crossref/chat
+    doc: Resolves a PrivateChatMode constant by its wire byte ID.
+  ak.a (II)Lho;:
+    name: forId
+    move_to: QuickChatDynamicCommand
+    arguments:
+      0: id
+      1: startIndex
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Resolves a QuickChatDynamicCommand constant by its numeric ID.
   al.a (I)V:
     name: breakConnection
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
@@ -3277,6 +4002,11 @@ methods:
     name: checkError
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Rethrows any pending IOException recorded by the background writer thread.
+  an.d (I)[Lsp;:
+    name: values
+    move_to: ModeWhere
+    provenance: nxt:libs/constants/ModeWhere
+    doc: Returns all ModeWhere deployment environment constants.
   bf.<init> (II)V:
     arguments:
       0: opcode
@@ -3317,6 +4047,11 @@ methods:
     name: unbindReadFramebuffer
     provenance: 592:crossref/toolkit-opengl
     doc: Unbinds GL_READ_FRAMEBUFFER_EXT back to default framebuffer 0.
+  cv.a (I)[Lho;:
+    name: values
+    move_to: QuickChatDynamicCommand
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Returns all QuickChatDynamicCommand enum constants.
   cw.a (III[B)V:
     name: gArrayBufferEncrypted
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -3672,6 +4407,11 @@ methods:
       1: languageId
     provenance: nxt:jag::game::LocalisedText
     doc: Returns the localized message string for the requested language ID.
+  go.a (B)[Lid;:
+    name: values
+    move_to: PrivateChatMode
+    provenance: 592:crossref/chat
+    doc: Returns all PrivateChatMode filter constants.
   hk.a (FB)V:
     name: pFloat
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -3681,9 +4421,18 @@ methods:
     provenance: 592:crossref/toolkit-opengl
     doc: Writes a little-endian IEEE-754 32-bit float for GPU buffer streaming.
   hk.t (I)[Lbg;:
-    name: getServerProts
+    name: values
+    move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Returns the 110-element ServerProt lookup table indexed by opcode 0..109.
+  ho.<init> (IIII)V:
+    arguments:
+      0: id
+      1: clientTransmitSize
+      2: serverTransmitSize
+      3: paramCount
+    provenance: nxt:jag::QuickChatDynamicCommand
+    doc: Creates a QuickChatDynamicCommand descriptor.
   hp.<init> (II)V:
     arguments:
       0: type
@@ -3722,6 +4471,11 @@ methods:
     name: put
     provenance: 592:crossref/js5
     doc: Stores a byte array inside this ByteArrayCopier.
+  id.<init> (I)V:
+    arguments:
+      0: id
+    provenance: 592:crossref/chat
+    doc: Creates a PrivateChatMode descriptor.
   ik.a (IIIIZIIII)Z:
     name: predictLocalRoute
     provenance: 592:crossref/minimap
@@ -4260,6 +5014,11 @@ methods:
     name: process
     provenance: nxt:libs/js5/Js5MasterIndex
     doc: Ticks prefetch and background verification across all instantiated Js5CachedResourceProviders.
+  nm.b (B)[Ljc;:
+    name: values
+    move_to: ModeWhat
+    provenance: nxt:libs/constants/ModeWhat
+    doc: Returns all ModeWhat build channel constants.
   no.a (ZLjava/lang/String;)I:
     name: hashCp1252
     provenance: nxt:libs/oldscape/jagex3/CP1252Tools
@@ -4284,10 +5043,24 @@ methods:
     name: fetchGroup
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
     doc: Fetches raw verified container bytes for a group ID, or null while pending.
+  ol.a (II)Ljc;:
+    name: forId
+    move_to: ModeWhat
+    arguments:
+      0: startIndex
+      1: id
+    provenance: nxt:libs/constants/ModeWhat
+    doc: Resolves a ModeWhat constant by its numeric channel ID.
   pa.a (I)V:
     name: detachFromFramebuffer
     provenance: 592:crossref/toolkit-opengl
     doc: Detaches this texture or renderbuffer from its currently bound FBO slot.
+  pn.<init> (Ljava/lang/String;I)V:
+    arguments:
+      0: name
+      1: id
+    provenance: nxt:jag::game::ClientTriggerType
+    doc: Creates a ClientTriggerType descriptor.
   pp.a (B[BLiv;)V:
     name: decompress
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
@@ -4301,6 +5074,13 @@ methods:
       4: force
     provenance: nxt:protocol/ServerProt
     doc: Rebases sceneBaseX/sceneBaseZ, shifts live entities/hint arrows/mapFlagX/mapFlagZ, and enters map loading state 25.
+  pu.a (IZ)Lsp;:
+    name: forId
+    move_to: ModeWhere
+    arguments:
+      0: id
+    provenance: nxt:libs/constants/ModeWhere
+    doc: Resolves a ModeWhere constant by its numeric environment ID.
   rq.<init> (Ljk;ILfs;)V:
     arguments:
       0: modeGame
@@ -4346,6 +5126,11 @@ methods:
     name: writeGroup
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Writes a group container into dataFile sectors (overwriting in place if valid, else appending) and updates indexFile.
+  tg.b (Z)[Leh;:
+    name: values
+    move_to: LoginProt
+    provenance: nxt:protocol/LoginProt
+    doc: Returns all LoginProt handshake service constants.
   ud.a (II)I:
     name: get
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
@@ -4503,6 +5288,11 @@ methods:
       7: clipY
     provenance: nxt:jag::ClientMiniMap::DrawMapDot
     doc: Projects a rotated minimap marker (dot or flag) relative to the player and clips it to the minimap circle.
+  wn.a (Z)[Lbf;:
+    name: values
+    move_to: ZoneProt
+    provenance: nxt:protocol/ZoneProt
+    doc: Returns all 15 ZoneProt sub-protocol constants.
   wq.a (Luu;IIILya;)V:
     name: drawMinimap
     arguments:

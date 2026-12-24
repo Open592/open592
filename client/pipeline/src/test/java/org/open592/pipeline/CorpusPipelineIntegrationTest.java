@@ -287,6 +287,46 @@ public final class CorpusPipelineIntegrationTest {
                 tempDir.resolve("recompiled/sources/client/ClientProt.java"),
                 StandardCharsets.UTF_8);
         assertTrue(clientProtSource.contains("ClientProt(int opcode, int size)"));
+        assertTrue(clientProtSource.contains("static final ClientProt MOVE_GAMECLICK ="));
+        assertTrue(clientProtSource.contains("static final ClientProt OPPLAYER1 ="));
+
+        String serverProtSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ServerProt.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(serverProtSource.contains("static final ServerProt REBUILD_NORMAL ="));
+        assertTrue(serverProtSource.contains("static final ServerProt[] values()"));
+
+        String zoneProtSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ZoneProt.java"), StandardCharsets.UTF_8);
+        assertTrue(zoneProtSource.contains("static final ZoneProt SOUND_AREA"));
+        assertTrue(zoneProtSource.contains("static final ZoneProt[] values()"));
+
+        String loginProtSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/LoginProt.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(loginProtSource.contains("static final LoginProt GAMELOGIN ="));
+        assertTrue(loginProtSource.contains("static final LoginProt[] values()"));
+
+        String qcCommandSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/QuickChatDynamicCommand.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(qcCommandSource.contains("static final QuickChatDynamicCommand LISTDIALOG ="));
+        assertTrue(qcCommandSource
+                .contains("static final QuickChatDynamicCommand forId(int id, int startIndex)"));
+
+        String triggerTypeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ClientTriggerType.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(
+                triggerTypeSource.contains("final class ClientTriggerType implements TriggerType"));
+        assertTrue(
+                triggerTypeSource.contains("static final ClientTriggerType OPWORLDMAPELEMENT1 ="));
+
+        String privateChatModeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PrivateChatMode.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(privateChatModeSource.contains("static final PrivateChatMode FRIENDS ="));
+        assertTrue(privateChatModeSource.contains("static final PrivateChatMode[] values()"));
 
         String delayedStateSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/DelayedStateChange.java"),
@@ -295,6 +335,7 @@ public final class CorpusPipelineIntegrationTest {
         assertTrue(delayedStateSource
                 .contains("static final void setMapFlag(int localX, int localZ)"));
         assertTrue(delayedStateSource.contains("static final void applyMapFlagPrediction()"));
+        assertFalse(delayedStateSource.contains("new LoginProt("));
 
         String hintArrowSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/HintArrow.java"),
@@ -305,6 +346,7 @@ public final class CorpusPipelineIntegrationTest {
         String modeGameSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/ModeGame.java"), StandardCharsets.UTF_8);
         assertFalse(modeGameSource.contains("gpi1"));
+        assertTrue(modeGameSource.contains("static final ModeGame RUNESCAPE ="));
 
         String bufferedRafSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/BufferedRandomAccessFile.java"),

@@ -73,6 +73,6 @@ sequenceDiagram
 - **Codec hierarchy:** `Packet` implements 59 wire codecs (big/little/middle-endian `_alt1..3`, unsigned/signed smarts, 7-bit varints, CP1252 strings, `gjstr2`, `pSize1/2/4`, CRC-32, XTEA, RSA). `IsaacPacket` adds opcode encryption (`p1Enc`, `isNextOpcodeTwoBytes`, `gSmart1or2Enc`), `gArrayBufferEncrypted`, and bit-level access (`initBitAccess`/`gBit`/`bitsLeft`/`finishBitAccess`) for GPI updates. `Huffman` (archive 10) compresses chat text.
 - **Protocol descriptors:**
   - `ClientProt` (`0..81`, written via `PingRequester.writePacket` into `ab.outBuffer`): 1-byte ISAAC-masked opcode, fixed or `u8` var-byte payload (`MOVE_GAMECLICK`, `MOVE_MINIMAPCLICK`, `IF_BUTTON1..10`, `OPLOC1..5`, `WINDOW_STATUS`, `NO_TIMEOUT`).
-  - `ServerProt` (`0..109`, table in `GlPacket.getServerProts`, read into `hh.inBuffer`): 1-or-2-byte ISAAC-masked opcode (`>= 128` spans two bytes), sized as fixed (`>= 0`), `u8` (`-1`), or `u16` (`-2`).
+  - `ServerProt` (`0..109`, table in `ServerProt.values`, read into `hh.inBuffer`): 1-or-2-byte ISAAC-masked opcode (`>= 128` spans two bytes), sized as fixed (`>= 0`), `u8` (`-1`), or `u16` (`-2`).
   - `ZoneProt` (`15` sub-opcodes): zone-relative map/object/projectile updates batched inside `UPDATE_ZONE_PARTIAL_ENCLOSED` (`ServerProt` 8).
 - **Tick loop:** Once logged in, `GameSession` runs on an authoritative 600 ms tick—stepping BFS movement, emitting `SET_MAP_FLAG` / `REBUILD_NORMAL` when crossing scene thresholds, and streaming 4-pass skip-encoded `PLAYER_INFO` GPI frames.
