@@ -4,7 +4,9 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <IOSurface/IOSurface.h>
 #import <QuartzCore/QuartzCore.h>
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <dispatch/dispatch.h>
@@ -47,13 +49,23 @@ struct PresenterState final {
     }
 };
 
+/* open592-lint-ignore(doc-comments-only): macOS QuartzCore / Metal requires IOSurface
+ * bytesPerRow to satisfy both Metal's 16-byte linear-texture stride and Apple Silicon's
+ * IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, ...) alignment (128 bytes). Fixed mode
+ * (765x503) produces an unaligned 3060-byte row that IOSurfaceCreate accepts but Metal
+ * texture validation rejects, causing WindowServer to composite solid black.
+ */
 [[nodiscard]] IOSurfaceRef create_bgra_iosurface(std::int32_t width, std::int32_t height) noexcept {
     if (width <= 0 || height <= 0) {
         return nullptr;
     }
-    const std::int32_t bytes_per_element = 4;
-    const std::int32_t bytes_per_row = width * bytes_per_element;
-    const std::int32_t alloc_size = bytes_per_row * height;
+    const std::size_t bytes_per_element = 4U;
+    const std::size_t unaligned_row = static_cast<std::size_t>(width) * bytes_per_element;
+    const std::size_t bytes_per_row = compute_aligned_bgra_row_stride(
+        width, IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, unaligned_row));
+    const std::size_t unaligned_size = bytes_per_row * static_cast<std::size_t>(height);
+    const std::size_t alloc_size = std::max<std::size_t>(
+        unaligned_size, IOSurfaceAlignProperty(kIOSurfaceAllocSize, unaligned_size));
     NSDictionary* properties = @{
         (__bridge NSString*)kIOSurfaceWidth : @(width),
         (__bridge NSString*)kIOSurfaceHeight : @(height),
@@ -129,6 +141,12 @@ void flush_pending_on_main_thread(const std::shared_ptr<PresenterState>& state) 
         if (!CGRectEqualToRect(state->layer.frame, desired_frame) && frame_w > 0.0 &&
             frame_h > 0.0) {
             state->layer.frame = desired_frame;
+        }
+        /* open592-lint-ignore(doc-comments-only): CoreAnimation may treat assigning the same
+         * IOSurfaceRef pointer as a no-op when a double-buffer slot repeats across dropped frames.
+         */
+        if (state->layer.contents == (__bridge id)surface) {
+            state->layer.contents = nil;
         }
         state->layer.contents = (__bridge id)surface;
         [CATransaction commit];

@@ -402,10 +402,28 @@ void SoftwareToolkit::clear(std::uint32_t argb) noexcept {
     if (active_surface_ == nullptr) {
         return;
     }
+    /* open592-lint-ignore(doc-comments-only): Fixed mode uses dirty-rectangle UI rendering and
+     * sets the clip rectangle to the 3D viewport before calling clear(), so pixels outside the
+     * active clip rectangle (static frame borders, chatbox, inventory, and orbs) must be preserved.
+     */
+    const std::int32_t fb_w = active_surface_->width();
+    const std::int32_t fb_h = active_surface_->height();
+    const std::int32_t x0 = std::clamp(clip_left_, 0, fb_w);
+    const std::int32_t y0 = std::clamp(clip_top_, 0, fb_h);
+    const std::int32_t x1 = std::clamp(clip_right_, x0, fb_w);
+    const std::int32_t y1 = std::clamp(clip_bottom_, y0, fb_h);
     const std::uint32_t px = 0xFF000000U | (argb & 0x00FFFFFFU);
-    const std::size_t count = static_cast<std::size_t>(active_surface_->width()) *
-                              static_cast<std::size_t>(active_surface_->height());
-    std::fill_n(active_surface_->pixels(), count, px);
+    if (x0 == 0 && y0 == 0 && x1 == fb_w && y1 == fb_h) {
+        const std::size_t count = static_cast<std::size_t>(fb_w) * static_cast<std::size_t>(fb_h);
+        std::fill_n(active_surface_->pixels(), count, px);
+    } else if (x1 > x0 && y1 > y0) {
+        std::uint32_t* fb = active_surface_->pixels();
+        const auto row_w = static_cast<std::size_t>(x1 - x0);
+        for (std::int32_t y = y0; y < y1; ++y) {
+            std::fill_n(fb + static_cast<std::size_t>(y) * static_cast<std::size_t>(fb_w) + x0,
+                        row_w, px);
+        }
+    }
     active_surface_->reset_depth_pass();
 }
 

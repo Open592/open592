@@ -267,7 +267,8 @@ class SoftwareToolkit final {
     /** Looks up full texture pixels, invoking {@code qa.sa} if not yet loaded. */
     [[nodiscard]] const TextureMaterial* ensure_texture_pixels(std::int16_t id);
 
-    /** Clears the active surface to {@code argb} and resets the depth pass. */
+    /** Clears the active clip rectangle on the bound surface to {@code argb} and resets the depth
+     * pass. */
     void clear(std::uint32_t argb) noexcept;
 
     /** Fills a clipped 2D rectangle with {@code argb} using {@code blend_mode}. */

@@ -135,6 +135,18 @@ void test_2d_primitives_and_sprites() {
     tk.clear(0xFF102030U);
     expect(surface.pixels()[0] == 0xFF102030U, "clear fills top-left pixel");
 
+    tk.set_clip_rect(4, 4, 24, 20);
+    tk.clear(0xFFC6B999U);
+    expect(surface.pixels()[4 * 128 + 4] == 0xFFC6B999U, "clipped clear fills inside clip rect");
+    expect(surface.pixels()[19 * 128 + 23] == 0xFFC6B999U,
+           "clipped clear fills bottom-right corner inside clip rect");
+    expect(surface.pixels()[3 * 128 + 4] == 0xFF102030U, "clipped clear preserves pixels above");
+    expect(surface.pixels()[4 * 128 + 3] == 0xFF102030U, "clipped clear preserves pixels left");
+    expect(surface.pixels()[20 * 128 + 24] == 0xFF102030U,
+           "clipped clear preserves pixels outside bottom-right");
+    tk.reset_clip_rect();
+    tk.clear(0xFF102030U);
+
     tk.fill_rect(10, 10, 20, 15, 0xFFFF0000U, 0);
     expect(surface.pixels()[10 * 128 + 10] == 0xFFFF0000U, "fill_rect inside");
     expect(surface.pixels()[9 * 128 + 10] == 0xFF102030U, "fill_rect outside");
@@ -225,6 +237,17 @@ void test_2d_primitives_and_sprites() {
            "surface present invokes backend");
     surface.release();
     expect(presenter_raw->released(), "surface release invokes backend");
+
+    expect(compute_aligned_bgra_row_stride(0) == 0U, "zero width row stride is zero");
+    expect(compute_aligned_bgra_row_stride(-1) == 0U, "negative width row stride is zero");
+    expect(compute_aligned_bgra_row_stride(765) == 3072U,
+           "fixed mode 765px width aligns from 3060 to 3072 bytes");
+    expect(compute_aligned_bgra_row_stride(765, 3072U) == 3072U,
+           "fixed mode preserves 128-byte platform-aligned stride");
+    expect(compute_aligned_bgra_row_stride(1200, 4864U) == 4864U,
+           "1200px width honors larger 128-byte platform-aligned stride");
+    expect(compute_aligned_bgra_row_stride(1) == 64U,
+           "1px width aligns to 64-byte minimum row stride");
 }
 
 void test_3d_model_floor_and_picking() {

@@ -83,4 +83,20 @@ if(BUILD_TESTING)
     target_link_libraries(open592_sw3d_test PRIVATE open592_sw3d_core)
     open592_configure_warnings(open592_sw3d_test)
     add_test(NAME open592_sw3d_test COMMAND open592_sw3d_test)
+
+    if(APPLE)
+        add_executable(open592_sw3d_macos_presenter_test
+            src/platform/macos/calayer_presenter_test.mm
+        )
+        target_include_directories(open592_sw3d_macos_presenter_test PRIVATE ${JNI_INCLUDE_DIRS})
+        target_link_libraries(open592_sw3d_macos_presenter_test PRIVATE
+            open592_sw3d_core
+            "-framework Cocoa"
+            "-framework QuartzCore"
+            "-framework IOSurface"
+            "-framework Metal"
+        )
+        open592_configure_warnings(open592_sw3d_macos_presenter_test)
+        add_test(NAME open592_sw3d_macos_presenter_test COMMAND open592_sw3d_macos_presenter_test)
+    endif()
 endif()
