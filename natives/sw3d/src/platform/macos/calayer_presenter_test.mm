@@ -108,6 +108,10 @@ void verify_presented_surface(Open592MockSurfaceLayers* host, id<MTLDevice> meta
     }
 
     expect(layer.superlayer == host.windowLayer, "presented CALayer is attached to windowLayer");
+    expect([layer.magnificationFilter isEqualToString:kCAFilterNearest],
+           "presented CALayer uses nearest-neighbor magnification for Retina crispness");
+    expect([layer.minificationFilter isEqualToString:kCAFilterNearest],
+           "presented CALayer uses nearest-neighbor minification for Retina crispness");
     expect(std::fabs(layer.frame.origin.x - expected_frame.origin.x) < 0.5 &&
                std::fabs(layer.frame.origin.y - expected_frame.origin.y) < 0.5 &&
                std::fabs(layer.frame.size.width - expected_frame.size.width) < 0.5 &&

@@ -79,4 +79,20 @@ if(BUILD_TESTING)
     target_link_libraries(open592_jaggl_test PRIVATE open592_jaggl_core)
     open592_configure_warnings(open592_jaggl_test)
     add_test(NAME open592_jaggl_test COMMAND open592_jaggl_test)
+
+    if(APPLE)
+        add_executable(open592_jaggl_macos_context_test
+            src/platform/macos/calayer_context_test.mm
+        )
+        target_include_directories(open592_jaggl_macos_context_test PRIVATE ${JNI_INCLUDE_DIRS})
+        target_link_libraries(open592_jaggl_macos_context_test PRIVATE
+            open592_jaggl_core
+            "-framework Cocoa"
+            "-framework QuartzCore"
+            "-framework IOSurface"
+            "-framework Metal"
+        )
+        open592_configure_warnings(open592_jaggl_macos_context_test)
+        add_test(NAME open592_jaggl_macos_context_test COMMAND open592_jaggl_macos_context_test)
+    endif()
 endif()

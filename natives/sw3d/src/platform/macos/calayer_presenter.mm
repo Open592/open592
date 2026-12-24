@@ -111,6 +111,13 @@ void flush_pending_on_main_thread(const std::shared_ptr<PresenterState>& state) 
         if (state->layer == nil) {
             CALayer* created = [CALayer layer];
             created.contentsGravity = kCAGravityResize;
+            /* open592-lint-ignore(doc-comments-only): Revision 592 renders 1x logical UI bitmaps
+             * and fonts; nearest-neighbor CALayer filtering preserves crisp 2x integer pixel
+             * scaling on macOS Retina displays (matching Safe Mode) instead of bilinear blur.
+             */
+            created.magnificationFilter = kCAFilterNearest;
+            created.minificationFilter = kCAFilterNearest;
+            created.edgeAntialiasingMask = 0;
             created.opaque = YES;
             state->layer = created;
         }

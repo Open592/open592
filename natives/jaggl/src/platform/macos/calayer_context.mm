@@ -40,9 +40,19 @@
         logical_height_.store(0, std::memory_order_relaxed);
         self.opaque = YES;
         self.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
+        /* open592-lint-ignore(doc-comments-only): Revision 592 renders 1x logical UI bitmaps
+         * and fonts; nearest-neighbor CALayer filtering preserves crisp 2x integer pixel
+         * scaling on macOS Retina displays (matching Safe Mode) instead of bilinear blur.
+         */
+        self.magnificationFilter = kCAFilterNearest;
+        self.minificationFilter = kCAFilterNearest;
+        self.edgeAntialiasingMask = 0;
 
         CALayer* child = [CALayer layer];
         child.contentsGravity = kCAGravityResize;
+        child.magnificationFilter = kCAFilterNearest;
+        child.minificationFilter = kCAFilterNearest;
+        child.edgeAntialiasingMask = 0;
         child.opaque = YES;
         child.transform = CATransform3DMakeScale(1.0, -1.0, 1.0);
         [self addSublayer:child];
@@ -201,6 +211,12 @@ void flush_surface_on_main_thread(const std::shared_ptr<LayerHostState>& state) 
 
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
+        /* open592-lint-ignore(doc-comments-only): CoreAnimation may treat assigning the same
+         * IOSurfaceRef pointer as a no-op when a double-buffer slot repeats across dropped frames.
+         */
+        if (container.contentLayer.contents == (__bridge id)surface) {
+            container.contentLayer.contents = nil;
+        }
         container.contentLayer.contents = (__bridge id)surface;
         [CATransaction commit];
 
@@ -740,8 +756,8 @@ class CaLayerContext final : public GlContext {
 
             glGenTextures(1, &slot.texture);
             glBindTexture(GL_TEXTURE_RECTANGLE_ARB, slot.texture);
-            glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_RECTANGLE_ARB, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
