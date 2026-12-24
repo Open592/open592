@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { glob } from "node:fs/promises";
 import path from "node:path";
 
+import { parseBypassDirective } from "./lib/lint-bypass.ts";
 import { resolveRepoRoot } from "./lib/proc.ts";
 
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+const ALLOWED_CMAKE_BYPASS_RULES = new Set<string>(["cmake-comments"]);
 const VERSIONED_PACKAGE_MANIFESTS = [
   "package.json",
   "packages/logging/package.json",
@@ -103,6 +105,25 @@ async function checkDocs(repoRoot: string): Promise<readonly RepoPolicyViolation
   return violations;
 }
 
+function checkCmakeCommentLine(
+  normalized: string,
+  lineNumber: number,
+  trimmed: string,
+): RepoPolicyViolation | null {
+  const bypass = parseBypassDirective(trimmed.slice(1).trim(), ALLOWED_CMAKE_BYPASS_RULES, "CMake");
+  if (bypass.kind === "valid") {
+    return null;
+  }
+  return {
+    file: normalized,
+    line: lineNumber,
+    message:
+      bypass.kind === "invalid"
+        ? (bypass.message ?? "Invalid CMake lint bypass directive.")
+        : "Comments are forbidden in CMake files; document native builds in docs/ or use '# open592-lint-ignore(cmake-comments): <reason>'.",
+  };
+}
+
 async function checkCmakeFiles(repoRoot: string): Promise<readonly RepoPolicyViolation[]> {
   const violations: RepoPolicyViolation[] = [];
   for await (const relativeFile of glob("natives/**/{CMakeLists.txt,*.cmake}", { cwd: repoRoot })) {
@@ -114,12 +135,12 @@ async function checkCmakeFiles(repoRoot: string): Promise<readonly RepoPolicyVio
     const lines = content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const trimmed = (lines[index] ?? "").trim();
-      if (trimmed.startsWith("#")) {
-        violations.push({
-          file: normalized,
-          line: index + 1,
-          message: "Comments are forbidden in CMake files; document native builds in docs/.",
-        });
+      if (!trimmed.startsWith("#")) {
+        continue;
+      }
+      const violation = checkCmakeCommentLine(normalized, index + 1, trimmed);
+      if (violation !== null) {
+        violations.push(violation);
       }
     }
   }

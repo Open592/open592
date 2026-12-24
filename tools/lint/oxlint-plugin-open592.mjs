@@ -1,124 +1,28 @@
-const SUPPRESSION_PATTERN =
-  /\b(oxlint-disable|eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck)\b/iu;
+import {
+  collectAllowedDocTargets,
+  findImmediateDocComment,
+  hasParentExported,
+  isDocBlockComment,
+  isPublicClassMember,
+  isReExport,
+} from "./doc-targets.mjs";
+import {
+  collectBypassedLines,
+  containsThirdPartySuppression,
+  parseBypassDirective,
+} from "./lint-bypass.mjs";
 
-function isDocBlockComment(comment) {
-  return (
-    comment.type === "Block" && comment.value.startsWith("*") && !comment.value.startsWith("**")
-  );
-}
+const EXPORTED_CLASS_TYPES = ["ClassDeclaration", "ClassExpression"];
 
-function isExportedDeclaration(node) {
-  return node.type === "ExportNamedDeclaration" || node.type === "ExportDefaultDeclaration";
-}
-
-function isReExport(node) {
-  return (
-    node.type === "ExportAllDeclaration" ||
-    (node.type === "ExportNamedDeclaration" &&
-      (node.declaration === null || node.declaration === undefined))
-  );
-}
-
-function isPublicClassMember(node) {
-  if (
-    node.type !== "MethodDefinition" &&
-    node.type !== "PropertyDefinition" &&
-    node.type !== "AccessorProperty"
-  ) {
-    return false;
+function reportNonDocComment(context, comment, fallbackMessage) {
+  const bypass = parseBypassDirective(comment.value);
+  if (bypass.kind === "valid") {
+    return;
   }
-  if (node.accessibility === "private") {
-    return false;
-  }
-  if (node.key && node.key.type === "PrivateIdentifier") {
-    return false;
-  }
-  return true;
-}
-
-function isInterfaceOrTypeMember(node) {
-  return (
-    node.type === "TSPropertySignature" ||
-    node.type === "TSMethodSignature" ||
-    node.type === "TSIndexSignature" ||
-    node.type === "TSCallSignatureDeclaration" ||
-    node.type === "TSConstructSignatureDeclaration"
-  );
-}
-
-function hasParentExportedClass(node) {
-  let current = node.parent;
-  while (current) {
-    if (current.type === "ClassDeclaration" || current.type === "ClassExpression") {
-      return Boolean(current.parent && isExportedDeclaration(current.parent));
-    }
-    current = current.parent;
-  }
-  return false;
-}
-
-function hasParentExportedType(node) {
-  let current = node.parent;
-  while (current) {
-    if (current.type === "TSInterfaceDeclaration" || current.type === "TSTypeAliasDeclaration") {
-      return Boolean(current.parent && isExportedDeclaration(current.parent));
-    }
-    current = current.parent;
-  }
-  return false;
-}
-
-function collectAllowedDocTargets(ast) {
-  const targetStartLines = new Set();
-
-  function visit(node, parent) {
-    if (!node || typeof node !== "object") {
-      return;
-    }
-    node.parent = parent;
-    if (isExportedDeclaration(node) && !isReExport(node) && node.loc) {
-      targetStartLines.add(node.loc.start.line);
-    } else if (isPublicClassMember(node) && hasParentExportedClass(node) && node.loc) {
-      targetStartLines.add(node.loc.start.line);
-    } else if (isInterfaceOrTypeMember(node) && hasParentExportedType(node) && node.loc) {
-      targetStartLines.add(node.loc.start.line);
-    }
-
-    for (const key of Object.keys(node)) {
-      if (key === "parent" || key === "loc" || key === "range") {
-        continue;
-      }
-      const value = node[key];
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (item && typeof item.type === "string") {
-            visit(item, node);
-          }
-        }
-      } else if (value && typeof value.type === "string") {
-        visit(value, node);
-      }
-    }
-  }
-
-  visit(ast, null);
-  return targetStartLines;
-}
-
-function findImmediateDocComment(sourceCode, node) {
-  const comments = sourceCode.getCommentsBefore(node);
-  if (comments.length === 0) {
-    return null;
-  }
-  const last = comments.at(-1);
-  if (!last || !isDocBlockComment(last)) {
-    return null;
-  }
-  if (!last.loc || !node.loc) {
-    return null;
-  }
-  const lineGap = node.loc.start.line - last.loc.end.line;
-  return lineGap >= 0 && lineGap <= 1 ? last : null;
+  context.report({
+    loc: comment.loc,
+    message: bypass.kind === "invalid" ? bypass.message : fallbackMessage,
+  });
 }
 
 /** Custom Oxlint plugin enforcing Open592 comment, documentation, and engine rules. */
@@ -140,11 +44,16 @@ export default {
         return {
           Program(programNode) {
             const allowedStartLines = collectAllowedDocTargets(programNode);
+            const bypassedDocLines = collectBypassedLines(
+              sourceCode,
+              "doc-comments-only",
+              isDocBlockComment,
+            );
             for (const comment of sourceCode.getAllComments()) {
               if (comment.type === "Shebang") {
                 continue;
               }
-              if (SUPPRESSION_PATTERN.test(comment.value)) {
+              if (containsThirdPartySuppression(comment.value)) {
                 context.report({
                   loc: comment.loc,
                   message: "Inline linter or compiler suppression comments are forbidden.",
@@ -152,19 +61,22 @@ export default {
                 continue;
               }
               if (comment.type === "Line") {
-                context.report({
-                  loc: comment.loc,
-                  message:
-                    "Inline comments are forbidden. Document public APIs with JSDoc and move explanations to docs/.",
-                });
+                reportNonDocComment(
+                  context,
+                  comment,
+                  "Inline comments are forbidden. Document public APIs with JSDoc or use 'open592-lint-ignore(doc-comments-only): <reason>'.",
+                );
                 continue;
               }
               if (!isDocBlockComment(comment)) {
-                context.report({
-                  loc: comment.loc,
-                  message:
-                    "Non-documentation block comments are forbidden. Use JSDoc on public APIs only.",
-                });
+                reportNonDocComment(
+                  context,
+                  comment,
+                  "Non-documentation block comments are forbidden. Use JSDoc on public APIs or 'open592-lint-ignore(doc-comments-only): <reason>'.",
+                );
+                continue;
+              }
+              if (comment.loc && bypassedDocLines.has(comment.loc.start.line)) {
                 continue;
               }
               const endLine = comment.loc.end.line;
@@ -190,9 +102,16 @@ export default {
       },
       create(context) {
         const sourceCode = context.sourceCode;
+        const bypassedLines = collectBypassedLines(
+          sourceCode,
+          "require-public-jsdoc",
+          isDocBlockComment,
+        );
         function checkNode(node) {
-          const doc = findImmediateDocComment(sourceCode, node);
-          if (doc === null) {
+          if (node.loc && bypassedLines.has(node.loc.start.line)) {
+            return;
+          }
+          if (findImmediateDocComment(sourceCode, node) === null) {
             context.report({
               node,
               message: "Public API declarations must have a JSDoc comment.",
@@ -209,12 +128,12 @@ export default {
             checkNode(node);
           },
           MethodDefinition(node) {
-            if (isPublicClassMember(node) && hasParentExportedClass(node)) {
+            if (isPublicClassMember(node) && hasParentExported(node, EXPORTED_CLASS_TYPES)) {
               checkNode(node);
             }
           },
           PropertyDefinition(node) {
-            if (isPublicClassMember(node) && hasParentExportedClass(node)) {
+            if (isPublicClassMember(node) && hasParentExported(node, EXPORTED_CLASS_TYPES)) {
               checkNode(node);
             }
           },
@@ -231,7 +150,15 @@ export default {
         schema: [],
       },
       create(context) {
+        const bypassedLines = collectBypassedLines(
+          context.sourceCode,
+          "no-ts-accessibility",
+          isDocBlockComment,
+        );
         function checkMember(node) {
+          if (node.loc && bypassedLines.has(node.loc.start.line)) {
+            return;
+          }
           if (node.accessibility === "private") {
             context.report({
               node,
@@ -266,8 +193,16 @@ export default {
         if (!normalizedPath.includes("/server/src/engine/")) {
           return {};
         }
+        const bypassedLines = collectBypassedLines(
+          context.sourceCode,
+          "no-timers-in-engine",
+          isDocBlockComment,
+        );
         return {
           CallExpression(node) {
+            if (node.loc && bypassedLines.has(node.loc.start.line)) {
+              return;
+            }
             if (
               node.callee.type === "Identifier" &&
               (node.callee.name === "setTimeout" || node.callee.name === "setInterval")

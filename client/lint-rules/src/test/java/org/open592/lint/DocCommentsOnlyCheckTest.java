@@ -115,6 +115,50 @@ public final class DocCommentsOnlyCheckTest {
         assertFalse(violations.isEmpty());
     }
 
+    /**
+     * Verifies reasoned open592-lint-ignore bypasses are accepted for inline, block, and private
+     * Javadoc.
+     */
+    @Test
+    public void allowsReasonedLintBypassComments(@TempDir Path tempDir) throws Exception {
+        String source = """
+                package sample;
+
+                /** Public API type. */
+                public final class Sample {
+                    // open592-lint-ignore(doc-comments-only): Private helper documents byte-packing ABI invariants.
+                    /** Explicitly bypassed private Javadoc comment. */
+                    private int value() {
+                        /* open592-lint-ignore(doc-comments-only): Client revision 592 expects signed byte overflow here. */
+                        return 1;
+                    }
+                }
+                """;
+        List<String> violations = runCheck(tempDir, "Sample.java", source);
+        assertEquals(List.of(), violations);
+    }
+
+    /** Verifies unreasoned, unknown-rule, and Checkstyle-off bypasses are rejected. */
+    @Test
+    public void rejectsInvalidLintBypassComments(@TempDir Path tempDir) throws Exception {
+        String source = """
+                package sample;
+
+                /** Public API type. */
+                public final class Sample {
+                    /** Public method. */
+                    public int compute() {
+                        // open592-lint-ignore(doc-comments-only): too short
+                        // open592-lint-ignore(unknown-rule): Unknown rule should always fail validation.
+                        // CHECKSTYLE:OFF
+                        return 1;
+                    }
+                }
+                """;
+        List<String> violations = runCheck(tempDir, "Sample.java", source);
+        assertEquals(3, violations.size());
+    }
+
     private static List<String> runCheck(Path tempDir, String fileName, String source)
             throws Exception {
         Path file = tempDir.resolve(fileName);

@@ -7,8 +7,21 @@ description: Opinionated formatting, custom AST linters, and the doc-comments-on
 
 Open592 enforces a strict **doc-comments-only** policy across every language in the monorepo:
 
-- **Allowed:** Structured API documentation comments (`/** ... */` JSDoc, Javadoc, or Doxygen) attached immediately to **public or exported API declarations**, plus recipe doc comments immediately above `justfile` recipes.
-- **Forbidden:** All inline `//` comments, all non-doc `/* ... */` block comments, all doc comments on private/internal helpers or inside function bodies, all HTML comments in Markdown docs, and all inline linter/compiler suppression comments (`// @ts-ignore`, `// oxlint-disable`, `CHECKSTYLE:OFF`).
+- **Allowed:** Structured API documentation comments (`/** ... */` JSDoc, Javadoc, or Doxygen) attached immediately to **public or exported API declarations**, recipe doc comments immediately above `justfile` recipes, and explicit reasoned policy bypasses using `open592-lint-ignore(<rule>): <reason>`.
+- **Forbidden:** Unjustified inline `//` comments, non-doc `/* ... */` block comments, un-bypassed doc comments on private/internal helpers or inside function bodies, HTML comments in Markdown docs, and third-party blanket suppressions (`// @ts-ignore`, `// oxlint-disable`, `CHECKSTYLE:OFF`, `NOLINT`).
+
+### Reasoned Lint Bypasses
+
+When an internal invariant (such as hardware alignment constraints or protocol quirks) must be documented in place, use an explicit reasoned bypass directive rather than distorting public APIs or disabling linters globally:
+
+- **Format:** `// open592-lint-ignore(<rule>): <reason>` or `/* open592-lint-ignore(<rule>): <reason> */` (and `# open592-lint-ignore(cmake-comments): <reason>` in CMake files).
+- **Mandatory rationale:** Every directive must name a recognized rule and include a descriptive reason of at least 10 characters; malformed, short, or unknown-rule directives fail lint.
+- **Supported rules:**
+  - **TypeScript (`oxlint`):** `doc-comments-only`, `require-public-jsdoc`, `no-ts-accessibility`, `no-timers-in-engine`
+  - **Java (`Checkstyle`):** `doc-comments-only`
+  - **Native C++/ObjC++ (`lint-natives.ts`):** `doc-comments-only`, `platform-ifdef`
+  - **CMake (`lint-repo.ts`):** `cmake-comments`
+- **Scope:** A `doc-comments-only` bypass authorizes the comment itself and any `/** ... */` doc comment on the immediately following line; all other rule bypasses apply only to the immediately following line.
 
 All behavioral explanations, protocol details, architecture decisions, and invariants belong in `docs/` where they stay structured, searchable, and reviewed as one unified specification.
 

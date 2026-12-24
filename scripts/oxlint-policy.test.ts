@@ -78,4 +78,40 @@ describe("open592 custom Oxlint rules", () => {
     expect(result.status).not.toBe(0);
     expect(result.output).toContain("open592(no-ts-accessibility)");
   });
+
+  it("allows reasoned open592-lint-ignore bypasses for inline comments and private JSDoc", () => {
+    const result = lintSnippet(
+      "bypass-valid.ts",
+      [
+        "// open592-lint-ignore(doc-comments-only): Document non-obvious bit layout invariant.",
+        "/** Internal helper with an explicitly justified JSDoc comment. */",
+        "function helper(): number {",
+        "  /* open592-lint-ignore(doc-comments-only): Protocol revision 592 packs big-endian shorts here. */",
+        "  return 1;",
+        "}",
+        "// open592-lint-ignore(require-public-jsdoc): Re-exported internal hook without public docs.",
+        "export function run(): number {",
+        "  return helper();",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(result.status).toBe(0);
+  });
+
+  it("rejects unreasoned or unknown-rule open592-lint-ignore directives", () => {
+    const shortReason = lintSnippet(
+      "bypass-short.ts",
+      "// open592-lint-ignore(doc-comments-only): short\n/** Public API. */\nexport const v = 1;\n",
+    );
+    expect(shortReason.status).not.toBe(0);
+    expect(shortReason.output).toContain("at least 10 characters");
+
+    const unknownRule = lintSnippet(
+      "bypass-unknown.ts",
+      "// open592-lint-ignore(nonexistent): Explaining why an unknown rule is bypassed.\n/** Public API. */\nexport const v = 1;\n",
+    );
+    expect(unknownRule.status).not.toBe(0);
+    expect(unknownRule.output).toContain("Unknown open592 lint bypass rule");
+  });
 });
