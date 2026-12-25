@@ -376,6 +376,152 @@ void test_3d_model_floor_and_picking() {
            "render_floor_minimap draws visible minimap pixels");
 }
 
+void test_3d_depth_priority_and_local_player_flags() {
+    auto logger = make_test_logger();
+    SoftwareToolkit tk{logger};
+    SoftwareSurface surface{128, 128, std::make_unique<NullPresenter>()};
+    tk.bind_surface(&surface);
+    tk.set_projection(64, 64, 256, 256);
+    tk.set_clip_planes(50, 3500);
+    tk.set_ambient(1.0F);
+    tk.set_sun(0xFFFFFF, 0.7F, 1.2F, 0.0F, 0.0F, -1.0F);
+
+    auto cam = std::make_shared<Matrix>();
+    cam->set_camera(0, 0, -400, 0, 0, 0);
+    tk.set_camera_matrix(cam);
+
+    const std::array<std::int32_t, 6> vx{-48, 48, 0, -48, 48, 0};
+    const std::array<std::int32_t, 6> vy{-48, -48, 48, -48, -48, 48};
+    const std::array<std::int32_t, 6> vz{-100, -100, -100, 100, 100, 100};
+    const std::array<std::int16_t, 2> fa{0, 3};
+    const std::array<std::int16_t, 2> fb{2, 5};
+    const std::array<std::int16_t, 2> fc{1, 4};
+    const std::array<std::int8_t, 2> rtype{1, 1};
+    const std::array<std::int8_t, 2> prio{1, 10};
+    const std::array<std::int16_t, 2> fcol{0x57C0, 0x03C0};
+
+    ModelDescriptor cross_prio_desc{};
+    cross_prio_desc.total_vertices = 6;
+    cross_prio_desc.real_vertices = 6;
+    cross_prio_desc.vx = vx;
+    cross_prio_desc.vy = vy;
+    cross_prio_desc.vz = vz;
+    cross_prio_desc.num_faces = 2;
+    cross_prio_desc.face_a = fa;
+    cross_prio_desc.face_b = fb;
+    cross_prio_desc.face_c = fc;
+    cross_prio_desc.face_render_types = rtype;
+    cross_prio_desc.face_priorities = prio;
+    cross_prio_desc.face_colors = fcol;
+    cross_prio_desc.function_mask = 0xFFFF;
+    cross_prio_desc.ambient = 64;
+    cross_prio_desc.contrast = 768;
+
+    Model cross_prio_model{&tk, cross_prio_desc};
+    RasterizerContext rast{&tk, 256, 256};
+    Matrix identity{};
+
+    const auto render_single = [&](const Model& m, std::int32_t flags) {
+        tk.clear(0xFF000000U);
+        const Model* ptrs[1]{&m};
+        rast.render_models(ptrs, identity, nullptr, -1, flags, nullptr, {});
+        return surface.pixels()[64 * 128 + 64];
+    };
+
+    const std::array<std::int16_t, 1> fa_only{0};
+    const std::array<std::int16_t, 1> fb_only{2};
+    const std::array<std::int16_t, 1> fc_only{1};
+    const std::array<std::int8_t, 1> rt_only{1};
+    const std::array<std::int16_t, 1> col_near{0x57C0};
+    const std::array<std::int16_t, 1> col_far{0x03C0};
+
+    ModelDescriptor near_only_desc{};
+    near_only_desc.total_vertices = 3;
+    near_only_desc.real_vertices = 3;
+    near_only_desc.vx = std::span<const std::int32_t>{vx}.subspan(0, 3);
+    near_only_desc.vy = std::span<const std::int32_t>{vy}.subspan(0, 3);
+    near_only_desc.vz = std::span<const std::int32_t>{vz}.subspan(0, 3);
+    near_only_desc.num_faces = 1;
+    near_only_desc.face_a = fa_only;
+    near_only_desc.face_b = fb_only;
+    near_only_desc.face_c = fc_only;
+    near_only_desc.face_render_types = rt_only;
+    near_only_desc.face_colors = col_near;
+    near_only_desc.function_mask = 0xFFFF;
+    near_only_desc.ambient = 64;
+    near_only_desc.contrast = 768;
+    const Model near_only_model{&tk, near_only_desc};
+
+    ModelDescriptor far_only_desc = near_only_desc;
+    far_only_desc.face_colors = col_far;
+    const Model far_only_model{&tk, far_only_desc};
+
+    const std::uint32_t expected_near = render_single(near_only_model, 0);
+    const std::uint32_t expected_far = render_single(far_only_model, 0);
+    expect(expected_near != 0xFF000000U && expected_near != expected_far,
+           "near and far reference face colors are distinct and visible");
+
+    expect(render_single(cross_prio_model, 0) == expected_near,
+           "closer priority-1 face occludes farther priority-10 face (flags=0)");
+    expect(render_single(cross_prio_model, 1) == expected_near,
+           "closer priority-1 face occludes farther priority-10 face for local player (flags=1)");
+
+    const std::array<std::int32_t, 6> coplanar_vz{0, 0, 0, 0, 0, 0};
+    ModelDescriptor coplanar_desc = cross_prio_desc;
+    coplanar_desc.vz = coplanar_vz;
+    const Model coplanar_model{&tk, coplanar_desc};
+    expect(render_single(coplanar_model, 1) == expected_far,
+           "coplanar higher-priority decal overwrites lower-priority base face");
+
+    const std::array<std::int8_t, 2> transp_prio{1, 6};
+    const std::array<std::int8_t, 2> transp_alpha{120, 0};
+    ModelDescriptor transp_desc = cross_prio_desc;
+    transp_desc.face_priorities = transp_prio;
+    transp_desc.face_alphas = transp_alpha;
+    const Model transp_model{&tk, transp_desc};
+    const std::uint32_t blended = render_single(transp_model, 1);
+    expect(blended != expected_far && blended != expected_near && blended != 0xFF000000U,
+           "closer translucent low-priority face blends over farther opaque high-priority face");
+
+    const std::array<std::int8_t, 2> occluded_transp_alpha{0, 120};
+    ModelDescriptor occluded_transp_desc = cross_prio_desc;
+    occluded_transp_desc.face_alphas = occluded_transp_alpha;
+    const Model occluded_transp_model{&tk, occluded_transp_desc};
+    expect(render_single(occluded_transp_model, 1) == expected_near,
+           "closer opaque low-priority face occludes farther translucent high-priority face");
+
+    const std::array<std::int32_t, 6> persp_vx{-80, -80, 240, -64, 64, 0};
+    const std::array<std::int32_t, 6> persp_vy{-40, 40, 0, -64, -64, 64};
+    const std::array<std::int32_t, 6> persp_vz{-300, -300, 100, -125, -125, -125};
+    const std::array<std::int16_t, 2> persp_fa{0, 3};
+    const std::array<std::int16_t, 2> persp_fb{1, 5};
+    const std::array<std::int16_t, 2> persp_fc{2, 4};
+    ModelDescriptor persp_desc = cross_prio_desc;
+    persp_desc.vx = persp_vx;
+    persp_desc.vy = persp_vy;
+    persp_desc.vz = persp_vz;
+    persp_desc.face_a = persp_fa;
+    persp_desc.face_b = persp_fb;
+    persp_desc.face_c = persp_fc;
+    const Model persp_model{&tk, persp_desc};
+    ModelDescriptor persp_near_desc = near_only_desc;
+    persp_near_desc.vx = std::span<const std::int32_t>{persp_vx}.subspan(0, 3);
+    persp_near_desc.vy = std::span<const std::int32_t>{persp_vy}.subspan(0, 3);
+    persp_near_desc.vz = std::span<const std::int32_t>{persp_vz}.subspan(0, 3);
+    const std::array<std::int16_t, 1> persp_fa_only{0};
+    const std::array<std::int16_t, 1> persp_fb_only{1};
+    const std::array<std::int16_t, 1> persp_fc_only{2};
+    persp_near_desc.face_a = persp_fa_only;
+    persp_near_desc.face_b = persp_fb_only;
+    persp_near_desc.face_c = persp_fc_only;
+    const Model persp_near_model{&tk, persp_near_desc};
+    const std::uint32_t expected_tilted = render_single(persp_near_model, 1);
+    expect(expected_tilted != 0xFF000000U && expected_tilted != expected_far,
+           "tilted reference face is visible and distinct from flat far plane");
+    expect(render_single(persp_model, 1) == expected_tilted,
+           "perspective-correct 1/z depth occludes plane behind tilted face midpoint");
+}
+
 }
 
 int main() {
@@ -383,6 +529,7 @@ int main() {
     test_heap_and_clip_mask();
     test_2d_primitives_and_sprites();
     test_3d_model_floor_and_picking();
+    test_3d_depth_priority_and_local_player_flags();
     if (g_failures > 0) {
         std::fprintf(stderr, "open592_sw3d_test failed with %d error(s)\n", g_failures);
         return EXIT_FAILURE;

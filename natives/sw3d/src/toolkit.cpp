@@ -40,7 +40,7 @@ void SoftwareSurface::resize(std::int32_t width, std::int32_t height) {
     height_ = std::max(1, height);
     const std::size_t count = static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_);
     pixels_.assign(count, 0xFF000000U);
-    depth_.assign(count, DepthCell{1.0e30F, 0U});
+    depth_.assign(count, DepthCell{0.0F, 0U});
     depth_generation_ = 1U;
 }
 
@@ -70,7 +70,7 @@ void SoftwareSurface::release() noexcept {
 void SoftwareSurface::reset_depth_pass() noexcept {
     ++depth_generation_;
     if (depth_generation_ == 0U) {
-        std::fill(depth_.begin(), depth_.end(), DepthCell{1.0e30F, 0U});
+        std::fill(depth_.begin(), depth_.end(), DepthCell{0.0F, 0U});
         depth_generation_ = 1U;
     }
 }

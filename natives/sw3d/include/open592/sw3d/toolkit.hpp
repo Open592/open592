@@ -68,8 +68,8 @@ struct ActivePointLight final {
 
 /** Generation-stamped depth cell allowing O(1) depth buffer clears per render pass. */
 struct DepthCell final {
-    /** Linear view-space Z depth of the closest fragment. */
-    float z = 1.0e30F;
+    /** Perspective-correct inverse view-space depth ({@code 1 / z}) of the closest fragment. */
+    float inv_z = 0.0F;
     /** Generation stamp matching the active render pass. */
     std::uint32_t generation = 0U;
 };
@@ -608,6 +608,7 @@ class RasterizerContext final {
         std::int32_t face_index = 0;
         std::int32_t priority = 0;
         std::int32_t avg_z = 0;
+        bool is_transparent = false;
         bool is_particle = false;
         std::int32_t particle_index = -1;
     };

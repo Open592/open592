@@ -66,6 +66,18 @@ struct ClipVertex final {
     return (ax - bx) * (cy - by) - (ay - by) * (cx - bx);
 }
 
+constexpr float kCoplanarInvZTolerance = 1.0F - 1.0e-5F;
+
+[[nodiscard]] inline bool passes_depth_test(const DepthCell& cell, std::uint32_t gen,
+                                            float inv_z) noexcept {
+    return cell.generation != gen || inv_z >= cell.inv_z * kCoplanarInvZTolerance;
+}
+
+inline void write_depth_cell(DepthCell& cell, std::uint32_t gen, float inv_z) noexcept {
+    cell.inv_z = cell.generation == gen ? std::max(cell.inv_z, inv_z) : inv_z;
+    cell.generation = gen;
+}
+
 [[nodiscard]] inline std::uint32_t pack_rgb_floats(float r, float g, float b) noexcept {
     const auto ri = static_cast<std::uint32_t>(std::clamp(static_cast<std::int32_t>(r), 0, 255));
     const auto gi = static_cast<std::uint32_t>(std::clamp(static_cast<std::int32_t>(g), 0, 255));
@@ -218,6 +230,11 @@ void RasterizerContext::rasterize_flat_triangle(float x0, float y0, float z0, fl
     }
 
     const float inv_area = 1.0F / area;
+    const float iz0 = 1.0F / std::max(1.0F, z0);
+    const float iz1 = 1.0F / std::max(1.0F, z1);
+    const float iz2 = 1.0F / std::max(1.0F, z2);
+    const float diz1 = (iz1 - iz0) * inv_area;
+    const float diz2 = (iz2 - iz0) * inv_area;
     const float dw0_dx = y2 - y1;
     const float dw0_dy = x1 - x2;
     const float dw1_dx = y0 - y2;
@@ -247,17 +264,16 @@ void RasterizerContext::rasterize_flat_triangle(float x0, float y0, float z0, fl
             if (w0 >= 0.0F && w1 >= 0.0F && w2 >= 0.0F) {
                 const std::size_t idx = row_off + static_cast<std::size_t>(x);
                 if (use_depth) {
-                    const float z = (w0 * z0 + w1 * z1 + w2 * z2) * inv_area;
+                    const float inv_z = iz0 + w1 * diz1 + w2 * diz2;
                     DepthCell& cell = depth[idx];
-                    if (cell.generation == gen && z > cell.z) {
+                    if (!passes_depth_test(cell, gen, inv_z)) {
                         w0 += dw0_dx;
                         w1 += dw1_dx;
                         w2 += dw2_dx;
                         continue;
                     }
                     if (write_depth) {
-                        cell.z = z;
-                        cell.generation = gen;
+                        write_depth_cell(cell, gen, inv_z);
                     }
                 }
                 if (opacity >= 255U) {
@@ -311,6 +327,11 @@ void RasterizerContext::rasterize_gouraud_triangle(float x0, float y0, float z0,
     }
 
     const float inv_area = 1.0F / area;
+    const float iz0 = 1.0F / std::max(1.0F, z0);
+    const float iz1 = 1.0F / std::max(1.0F, z1);
+    const float iz2 = 1.0F / std::max(1.0F, z2);
+    const float diz1 = iz1 - iz0;
+    const float diz2 = iz2 - iz0;
     const float r0 = static_cast<float>((c0 >> 16U) & 0xFFU);
     const float g0 = static_cast<float>((c0 >> 8U) & 0xFFU);
     const float b0 = static_cast<float>(c0 & 0xFFU);
@@ -352,17 +373,16 @@ void RasterizerContext::rasterize_gouraud_triangle(float x0, float y0, float z0,
                 const float l1 = w1 * inv_area;
                 const float l2 = w2 * inv_area;
                 if (use_depth) {
-                    const float z = l0 * z0 + l1 * z1 + l2 * z2;
+                    const float inv_z = iz0 + l1 * diz1 + l2 * diz2;
                     DepthCell& cell = depth[idx];
-                    if (cell.generation == gen && z > cell.z) {
+                    if (!passes_depth_test(cell, gen, inv_z)) {
                         w0 += dw0_dx;
                         w1 += dw1_dx;
                         w2 += dw2_dx;
                         continue;
                     }
                     if (write_depth) {
-                        cell.z = z;
-                        cell.generation = gen;
+                        write_depth_cell(cell, gen, inv_z);
                     }
                 }
                 const std::uint32_t px =
@@ -424,6 +444,8 @@ void RasterizerContext::rasterize_textured_triangle(
     const float iz0 = 1.0F / std::max(1.0F, z0);
     const float iz1 = 1.0F / std::max(1.0F, z1);
     const float iz2 = 1.0F / std::max(1.0F, z2);
+    const float diz1 = iz1 - iz0;
+    const float diz2 = iz2 - iz0;
     const float uz0 = u0 * iz0;
     const float uz1 = u1 * iz1;
     const float uz2 = u2 * iz2;
@@ -465,18 +487,15 @@ void RasterizerContext::rasterize_textured_triangle(
                 const float b0 = w0 * inv_area;
                 const float b1 = w1 * inv_area;
                 const float b2 = w2 * inv_area;
-                const float inv_z = b0 * iz0 + b1 * iz1 + b2 * iz2;
-                const float z = inv_z > 1.0e-7F ? (1.0F / inv_z) : 1.0e7F;
+                const float inv_z = iz0 + b1 * diz1 + b2 * diz2;
                 const std::size_t idx = row_off + static_cast<std::size_t>(x);
-                if (use_depth) {
-                    DepthCell& cell = depth[idx];
-                    if (cell.generation == gen && z > cell.z) {
-                        w0 += dw0_dx;
-                        w1 += dw1_dx;
-                        w2 += dw2_dx;
-                        continue;
-                    }
+                if (use_depth && !passes_depth_test(depth[idx], gen, inv_z)) {
+                    w0 += dw0_dx;
+                    w1 += dw1_dx;
+                    w2 += dw2_dx;
+                    continue;
                 }
+                const float z = inv_z > 1.0e-7F ? (1.0F / inv_z) : 1.0e7F;
                 const float u = (b0 * uz0 + b1 * uz1 + b2 * uz2) * z;
                 const float v = (b0 * vz0 + b1 * vz1 + b2 * vz2) * z;
                 const std::int32_t tx =
@@ -491,8 +510,7 @@ void RasterizerContext::rasterize_textured_triangle(
                     continue;
                 }
                 if (use_depth && write_depth) {
-                    depth[idx].z = z;
-                    depth[idx].generation = gen;
+                    write_depth_cell(depth[idx], gen, inv_z);
                 }
                 const auto light = static_cast<std::int32_t>(b0 * static_cast<float>(l0) +
                                                              b1 * static_cast<float>(l1) +
@@ -774,6 +792,7 @@ void RasterizerContext::render_models(std::span<const Model* const> models,
         const auto& fc = m->face_c();
         const auto& lc = m->lit_c();
         const auto& priorities = m->face_priorities();
+        const auto& alphas = m->face_alphas();
         const std::int32_t def_prio = static_cast<std::int32_t>(m->default_priority());
 
         for (std::int32_t f = 0; f < m->face_count(); ++f) {
@@ -813,12 +832,17 @@ void RasterizerContext::render_models(std::span<const Model* const> models,
                 }
             }
 
+            const std::uint32_t alpha =
+                fi < alphas.size()
+                    ? static_cast<std::uint32_t>(static_cast<std::uint8_t>(alphas[fi]))
+                    : 0U;
             DrawTri dt{};
             dt.model_index = static_cast<std::int32_t>(mi);
             dt.face_index = f;
             dt.priority =
                 fi < priorities.size() ? static_cast<std::int32_t>(priorities[fi]) : def_prio;
             dt.avg_z = static_cast<std::int32_t>((p0.vz + p1.vz + p2.vz) * (1.0F / 3.0F));
+            dt.is_transparent = alpha > 0U;
             draw_queue_.push_back(dt);
         }
     }
@@ -840,6 +864,7 @@ void RasterizerContext::render_models(std::span<const Model* const> models,
                 continue;
             }
             DrawTri dt{};
+            dt.is_transparent = true;
             dt.is_particle = true;
             dt.particle_index = i;
             dt.priority = ui < particles->priorities.size()
@@ -852,22 +877,29 @@ void RasterizerContext::render_models(std::span<const Model* const> models,
 
     std::stable_sort(draw_queue_.begin(), draw_queue_.end(),
                      [](const DrawTri& a, const DrawTri& b) noexcept {
+                         if (a.is_transparent != b.is_transparent) {
+                             return !a.is_transparent;
+                         }
                          if (a.priority != b.priority) {
                              return a.priority < b.priority;
                          }
                          return a.avg_z > b.avg_z;
                      });
 
+    /* open592-lint-ignore(doc-comments-only): RuneTek 5 passes flags bit 0 = 1 for the local
+     * player (PlayerEntity), inventory sprites (ObjType), and 3D UI models to request per-pixel
+     * Gouraud shading instead of 4-pixel scanline stepping — never to disable depth testing.
+     * Depth must stay enabled and reset once per render_models batch (not per priority bucket) so
+     * multi-priority player body kits (feet=0, legs=1, torso=3, head=6, arms/hands=10) self-occlude
+     * against a single unified depth buffer while preserving painter ordering across scene nodes.
+     */
+    static_cast<void>(flags);
     const auto& tables = math_tables();
-    const bool allow_depth = (flags & 1) == 0;
+    constexpr bool allow_depth = true;
     const bool has_point_lights = !toolkit_->point_lights().empty();
-    std::int32_t current_priority = std::numeric_limits<std::int32_t>::min();
+    surface->reset_depth_pass();
 
     for (const DrawTri& dt : draw_queue_) {
-        if (allow_depth && dt.priority != current_priority) {
-            surface->reset_depth_pass();
-            current_priority = dt.priority;
-        }
 
         if (dt.is_particle && particles != nullptr) {
             const auto ui = static_cast<std::size_t>(dt.particle_index);
