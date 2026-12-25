@@ -1,11 +1,9 @@
 import type { Socket } from "node:net";
 
 import type { Logger } from "@open592/logging";
+import { PacketBuffer, REVISION_BUILD, decodeBase37 } from "@open592/protocol";
+import type { RsaDecryptor } from "@open592/protocol";
 
-import { decodeBase37 } from "../engine/bitBuffer.ts";
-import { REVISION_BUILD } from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import type { RsaDecryptor } from "../engine/rsaDecryptor.ts";
 import type { SocketByteStream } from "../runtime/byteStream.ts";
 
 /** Revision-592 lobby login (service 24) status response codes. */

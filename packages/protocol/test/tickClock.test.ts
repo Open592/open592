@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GAME_TICK_MS, TickClock } from "../src/engine/tickClock.ts";
+import { GAME_TICK_MS, TickClock } from "../src/index.ts";
 
 describe("TickClock", () => {
   it("advances monotonically from zero", () => {

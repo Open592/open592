@@ -17,7 +17,7 @@ When an internal invariant (such as hardware alignment constraints or protocol q
 - **Format:** `// open592-lint-ignore(<rule>): <reason>` or `/* open592-lint-ignore(<rule>): <reason> */` (and `# open592-lint-ignore(cmake-comments): <reason>` in CMake files).
 - **Mandatory rationale:** Every directive must name a recognized rule and include a descriptive reason of at least 10 characters; malformed, short, or unknown-rule directives fail lint.
 - **Supported rules:**
-  - **TypeScript (`oxlint`):** `doc-comments-only`, `require-public-jsdoc`, `no-ts-accessibility`, `no-timers-in-engine`
+  - **TypeScript (`oxlint`):** `doc-comments-only`, `require-public-jsdoc`, `no-ts-accessibility`, `no-timers-in-engine`, `import-order`
   - **Java (`Checkstyle`):** `doc-comments-only`
   - **Native C++/ObjC++ (`lint-natives.ts`):** `doc-comments-only`, `platform-ifdef`
   - **CMake (`lint-repo.ts`):** `cmake-comments`
@@ -27,16 +27,17 @@ All behavioral explanations, protocol details, architecture decisions, and invar
 
 ## Language Toolchains
 
-### TypeScript (`packages/`, `server/`, `scripts/`, `tools/`)
+### TypeScript (`packages/`, `services/`, `server/`, `scripts/`, `tools/`)
 
-- **Compiler:** TypeScript 7 (`tsc`, native Go compiler) targeting `ES2026` with maximum strict conformance (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noUncheckedSideEffectImports`, `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, `allowUnreachableCode: false`, `allowUnusedLabels: false`, `forceConsistentCasingInFileNames`, `moduleDetection: "force"`, `useDefineForClassFields`, `libReplacement: false`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `isolatedModules`, `isolatedDeclarations`, `stableTypeOrdering`, and `skipLibCheck: false`).
-- **Formatter:** `oxfmt` (`.oxfmtrc.json`, 2-space indent, 100-column width, LF endings, double quotes, semicolons, trailing commas).
+- **Compiler:** TypeScript 7 (`tsc`, native Go compiler) targeting `ES2026` with maximum strict conformance (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noUncheckedSideEffectImports`, `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noFallthroughCasesInSwitch`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, `allowUnreachableCode: false`, `allowUnusedLabels: false`, `forceConsistentCasingInFileNames`, `moduleDetection: "force"`, `useDefineForClassFields`, `libReplacement: false`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `isolatedModules`, `isolatedDeclarations`, `stableTypeOrdering`, and `skipLibCheck: false`, with a scoped `skipLibCheck: true` override isolated to `packages/coordinator-api` for upstream `capnweb` `.d.ts` files).
+- **Formatter:** `oxfmt` (`.oxfmtrc.json`, 2-space indent, 100-column width, LF endings, double quotes, semicolons, trailing commas, and `sortImports` grouping external dependencies, `@open592/` workspace packages, and local relative imports with blank lines between groups).
 - **Standard JavaScript first, erasable types only:** Prefer native ECMAScript features over pre-ES TypeScript syntax—native `#private` fields and methods instead of `private`, default-public class members instead of `public`, ES modules instead of `namespace`, `as const` objects/unions instead of `enum`, explicit fields instead of parameter properties, and `node:` imports. TypeScript syntax is reserved for erasable static contracts (`interface`, `type`, `readonly`, generics, `satisfies`, `import type`).
 - **Linter:** `oxlint --type-aware --deny-warnings` powered by `oxlint-tsgolint` (enforcing type-aware rules including `no-floating-promises`, `no-misused-promises`, `no-unsafe-*`, `no-non-null-assertion`, `strict-boolean-expressions`, `switch-exhaustiveness-check`, `consistent-type-assertions`, `triple-slash-reference`, and `explicit-module-boundary-types`) plus the custom JS plugin `tools/lint/oxlint-plugin-open592.mjs`:
   - `open592/doc-comments-only`: Enforces JSDoc-only on exported/public APIs and bans inline suppressions.
   - `open592/require-public-jsdoc`: Requires JSDoc on every exported declaration and public class member.
   - `open592/no-ts-accessibility`: Bans TypeScript `private` and `public` modifiers in favor of native JS `#private` and default-public members.
-  - `open592/no-timers-in-engine`: Forbids `setTimeout` and `setInterval` inside `server/src/engine/`.
+  - `open592/no-timers-in-engine`: Forbids `setTimeout` and `setInterval` inside `packages/protocol/src/`, `services/world/src/engine/`, and `server/src/engine/`.
+  - `open592/import-order`: Enforces import group order—external dependencies (Node builtins and npm packages), `@open592/` project packages, then local relative imports—separated by blank lines.
 
 ### Java (`client/`)
 

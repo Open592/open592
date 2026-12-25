@@ -1,6 +1,6 @@
 import { docsSchema } from "@astrojs/starlight/schema";
-import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
+import { defineCollection } from "astro:content";
 
 /** Content collections loading Markdown documentation directly from repository docs/. */
 export const collections = {

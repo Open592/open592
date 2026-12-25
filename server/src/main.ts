@@ -1,10 +1,10 @@
 import process from "node:process";
 
 import { createLogger, loadLogConfigFromEnv, ServiceLifecycle } from "@open592/logging";
+import { GAME_TICK_MS } from "@open592/protocol";
 
 import { loadServerConfigFromEnv } from "./config.ts";
 import type { ServerConfig } from "./config.ts";
-import { GAME_TICK_MS } from "./engine/tickClock.ts";
 import { ServerRuntime } from "./runtime/serverRuntime.ts";
 
 /** Handle for a running Open592 server process with clean lifecycle teardown. */

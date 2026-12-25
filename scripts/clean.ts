@@ -7,6 +7,10 @@ import { resolveRepoRoot } from "./lib/proc.ts";
 export function cleanWorkspace(): void {
   const repoRoot = resolveRepoRoot();
   const targets = [
+    "packages/logging/dist",
+    "packages/protocol/dist",
+    "packages/coordinator-api/dist",
+    "packages/storage/dist",
     "server/dist",
     "natives/build",
     "docs-site/dist",

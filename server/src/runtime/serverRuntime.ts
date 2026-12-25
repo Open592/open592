@@ -1,10 +1,9 @@
 import type { Logger } from "@open592/logging";
+import { GAME_TICK_MS, RsaDecryptor } from "@open592/protocol";
 
 import { CacheStore } from "../cache/cacheStore.ts";
 import { loadXteaKeysFromFile } from "../cache/mapData.ts";
 import type { ServerConfig } from "../config.ts";
-import { RsaDecryptor } from "../engine/rsaDecryptor.ts";
-import { GAME_TICK_MS } from "../engine/tickClock.ts";
 import { AssetServer } from "../http/assetServer.ts";
 import { WorldState } from "../world/worldState.ts";
 import { TcpGameServer } from "./tcpServer.ts";

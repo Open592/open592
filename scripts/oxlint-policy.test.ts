@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { afterEach, describe, expect, it } from "vitest";
 
 import { resolveRepoRoot, runCommand } from "./lib/proc.ts";
@@ -113,5 +112,61 @@ describe("open592 custom Oxlint rules", () => {
     );
     expect(unknownRule.status).not.toBe(0);
     expect(unknownRule.output).toContain("Unknown open592 lint bypass rule");
+  });
+
+  it("enforces import ordering: external, @open592/ project, then local", () => {
+    const valid = lintSnippet(
+      "imports-valid.ts",
+      [
+        'import fs from "node:fs";',
+        "",
+        'import type { Logger } from "@open592/logging";',
+        "",
+        'import { helper } from "./helper.ts";',
+        "",
+        "/** Uses imports. */",
+        "export function run(logger: Logger): string {",
+        "  void fs;",
+        "  void helper;",
+        '  return typeof logger === "object" ? "ok" : "no";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(valid.status).toBe(0);
+
+    const outOfOrder = lintSnippet(
+      "imports-bad-order.ts",
+      [
+        'import type { Logger } from "@open592/logging";',
+        'import fs from "node:fs";',
+        "",
+        "/** Uses imports. */",
+        "export function run(logger: Logger): string {",
+        "  void fs;",
+        '  return typeof logger === "object" ? "ok" : "no";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(outOfOrder.status).not.toBe(0);
+    expect(outOfOrder.output).toContain("open592(import-order)");
+
+    const missingBlankLine = lintSnippet(
+      "imports-no-gap.ts",
+      [
+        'import fs from "node:fs";',
+        'import type { Logger } from "@open592/logging";',
+        "",
+        "/** Uses imports. */",
+        "export function run(logger: Logger): string {",
+        "  void fs;",
+        '  return typeof logger === "object" ? "ok" : "no";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(missingBlankLine.status).not.toBe(0);
+    expect(missingBlankLine.output).toContain("open592(import-order)");
   });
 });

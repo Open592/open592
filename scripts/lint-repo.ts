@@ -10,6 +10,9 @@ const ALLOWED_CMAKE_BYPASS_RULES = new Set<string>(["cmake-comments"]);
 const VERSIONED_PACKAGE_MANIFESTS = [
   "package.json",
   "packages/logging/package.json",
+  "packages/protocol/package.json",
+  "packages/coordinator-api/package.json",
+  "packages/storage/package.json",
   "server/package.json",
 ] as const;
 

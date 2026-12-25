@@ -3,16 +3,14 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { crc32, gzipSync } from "node:zlib";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Logger, MemorySink } from "@open592/logging";
-import { afterEach, describe, expect, it } from "vitest";
+import { PacketBuffer, REVISION_BUILD, RsaDecryptor, SERVICE_SELECTOR } from "@open592/protocol";
 
 import { ARCHIVE_COUNT, CacheStore, MASTER_ARCHIVE_ID } from "../src/cache/cacheStore.ts";
 import { COMPRESSION, decompressContainer, wireContainer } from "../src/cache/container.ts";
 import { loadXteaKeysFromFile, MapSquareStore } from "../src/cache/mapData.ts";
-import { REVISION_BUILD, SERVICE_SELECTOR } from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { RsaDecryptor } from "../src/engine/rsaDecryptor.ts";
 import {
   applyJs5Xor,
   frameJs5GroupResponse,

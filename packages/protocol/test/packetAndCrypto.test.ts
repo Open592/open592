@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { BitReader, BitWriter, decodeBase37, encodeBase37 } from "../src/engine/bitBuffer.ts";
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
-import { SERVER_OPCODES } from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { frameServerPacket, frameVarByte, frameVarShort } from "../src/engine/packetFraming.ts";
-import { DEV_RSA_KEYPAIR, RsaDecryptor, rsaEncrypt } from "../src/engine/rsaDecryptor.ts";
-import { xteaDecryptContainer } from "../src/engine/xtea.ts";
-import type { XteaKey } from "../src/engine/xtea.ts";
+import {
+  BitReader,
+  BitWriter,
+  DEV_RSA_KEYPAIR,
+  IsaacCipher,
+  PacketBuffer,
+  RsaDecryptor,
+  SERVER_OPCODES,
+  decodeBase37,
+  encodeBase37,
+  frameServerPacket,
+  frameVarByte,
+  frameVarShort,
+  rsaEncrypt,
+  xteaDecryptContainer,
+} from "../src/index.ts";
+import type { XteaKey } from "../src/index.ts";
 
 function xteaEncryptContainer(data: Uint8Array, key: XteaKey, start = 5): Uint8Array {
   const words: readonly [number, number, number, number] = [

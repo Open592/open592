@@ -1,23 +1,25 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-
 import { describe, expect, it } from "vitest";
 
-import { CacheStore } from "../src/cache/cacheStore.ts";
-import { loadXteaKeysFromFile } from "../src/cache/mapData.ts";
-import { loadServerConfigFromEnv } from "../src/config.ts";
-import { BitReader, encodeBase37 } from "../src/engine/bitBuffer.ts";
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
 import {
+  BitReader,
   CLIENT_OPCODES,
+  DEV_RSA_KEYPAIR,
+  IsaacCipher,
+  PacketBuffer,
   REVISION_BUILD,
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
-} from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { DEV_RSA_KEYPAIR, rsaEncrypt } from "../src/engine/rsaDecryptor.ts";
+  encodeBase37,
+  rsaEncrypt,
+} from "@open592/protocol";
+
+import { CacheStore } from "../src/cache/cacheStore.ts";
+import { loadXteaKeysFromFile } from "../src/cache/mapData.ts";
+import { loadServerConfigFromEnv } from "../src/config.ts";
 import { WORLD_LOGIN_OPCODE, WORLD_LOGIN_STATUS } from "../src/login/worldLogin.ts";
 import { startServer } from "../src/main.ts";
 import { SocketByteStream } from "../src/runtime/byteStream.ts";

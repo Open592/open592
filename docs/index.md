@@ -20,8 +20,9 @@ Open592 keeps all clean-room source code, build tooling, native rewrites, and do
 
 | Directory    | Stack                     | Responsibility                                                                                                                             |
 | ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/`  | TypeScript 7, Node 26 LTS | Shared TypeScript libraries (`@open592/logging`)                                                                                           |
-| `server/`    | TypeScript 7, Node 26 LTS | Authoritative 600ms tick game server, JS5 file service, and login pipeline                                                                 |
+| `packages/`  | TypeScript 7, Node 26 LTS | Shared TypeScript libraries (`@open592/logging`, `@open592/protocol`, `@open592/coordinator-api`, `@open592/storage`)                      |
+| `services/`  | TypeScript 7, Node 26 LTS | Standalone deployable backend services (Coordinator, World, Assets)                                                                        |
+| `server/`    | TypeScript 7, Node 26 LTS | All-in-one local dev runner composing the 600ms game world, JS5 file service, HTTP assets, and login pipeline                              |
 | `client/`    | Java 27, Gradle 9.9       | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), deterministic transformation/decompilation pipeline, and desktop launcher |
 | `natives/`   | C++23, CMake              | 64-bit cross-platform rewrites of `jagmisc`, `jaggl`, `browsercontrol`, and `sw3d`                                                         |
 | `scripts/`   | TypeScript 7, Node 26 LTS | Platform-independent workspace automation and repository policy linters                                                                    |

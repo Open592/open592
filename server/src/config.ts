@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-import { DEV_RSA_KEYPAIR } from "./engine/rsaDecryptor.ts";
-import type { RsaKeyPair } from "./engine/rsaDecryptor.ts";
+import { DEV_RSA_KEYPAIR } from "@open592/protocol";
+import type { RsaKeyPair } from "@open592/protocol";
 
 /** Runtime configuration for the Open592 HTTP asset server and multiplexed game server. */
 export interface ServerConfig {

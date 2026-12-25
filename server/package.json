@@ -8,6 +8,7 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
-    "@open592/logging": "workspace:*"
+    "@open592/logging": "workspace:*",
+    "@open592/protocol": "workspace:*"
   }
 }

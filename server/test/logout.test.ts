@@ -1,18 +1,19 @@
 import net from "node:net";
-
-import { Logger, MemorySink } from "@open592/logging";
 import { describe, expect, it } from "vitest";
 
-import { encodeBase37 } from "../src/engine/bitBuffer.ts";
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
+import { Logger, MemorySink } from "@open592/logging";
 import {
+  DEV_RSA_KEYPAIR,
+  IsaacCipher,
+  PacketBuffer,
   REVISION_BUILD,
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
-} from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { DEV_RSA_KEYPAIR, rsaEncrypt } from "../src/engine/rsaDecryptor.ts";
+  encodeBase37,
+  rsaEncrypt,
+} from "@open592/protocol";
+
 import { WORLD_LOGIN_OPCODE, WORLD_LOGIN_STATUS } from "../src/login/worldLogin.ts";
 import { ConnectionClosedError, SocketByteStream } from "../src/runtime/byteStream.ts";
 import { ServerRuntime } from "../src/runtime/serverRuntime.ts";

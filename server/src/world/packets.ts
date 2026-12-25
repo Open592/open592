@@ -1,7 +1,5 @@
-import { SERVER_OPCODES } from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import type { ServerPacket } from "../engine/packetFraming.ts";
-import type { XteaKey } from "../engine/xtea.ts";
+import { PacketBuffer, SERVER_OPCODES } from "@open592/protocol";
+import type { ServerPacket, XteaKey } from "@open592/protocol";
 
 /** Build-area widths indexed by the {@code REBUILD_NORMAL} size byte. */
 export const BUILD_SIZES: readonly number[] = [104, 120, 136, 168];

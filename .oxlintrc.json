@@ -13,6 +13,7 @@
     "open592/require-public-jsdoc": "error",
     "open592/no-ts-accessibility": "error",
     "open592/no-timers-in-engine": "error",
+    "open592/import-order": "error",
     "eqeqeq": "error",
     "no-console": "off",
     "no-var": "error",
@@ -66,6 +67,7 @@
     "docs-site/dist/**",
     "server/dist/**",
     "packages/*/dist/**",
+    "services/*/dist/**",
     "node_modules/**"
   ]
 }

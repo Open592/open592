@@ -1,5 +1,5 @@
-import type { IsaacCipher } from "../engine/isaacCipher.ts";
-import { CLIENT_PACKET_SIZES } from "../engine/opcodes.ts";
+import { CLIENT_PACKET_SIZES } from "@open592/protocol";
+import type { IsaacCipher } from "@open592/protocol";
 
 /** Deciphered client-to-server game packet frame. */
 export interface InboundPacket {

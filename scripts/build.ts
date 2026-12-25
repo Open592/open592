@@ -8,6 +8,9 @@ export function runBuild(): void {
   const repoRoot = resolveRepoRoot();
 
   runCommand("pnpm", ["--dir", "packages/logging", "build"], { cwd: repoRoot });
+  runCommand("pnpm", ["--dir", "packages/protocol", "build"], { cwd: repoRoot });
+  runCommand("pnpm", ["--dir", "packages/coordinator-api", "build"], { cwd: repoRoot });
+  runCommand("pnpm", ["--dir", "packages/storage", "build"], { cwd: repoRoot });
   runCommand("pnpm", ["--dir", "server", "build"], { cwd: repoRoot });
 
   const clientDir = path.join(repoRoot, "client");

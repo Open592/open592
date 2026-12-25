@@ -1,8 +1,7 @@
 import type { Logger } from "@open592/logging";
+import { PacketBuffer } from "@open592/protocol";
+import type { IsaacCipher, ServerPacket } from "@open592/protocol";
 
-import type { IsaacCipher } from "../engine/isaacCipher.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import type { ServerPacket } from "../engine/packetFraming.ts";
 import {
   DEFAULT_ACTIVE_TAB,
   GAMEFRAME_INTERFACES,

@@ -1,6 +1,7 @@
+import { TickClock } from "@open592/protocol";
+import type { XteaKey } from "@open592/protocol";
+
 import type { CacheStore } from "../cache/cacheStore.ts";
-import { TickClock } from "../engine/tickClock.ts";
-import type { XteaKey } from "../engine/xtea.ts";
 import { ClipSource } from "./clipSource.ts";
 import type { GameSession } from "./gameSession.ts";
 import { MAX_PLAYERS } from "./gpi.ts";

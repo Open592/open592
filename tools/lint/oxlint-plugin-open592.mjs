@@ -14,6 +14,26 @@ import {
 
 const EXPORTED_CLASS_TYPES = ["ClassDeclaration", "ClassExpression"];
 
+function classifyImportGroup(specifier) {
+  if (specifier.startsWith(".")) {
+    return 2;
+  }
+  if (specifier.startsWith("@open592/")) {
+    return 1;
+  }
+  return 0;
+}
+
+function groupLabel(group) {
+  if (group === 0) {
+    return "external";
+  }
+  if (group === 1) {
+    return "@open592/ project";
+  }
+  return "local";
+}
+
 function reportNonDocComment(context, comment, fallbackMessage) {
   const bypass = parseBypassDirective(comment.value);
   if (bypass.kind === "valid") {
@@ -190,7 +210,11 @@ export default {
       },
       create(context) {
         const normalizedPath = context.filename.replaceAll("\\", "/");
-        if (!normalizedPath.includes("/server/src/engine/")) {
+        if (
+          !normalizedPath.includes("/packages/protocol/src/") &&
+          !normalizedPath.includes("/services/world/src/engine/") &&
+          !normalizedPath.includes("/server/src/engine/")
+        ) {
           return {};
         }
         const bypassedLines = collectBypassedLines(
@@ -212,6 +236,61 @@ export default {
                 message:
                   "Wall-clock timers are forbidden in server/src/engine; use the tick scheduler.",
               });
+            }
+          },
+        };
+      },
+    },
+    "import-order": {
+      meta: {
+        type: "layout",
+        docs: {
+          description:
+            "Enforce import grouping: external dependencies, @open592/ project dependencies, then local relative dependencies.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode;
+        const bypassedLines = collectBypassedLines(sourceCode, "import-order", isDocBlockComment);
+
+        return {
+          Program(programNode) {
+            const imports = programNode.body.filter(
+              (node) =>
+                node.type === "ImportDeclaration" &&
+                Array.isArray(node.specifiers) &&
+                node.specifiers.length > 0 &&
+                node.source &&
+                typeof node.source.value === "string",
+            );
+            let prevGroup = -1;
+            let prevEndLine = -1;
+            for (const node of imports) {
+              if (node.loc && bypassedLines.has(node.loc.start.line)) {
+                prevGroup = -1;
+                prevEndLine = -1;
+                continue;
+              }
+              const group = classifyImportGroup(node.source.value);
+              if (prevGroup !== -1) {
+                if (group < prevGroup) {
+                  context.report({
+                    node,
+                    message: `Import '${node.source.value}' (${groupLabel(group)}) must appear before ${groupLabel(prevGroup)} imports. Expected order: external, @open592/ project, local.`,
+                  });
+                } else if (group > prevGroup && node.loc && prevEndLine !== -1) {
+                  const blankLines = node.loc.start.line - prevEndLine - 1;
+                  if (blankLines < 1) {
+                    context.report({
+                      node,
+                      message: `Insert a blank line between ${groupLabel(prevGroup)} imports and ${groupLabel(group)} imports.`,
+                    });
+                  }
+                }
+              }
+              prevGroup = group;
+              prevEndLine = node.loc ? node.loc.end.line : -1;
             }
           },
         };

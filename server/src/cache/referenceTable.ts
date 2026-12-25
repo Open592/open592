@@ -1,4 +1,5 @@
-import { PacketBuffer } from "../engine/packetBuffer.ts";
+import { PacketBuffer } from "@open592/protocol";
+
 import { nameHash } from "./container.ts";
 
 const FLAG_NAMES = 0x01;

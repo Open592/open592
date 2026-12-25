@@ -1,5 +1,4 @@
-import { GPI_MASKS } from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
+import { GPI_MASKS, PacketBuffer } from "@open592/protocol";
 
 /** GPI movement speed types written under extended mask {@code 0x1}. */
 export const MOVE_TYPE = {

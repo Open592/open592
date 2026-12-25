@@ -1,26 +1,28 @@
 import net from "node:net";
-
-import { Logger, MemorySink } from "@open592/logging";
 import { describe, expect, it } from "vitest";
 
-import { BitReader, encodeBase37 } from "../src/engine/bitBuffer.ts";
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
+import { Logger, MemorySink } from "@open592/logging";
 import {
+  BitReader,
   CLIENT_OPCODES,
+  DEV_RSA_KEYPAIR,
+  IsaacCipher,
+  LUMBRIDGE_SPAWN,
+  PacketBuffer,
   REVISION_BUILD,
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
-} from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { DEV_RSA_KEYPAIR, rsaEncrypt } from "../src/engine/rsaDecryptor.ts";
+  encodeBase37,
+  rsaEncrypt,
+} from "@open592/protocol";
+
 import { LOBBY_LOGIN_STATUS } from "../src/login/lobbyLogin.ts";
 import { WORLD_LOGIN_OPCODE, WORLD_LOGIN_STATUS } from "../src/login/worldLogin.ts";
 import { SocketByteStream } from "../src/runtime/byteStream.ts";
 import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
 import { GAMEFRAME_INTERFACES } from "../src/world/gameframe.ts";
 import { GPI_LOGIN_BLOCK_BYTES } from "../src/world/gpi.ts";
-import { LUMBRIDGE_SPAWN } from "../src/world/playerProfile.ts";
 
 function createTestLogger(): Logger {
   return new Logger("server-test", "test", "fatal", {}, [new MemorySink()]);
@@ -33,14 +35,8 @@ function buildClientLoginBody(
   displayMode: number,
 ): Uint8Array {
   const rsa = new PacketBuffer();
-  rsa
-    .p1(10)
-    .p4(keys[0])
-    .p4(keys[1])
-    .p4(keys[2])
-    .p4(keys[3])
-    .p8(encodeBase37(username))
-    .pjstr(password);
+  rsa.p1(10).p4(keys[0]).p4(keys[1]).p4(keys[2]).p4(keys[3]);
+  rsa.p8(encodeBase37(username)).pjstr(password);
   const cipher = rsaEncrypt(
     rsa.toUint8Array(),
     DEV_RSA_KEYPAIR.publicExponent,

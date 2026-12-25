@@ -2,10 +2,10 @@ import net from "node:net";
 import type { Server, Socket } from "node:net";
 
 import type { Logger } from "@open592/logging";
+import { SERVICE_SELECTOR } from "@open592/protocol";
+import type { RsaDecryptor } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
-import { SERVICE_SELECTOR } from "../engine/opcodes.ts";
-import type { RsaDecryptor } from "../engine/rsaDecryptor.ts";
 import { serveJaggrabConnection } from "../js5/jaggrabSession.ts";
 import { serveJs5Connection } from "../js5/js5Session.ts";
 import { serveLobbyLoginConnection } from "../login/lobbyLogin.ts";

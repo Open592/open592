@@ -1,7 +1,5 @@
-import { BitWriter } from "../engine/bitBuffer.ts";
-import { GPI_MASK_ORDER, GPI_MASKS } from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import { concatBytes } from "../engine/packetFraming.ts";
+import { BitWriter, GPI_MASKS, GPI_MASK_ORDER, PacketBuffer, concatBytes } from "@open592/protocol";
+
 import { encodeAppearanceBlob, runDirectionCode, walkDirectionCode } from "./playerAppearance.ts";
 import type { PlayerEntity } from "./playerAppearance.ts";
 

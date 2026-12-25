@@ -1,15 +1,15 @@
 import type { Logger } from "@open592/logging";
-
-import type { IsaacCipher } from "../engine/isaacCipher.ts";
 import {
   CLIENT_OPCODES,
   IF_BUTTON_OPCODES,
   LOC_OP_OPCODES,
+  PacketBuffer,
   SERVER_OPCODES,
-} from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import { concatBytes, frameServerPacket } from "../engine/packetFraming.ts";
-import type { ServerPacket } from "../engine/packetFraming.ts";
+  concatBytes,
+  frameServerPacket,
+} from "@open592/protocol";
+import type { IsaacCipher, ServerPacket } from "@open592/protocol";
+
 import { frameStyleFromDisplayMode, VARP_RUN_MODE } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import {

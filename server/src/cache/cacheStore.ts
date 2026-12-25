@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { crc32 } from "node:zlib";
 
-import { PacketBuffer } from "../engine/packetBuffer.ts";
+import { PacketBuffer } from "@open592/protocol";
+
 import { decompressContainer, unpackGroupFiles, wireContainer } from "./container.ts";
 import { parseReferenceTable } from "./referenceTable.ts";
 import type { ReferenceTable } from "./referenceTable.ts";

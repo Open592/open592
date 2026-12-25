@@ -5,11 +5,11 @@ description: Authoritative TypeScript revision 592 server built on Node.js 26 LT
 
 ## Design Principles
 
-The `server/` workspace implements the revision 592 game world, login handshake, HTTP asset server, and JS5 cache service in TypeScript targeting 2,000 concurrent players on a deterministic 600ms tick loop:
+The TypeScript backend targets 2,000 concurrent players per world on a deterministic 600ms tick loop. Shared protocol primitives, Cap'n Web RPC contracts, and SQL storage live under `packages/` (see [Monorepo Architecture](/architecture/monorepo/) and [Coordinator, RPC, and SQL Storage](/architecture/coordinator-and-storage/)), while `server/` serves as the all-in-one local development runner:
 
-- **Strict `engine/` vs. `content/` boundary:** `server/src/engine/` owns packet buffers, CP-1252/bit codecs, ISAAC ciphers, textbook RSA decryption, XTEA map keys, opcodes, and tick scheduling. Runtime networking (`runtime/`), HTTP asset delivery (`http/`), JS5/JAGGRAB streaming (`cache/`, `js5/`), login (`login/`), and world sessions (`world/`) compose cleanly around the engine primitives.
-- **Deterministic tick scheduling:** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden inside `server/src/engine/` by the custom `open592/no-timers-in-engine` Oxlint rule.
-- **Off-tick I/O:** JS5 cache serving, HTTP asset delivery, and RSA login decryption stay isolated from the 600ms game tick loop.
+- **Strict protocol/engine vs. content boundary:** `@open592/protocol` owns packet buffers, CP-1252/bit codecs, ISAAC ciphers, textbook RSA decryption, XTEA map keys, opcodes, world-list framing, `PlayerSnapshot` codecs, and `TickClock`. Runtime networking (`runtime/`), HTTP asset delivery (`http/`), JS5/JAGGRAB streaming (`cache/`, `js5/`), login (`login/`), and world sessions (`world/`) compose cleanly around it.
+- **Deterministic tick scheduling:** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden inside `packages/protocol/src/`, `services/world/src/engine/`, and `server/src/engine/` by the custom `open592/no-timers-in-engine` Oxlint rule.
+- **Off-tick I/O:** JS5 cache serving, HTTP asset delivery, RSA login decryption, and Coordinator checkpoints stay isolated from the 600ms game tick loop.
 
 ## Implemented Services
 

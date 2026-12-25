@@ -1,0 +1,15 @@
+{
+  "name": "@open592/protocol",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@open592/logging": "workspace:*"
+  }
+}

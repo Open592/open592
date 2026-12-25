@@ -7,6 +7,7 @@ const ALLOWED_TS_BYPASS_RULES = new Set([
   "require-public-jsdoc",
   "no-ts-accessibility",
   "no-timers-in-engine",
+  "import-order",
 ]);
 const MIN_BYPASS_REASON_LENGTH = 10;
 

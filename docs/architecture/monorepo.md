@@ -1,0 +1,67 @@
+---
+title: Monorepo Architecture
+description: Workspace layout, TypeScript package and service boundaries, Java client pipeline, native libraries, and dependency rules.
+---
+
+## Repository Overview
+
+Open592 organizes its clean-room TypeScript backend, Java 27 client pipeline, C++23 native libraries, automation scripts, and Starlight documentation into a single monorepo while isolating immutable historical binaries in an external `open592-nonfree` corpus.
+
+```mermaid
+flowchart TD
+  subgraph Shared["packages/* (Shared TypeScript Libraries)"]
+    LOG["@open592/logging (NDJSON logs + build-info)"]
+    PROTO["@open592/protocol (Wire codecs, RSA/ISAAC/XTEA, opcodes, PlayerSnapshot)"]
+    API["@open592/coordinator-api (Cap'n Web RPC, InProcess + ws transports)"]
+    STORE["@open592/storage (Kysely SQLite + PostgreSQL adapters & repos)"]
+  end
+
+  subgraph Services["services/* & server/ (Backend Runtimes)"]
+    COORD["@open592/coordinator (Auth, leases, world directory, account creation)"]
+    WORLD["@open592/world (600ms tick loop, collision, GPI, JS5/JAGGRAB)"]
+    DEV["@open592/server (All-in-one dev runner: just server)"]
+  end
+
+  subgraph Other["Client, Natives, Tooling & Docs"]
+    CLI["client/ (JDK 27 / Gradle 9.9 runtime & Stage 0-6 pipeline)"]
+    NAT["natives/ (C++23 / CMake jagmisc, jaggl, sw3d, browsercontrol)"]
+    SCR["scripts/ (Node 26 native TS fmt, lint, typecheck, test, build)"]
+    DOC["docs/ + docs-site/ (Markdown + Astro Starlight)"]
+  end
+
+  PROTO --> LOG
+  API --> PROTO
+  API --> LOG
+  STORE --> PROTO
+  STORE --> LOG
+  COORD --> API
+  COORD --> STORE
+  COORD --> PROTO
+  WORLD --> API
+  WORLD --> PROTO
+  DEV --> COORD
+  DEV --> WORLD
+```
+
+## Workspace Directories
+
+| Directory                  | Stack                                       | Responsibility                                                                                                                       |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/logging`         | TypeScript 7, Node 26                       | Unified structured NDJSON logging and build provenance metadata                                                                      |
+| `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types            |
+| `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports |
+| `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                         |
+| `services/`                | TypeScript 7, Node 26                       | Standalone deployable backend services (Coordinator, World, Assets)                                                                  |
+| `server/`                  | TypeScript 7, Node 26                       | All-in-one local dev runner (`just server`) composing services in-process                                                            |
+| `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher            |
+| `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                 |
+| `scripts/`                 | TypeScript 7, Node 26                       | Cross-OS build, formatting, typechecking, testing, and policy linters                                                                |
+| `docs/` & `docs-site/`     | Markdown, Astro Starlight                   | Canonical architecture/engineering docs rendered to a static site                                                                    |
+
+## Enforced Module Boundaries
+
+1. **Deterministic protocol isolation (`packages/protocol`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `services/world/src/engine/`, and `server/src/engine/`.
+2. **SQL isolation (`packages/storage`):** Only the Coordinator (and storage tests) may import `@open592/storage`. Game worlds never query SQL directly; all player loads, checkpoints, and logout saves pass through `CoordinatorClient` with `leaseEpoch` fencing.
+3. **RPC encapsulation (`packages/coordinator-api`):** Only `@open592/coordinator-api` imports `capnweb` and `ws`. Its public entry point exports plain TypeScript interfaces and factories (`CoordinatorClient`, `CoordinatorWebSocketServer`, `createInProcessCoordinatorClient`, `createWebSocketCoordinatorClient`), keeping downstream packages decoupled and free of third-party `.d.ts` leakage.
+4. **Version sync:** Root `VERSION` is the single source of truth enforced across `package.json`, every `packages/*/package.json`, and `server/package.json` by `scripts/lint-repo.ts`.
+5. **Private corpus isolation:** Historical revision-592 archives stay outside the repo in `open592-nonfree` and are verified against 46 SHA-256 digests in Stage 0 before any build or server reads them.

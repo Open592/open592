@@ -1,10 +1,15 @@
-import { Logger, MemorySink } from "@open592/logging";
 import { describe, expect, it } from "vitest";
 
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
-import { CLIENT_OPCODES, SERVER_OPCODES, SERVER_PACKET_SIZES } from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
-import { concatBytes } from "../src/engine/packetFraming.ts";
+import { Logger, MemorySink } from "@open592/logging";
+import {
+  CLIENT_OPCODES,
+  IsaacCipher,
+  PacketBuffer,
+  SERVER_OPCODES,
+  SERVER_PACKET_SIZES,
+  concatBytes,
+} from "@open592/protocol";
+
 import { GAMEFRAME_INTERFACES } from "../src/world/gameframe.ts";
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile, LUMBRIDGE_SPAWN } from "../src/world/playerProfile.ts";

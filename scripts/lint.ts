@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { resolveGradleWrapper, resolveRepoRoot, runCommand } from "./lib/proc.ts";
 import { lintMermaidDiagrams } from "./lint-mermaid.ts";
 import { lintNativeSources } from "./lint-natives.ts";
 import { lintRepositoryPolicies } from "./lint-repo.ts";
-import { resolveGradleWrapper, resolveRepoRoot, runCommand } from "./lib/proc.ts";
 
 /** Runs all language linters, custom AST rules, and comment policy checks. */
 export async function runLint(): Promise<void> {
@@ -16,7 +16,7 @@ export async function runLint(): Promise<void> {
   }
 
   runCommand("pnpm", ["exec", "oxlint", "--type-aware", "--deny-warnings"], { cwd: repoRoot });
-  runCommand("pnpm", ["exec", "markdownlint-cli2", "README.md", "docs/**/*.md"], {
+  runCommand("pnpm", ["exec", "markdownlint-cli2", "README.md", "AGENTS.md", "docs/**/*.md"], {
     cwd: repoRoot,
   });
 

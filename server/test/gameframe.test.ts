@@ -1,9 +1,14 @@
-import { Logger, MemorySink } from "@open592/logging";
 import { describe, expect, it } from "vitest";
 
-import { IsaacCipher } from "../src/engine/isaacCipher.ts";
-import { CLIENT_OPCODES, SERVER_OPCODES, SERVER_PACKET_SIZES } from "../src/engine/opcodes.ts";
-import { PacketBuffer } from "../src/engine/packetBuffer.ts";
+import { Logger, MemorySink } from "@open592/logging";
+import {
+  CLIENT_OPCODES,
+  IsaacCipher,
+  PacketBuffer,
+  SERVER_OPCODES,
+  SERVER_PACKET_SIZES,
+} from "@open592/protocol";
+
 import {
   frameStyleFromDisplayMode,
   GAMEFRAME_INTERFACES,

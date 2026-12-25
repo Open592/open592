@@ -1,10 +1,9 @@
 import type { Socket } from "node:net";
 
 import type { Logger } from "@open592/logging";
+import { PacketBuffer, REVISION_BUILD } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
-import { REVISION_BUILD } from "../engine/opcodes.ts";
-import { PacketBuffer } from "../engine/packetBuffer.ts";
 import type { SocketByteStream } from "../runtime/byteStream.ts";
 import {
   applyJs5Xor,

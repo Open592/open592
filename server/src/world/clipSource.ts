@@ -1,8 +1,9 @@
+import type { XteaKey } from "@open592/protocol";
+
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { LocDefinitionStore } from "../cache/locDefinitions.ts";
 import type { LocClipDefinition } from "../cache/locDefinitions.ts";
 import { MapSquareStore } from "../cache/mapData.ts";
-import type { XteaKey } from "../engine/xtea.ts";
 import { ClipMap } from "./collisionMap.ts";
 
 /** Shared cache-backed factory producing scene-scoped {@link ClipMap} instances. */

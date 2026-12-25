@@ -1,7 +1,7 @@
+import { ZERO_XTEA_KEY } from "@open592/protocol";
+import type { ServerPacket, XteaKey } from "@open592/protocol";
+
 import { mapSquareKey } from "../cache/mapData.ts";
-import type { ServerPacket } from "../engine/packetFraming.ts";
-import { ZERO_XTEA_KEY } from "../engine/xtea.ts";
-import type { XteaKey } from "../engine/xtea.ts";
 import type { ClipSource } from "./clipSource.ts";
 import type { ClipMap } from "./collisionMap.ts";
 import { buildRebuildNormal, DEFAULT_BUILD_SIZE, DEFAULT_BUILD_SIZE_INDEX } from "./packets.ts";

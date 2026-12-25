@@ -6,6 +6,19 @@
   "singleQuote": false,
   "trailingComma": "all",
   "endOfLine": "lf",
+  "sortImports": {
+    "internalPattern": ["@open592/"],
+    "groups": [
+      "builtin",
+      { "newlinesBetween": false },
+      "external",
+      "internal",
+      ["parent", "sibling", "index"],
+      "style",
+      "unknown"
+    ],
+    "newlinesBetween": true
+  },
   "ignorePatterns": [
     "client/**",
     "natives/**",

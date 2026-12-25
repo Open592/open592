@@ -4,12 +4,11 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
-
-import { Logger, MemorySink } from "@open592/logging";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { SERVICE_SELECTOR } from "../src/engine/opcodes.ts";
-import { RsaDecryptor } from "../src/engine/rsaDecryptor.ts";
+import { Logger, MemorySink } from "@open592/logging";
+import { RsaDecryptor, SERVICE_SELECTOR } from "@open592/protocol";
+
 import { AssetServer } from "../src/http/assetServer.ts";
 import {
   ASSETS_BY_REMOTE_NAME,

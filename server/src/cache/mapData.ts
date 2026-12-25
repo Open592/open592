@@ -1,11 +1,11 @@
 import fs from "node:fs";
 
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import { isZeroXteaKey, xteaDecryptContainer } from "../engine/xtea.ts";
-import type { XteaKey } from "../engine/xtea.ts";
+import { PacketBuffer, isZeroXteaKey, xteaDecryptContainer } from "@open592/protocol";
+import type { XteaKey } from "@open592/protocol";
+
+import type { CacheStore } from "./cacheStore.ts";
 import { decompressContainer } from "./container.ts";
 import { findGroupByName } from "./referenceTable.ts";
-import type { CacheStore } from "./cacheStore.ts";
 
 const MAP_ARCHIVE_ID = 5;
 const MAP_LEVELS = 4;

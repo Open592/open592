@@ -1,8 +1,8 @@
 import type { Socket } from "node:net";
 
 import type { Logger } from "@open592/logging";
+import { PacketBuffer } from "@open592/protocol";
 
-import { PacketBuffer } from "../engine/packetBuffer.ts";
 import type { SocketByteStream } from "../runtime/byteStream.ts";
 
 /** Parameters describing the single local world entry advertised on service 23. */

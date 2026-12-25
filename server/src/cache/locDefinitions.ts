@@ -1,6 +1,7 @@
-import { PacketBuffer } from "../engine/packetBuffer.ts";
-import { decompressContainer, unpackGroupFiles } from "./container.ts";
+import { PacketBuffer } from "@open592/protocol";
+
 import type { CacheStore } from "./cacheStore.ts";
+import { decompressContainer, unpackGroupFiles } from "./container.ts";
 
 const LOC_ARCHIVE_ID = 16;
 
