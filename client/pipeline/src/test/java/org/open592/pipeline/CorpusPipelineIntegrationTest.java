@@ -225,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(538, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(540, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -451,6 +451,23 @@ public final class CorpusPipelineIntegrationTest {
             assertEquals("KeyRecord", Class.forName("KeyRecord", false, clientLoader).getName());
             assertEquals("JavaKeyRecord",
                     Class.forName("JavaKeyRecord", false, clientLoader).getName());
+            assertEquals("ExternalPlayerInfo",
+                    Class.forName("ExternalPlayerInfo", false, clientLoader).getName());
+            Class<?> loginManagerClass = Class.forName("LoginManager", false, clientLoader);
+            assertEquals("LoginManager", loginManagerClass.getName());
+            assertEquals(void.class,
+                    loginManagerClass.getDeclaredMethod("processWorldSuitability").getReturnType());
+            Class<?> accountCreationClass = Class.forName("AccountCreationManager", false,
+                    clientLoader);
+            assertEquals("AccountCreationManager", accountCreationClass.getName());
+            assertEquals(void.class,
+                    accountCreationClass.getDeclaredMethod("process").getReturnType());
+            Class<?> playerInfoClass = Class.forName("PlayerInfo", false, clientLoader);
+            Class<?> isaacPacketClass = Class.forName("IsaacPacket", false, clientLoader);
+            assertEquals(void.class, playerInfoClass
+                    .getDeclaredMethod("decodeGpiLogin", isaacPacketClass).getReturnType());
+            assertEquals(void.class, playerInfoClass
+                    .getDeclaredMethod("decodePlayerMasks", isaacPacketClass).getReturnType());
             Field cancelField = Class.forName("LocalizedText", false, clientLoader)
                     .getDeclaredField("CANCEL");
             assertTrue(Modifier.isStatic(cancelField.getModifiers()));

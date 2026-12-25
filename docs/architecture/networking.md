@@ -18,14 +18,14 @@ flowchart TD
   Mux -->|"14"| World["World Login (16/18 -> ISAAC GameSession)"]
 ```
 
-| Byte    | `LoginProt`                 | Payload                  | Purpose                                                                                                  |
-| ------- | --------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `14`    | `INIT_GAME_CONNECTION`      | `u8 nameHash`            | Requests 8-byte login seed before opcode `16` (`GAMELOGIN`) or `18` (`RECONNECT_LOGIN`)                  |
-| `15`    | `INIT_JS5REMOTE_CONNECTION` | `u32 build (592)`        | Opens persistent 4-byte-request / 512-byte-block JS5 cache stream                                        |
-| `17`    | _(JAGGRAB)_                 | `"JAGGRAB /<file>\n\n"`  | Legacy non-HTTP fallback for client pack200/library archives                                             |
-| `20–22` | `CREATE_*`                  | DOB / Base37 / RSA+XTEA  | Account creation validation and registration (`CREATE_CHECK_DOB`, `CREATE_CHECK_NAME`, `CREATE_ACCOUNT`) |
-| `23`    | `REQUEST_WORLDLIST`         | `u32 checksum`           | Downloads GWC country table (`GWCLocation`) and world entries (`GWCWorld`)                               |
-| `24`    | `CHECK_WORLD_SUITABILITY`   | `u8 len`, `u16 592`, RSA | Authenticates lobby credentials and redirects via status `101` + `u16 worldId`                           |
+| Byte    | `LoginProt`                 | Payload                  | Purpose                                                                                                                            |
+| ------- | --------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `14`    | `INIT_GAME_CONNECTION`      | `u8 nameHash`            | Requests 8-byte login seed before opcode `16` (`GAMELOGIN`) or `18` (`RECONNECT_LOGIN`)                                            |
+| `15`    | `INIT_JS5REMOTE_CONNECTION` | `u32 build (592)`        | Opens persistent 4-byte-request / 512-byte-block JS5 cache stream                                                                  |
+| `17`    | _(JAGGRAB)_                 | `"JAGGRAB /<file>\n\n"`  | Legacy non-HTTP fallback for client pack200/library archives                                                                       |
+| `20–22` | `CREATE_*`                  | DOB / Base37 / RSA+XTEA  | Account creation validation and registration (`AccountCreationManager`: `CREATE_CHECK_DOB`, `CREATE_CHECK_NAME`, `CREATE_ACCOUNT`) |
+| `23`    | `REQUEST_WORLDLIST`         | `u32 checksum`           | Downloads GWC country table (`GWCLocation`) and world entries (`GWCWorld.fetchWorldList`)                                          |
+| `24`    | `CHECK_WORLD_SUITABILITY`   | `u8 len`, `u16 592`, RSA | Authenticates lobby credentials (`LoginManager.processWorldSuitability`) and redirects via status `101` + `u16 worldId`            |
 
 **Client socket transport:** `BufferedSocket` wraps `java.net.Socket` (`TCP_NODELAY`, 30 s `SO_TIMEOUT`) with a 5,000-byte circular outbound ring drained by a `SignLink` writer thread. On shutdown or fault, `breakConnection()` swaps in `BreakInputStream` / `BreakOutputStream`. `PingRequester` measures per-world latency asynchronously via `jagmisc.ping`.
 
@@ -65,7 +65,8 @@ sequenceDiagram
   S-->>C: Login burst (IF_OPENTOP, IF_OPENSUB, CS2, 24x UPDATE_STAT, varps, PLAYER_INFO)
 ```
 
-- **RSA substitution:** `ed.rsaExponent` and `pn.rsaModulus` are rewritten at build time by the pipeline's `protocol.rsa-key` transformer to match the development/deployment server's RSA-512 keypair.
+- **Client login & host split:** `LoginManager` maintains two endpoint pairs: `worldHost:activeEntryPort` for world-list (`23`) and world-suitability (`24`), and `js5Host:activeGamePort` (updated by `GWCWorld.switchWorld`) for JS5 (`client.processJs5Connection`), world login (`LoginManager.processLogin`), and account creation (`AccountCreationManager.process`). Each retries across primary/fallback ports (`43594`/`443` live, `40000+id`/`50000+id` dev).
+- **RSA substitution:** `ed.rsaExponent` and `ClientTriggerType.rsaModulus` are rewritten at build time by the pipeline's `protocol.rsa-key` transformer to match the development/deployment server's RSA-512 keypair.
 - **Strict stream sync:** Both sides advance their `Isaac` PRNG on every packet opcode. On the server, `InboundPacketReader` validates every deciphered opcode against `CLIENT_PACKET_SIZES` and closes immediately on desynchronization.
 
 ## In-Game Packet Framing & 600ms Tick Loop
@@ -75,4 +76,4 @@ sequenceDiagram
   - `ClientProt` (`0..81`, written via `PingRequester.writePacket` into `ab.outBuffer`): 1-byte ISAAC-masked opcode, fixed or `u8` var-byte payload (`MOVE_GAMECLICK`, `MOVE_MINIMAPCLICK`, `IF_BUTTON1..10`, `OPLOC1..5`, `WINDOW_STATUS`, `NO_TIMEOUT`).
   - `ServerProt` (`0..109`, table in `ServerProt.values`, read into `hh.inBuffer`): 1-or-2-byte ISAAC-masked opcode (`>= 128` spans two bytes), sized as fixed (`>= 0`), `u8` (`-1`), or `u16` (`-2`).
   - `ZoneProt` (`15` sub-opcodes): zone-relative map/object/projectile updates batched inside `UPDATE_ZONE_PARTIAL_ENCLOSED` (`ServerProt` 8).
-- **Tick loop:** Once logged in, `GameSession` runs on an authoritative 600 ms tick—stepping BFS movement, emitting `SET_MAP_FLAG` / `REBUILD_NORMAL` when crossing scene thresholds, and streaming 4-pass skip-encoded `PLAYER_INFO` GPI frames.
+- **Tick loop:** Once logged in, `GameSession` runs on an authoritative 600 ms tick—stepping BFS movement, emitting `SET_MAP_FLAG` / `REBUILD_NORMAL` when crossing scene thresholds, and streaming 4-pass skip-encoded `PLAYER_INFO` GPI frames decoded by `PlayerInfo` (`decodeGpiLogin`, `decodePlayerPositions`, `decodeLocalPlayerUpdate`, `decodeOutsidePlayerUpdate`, `decodePlayerMasks`) and `ExternalPlayerInfo`.

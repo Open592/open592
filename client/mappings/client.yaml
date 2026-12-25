@@ -785,6 +785,10 @@ classes:
     name: MaterialType
     provenance: nxt:libs/oldscape/jagex3/dash3d/MaterialType
     doc: Material and texture metadata descriptor decoded from JS5 archive 9.
+  vh:
+    name: ExternalPlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Low-resolution GPI state for a player outside the local viewport (18-bit region hash, orientation, target index, combat flag).
   vj:
     name: SubInterface
     provenance: nxt:jag::SubInterface
@@ -877,6 +881,11 @@ fields:
     move_to: PlayerEntity
     provenance: nxt:jag::LoggedInPlayer::GetPlayerEntity
     doc: Active local PlayerEntity controlled by this client.
+  aa.c Ljava/lang/String;:
+    name: username
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Pending login username submitted to CHECK_WORLD_SUITABILITY and GAMELOGIN.
   ab.k Lbg;:
     name: IF_SETGRAPHIC
     move_to: ServerProt
@@ -964,6 +973,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(82, 12) setting an interface component model rotation and zoom via DelayedStateChange type 8.
+  aj.j I:
+    name: secondaryEntryPort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Fallback TCP port for entry-host services 23 and 24 (443 live, 50000+initialWorldId dev).
   aj.x Lbg;:
     name: UPDATE_UID192
     move_to: ServerProt
@@ -996,8 +1010,9 @@ fields:
     doc: Consumer read cursor within the circular outbound ring buffer.
   al.d Ljava/lang/String;:
     name: worldHost
+    move_to: LoginManager
     provenance: 592:crossref/network
-    doc: Primary hostname used for world-list and world-suitability connections.
+    doc: Primary codebase hostname used for GWC world-list (23) and world-suitability (24) connections.
   al.f Let;:
     name: signLink
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
@@ -1040,6 +1055,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Friend list self-addition error message.
+  aq.v J:
+    name: fetchStartTime
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: MonotonicClock timestamp when the current REQUEST_WORLDLIST attempt began (30s timeout).
   ar.y Lfs;:
     name: JS5_DEFAULTS
     provenance: nxt:jag::Js5Archive
@@ -1143,11 +1163,31 @@ fields:
     name: size
     provenance: nxt:protocol/ServerProt
     doc: Fixed payload length, -1 for u8 var-byte, or -2 for u16 var-short.
+  bi.B Lqt;:
+    name: js5SocketTask
+    move_to: client
+    provenance: 592:crossref/js5
+    doc: In-flight SignLink async TCP socket task for INIT_JS5REMOTE_CONNECTION (15).
+  bm.p I:
+    name: worldCount
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Total number of worlds decoded from the latest REQUEST_WORLDLIST payload.
   bm.q Lgk;:
     name: CONNECTING_UPDATE_SERVER
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text while connecting to JS5 update server.
+  bm.v I:
+    name: localPlayerCount
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Number of active player indices currently tracked inside the local viewport.
+  bn.G Ljava/lang/String;:
+    name: siteSettings
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: Site settings parameter string sent in GAMELOGIN and updated by UPDATE_SITESETTINGS.
   bn.s Lib;:
     name: changesByKey
     move_to: DelayedStateChange
@@ -1158,6 +1198,11 @@ fields:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(6, 4) playing a SeqType animation on a placed scenery loc.
+  bp.a Lqt;:
+    name: socketTask
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: In-flight SignLink async TCP socket open task shared by login, suitability, and account creation.
   bs.h Lbf;:
     name: PROJANIM_SPECIFIC
     move_to: ZoneProt
@@ -1294,6 +1339,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for defaults archive.
+  ch.n I:
+    name: fetchState
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: REQUEST_WORLDLIST (service 23) state machine step (0 idle, 1 connecting, 2 length, 3 payload).
   cj.a [I:
     name: bodyParts
     provenance: nxt:jag::PlayerEntityAppearanceDecoder
@@ -1376,6 +1426,11 @@ fields:
     name: JS5_CONFIG_SPOT
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 21: SpotAnimType graphical effect definitions.'
+  co.f I:
+    name: selectedWorldId
+    move_to: LoginManager
+    provenance: nxt:jag::game::GWCWorld
+    doc: Selected destination game world ID, or -1 until picked from the world list or redirected via status 101.
   ct.b Lbg;:
     name: OBJ_REVEAL
     move_to: ServerProt
@@ -1411,6 +1466,11 @@ fields:
     name: JS5_CONFIG_VARBIT
     provenance: 592:crossref/js5-archives
     doc: 'JS5 archive 22: VarBitType bit-range variable definitions.'
+  dd.bb I:
+    name: loginTimeoutTicks
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Client-tick timeout counter aborting a stalled world login after 2000 ticks.
   dd.z Lsl;:
     name: OPPLAYER8
     move_to: ClientProt
@@ -1526,6 +1586,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu collapsed more-options suffix.
+  dk.w I:
+    name: checksum
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: 32-bit GWC world-list metadata checksum sent on subsequent REQUEST_WORLDLIST polls.
   dk.x Lho;:
     name: COMMAND_2
     move_to: QuickChatDynamicCommand
@@ -1594,6 +1659,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/localized-text
     doc: Player lookup failure prefix.
+  dt.c I:
+    name: js5ConnectState
+    move_to: client
+    provenance: 592:crossref/js5
+    doc: JS5 remote handshake state (0 open socket, 1 wait connect, 2 send service 15+592, 3 read status, 4 attach queue).
   dw.H Lgk;:
     name: ATTACK
     move_to: LocalizedText
@@ -1687,6 +1757,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(80, 7) clicking ground-item option 3.
+  eo.m Z:
+    name: loaded
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: True once full GWC country and world metadata have been decoded.
   eo.n Lnj;:
     name: js5MasterIndex
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -1711,11 +1786,21 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Short Loading ellipsis prompt.
+  er.C I:
+    name: secondaryGamePort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Fallback TCP port for js5Host game/JS5/account services (443 live, 50000+selectedWorldId dev).
   eu.b Lgk;:
     name: CHATEFFECT_WAVE2
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix wave2.
+  eu.c [I:
+    name: localPlayerIndices
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Ordered list of slot indices (1..2047) currently inside the local viewport.
   eu.e Ltn;:
     name: serverQueue
     move_to: DelayedStateChange
@@ -1751,6 +1836,11 @@ fields:
     name: hasFramebufferMultisample
     provenance: 592:crossref/toolkit-opengl
     doc: Whether GL_EXT_framebuffer_multisample is available.
+  fd.Jd I:
+    name: playerRights
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: Staff rights level from login info byte 0 (0 player, 1 player moderator, 2 Jagex moderator).
   fd.Kg Lml;:
     name: scratchFboA
     provenance: 592:crossref/toolkit-opengl
@@ -1945,6 +2035,16 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text while allocating memory.
+  fg.e I:
+    name: initialWorldId
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Startup world ID parsed from the worldid applet parameter (drives dev ports 40000+id and 50000+id).
+  fi.d Z:
+    name: isQuickChatRestricted
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True when account chat is quickchat-restricted unless overridden (login info byte 2).
   fj.u Lsl;:
     name: OPLOC6
     move_to: ClientProt
@@ -1983,6 +2083,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix glow2.
+  fq.C [B:
+    name: skipFlags
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Per-slot GPI two-pass skip flags tracking whether each player was active on the previous tick.
   fs.F Loi;:
     name: provider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
@@ -2007,6 +2112,11 @@ fields:
     name: discardPacked
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
     doc: Whether packed group buffers are discarded immediately after unpacking.
+  ft.G I:
+    name: retries
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager
+    doc: Retry counter toggling activeGamePort on account creation IO error or timeout.
   ft.J Lgk;:
     name: LOADED_WORLDLIST
     move_to: LocalizedText
@@ -2043,6 +2153,11 @@ fields:
     name: activeToolkit
     provenance: 592:crossref/toolkit-state
     doc: Currently active graphics toolkit instance (Safe Mode, OpenGL, or sw3d).
+  ge.d I:
+    name: playerModLevel
+    move_to: LoginManager
+    provenance: nxt:jag::game::ClientScriptOpCode::_playermodlevel
+    doc: Player moderator tier byte from login info byte 1 (5..9 treated as player-mod levels by CS2 playermod/playermodlevel).
   gh.c Lal;:
     name: gameSocket
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
@@ -2086,6 +2201,11 @@ fields:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(10, 5) adding a ground item stack to the active zone.
+  gq.b I:
+    name: primaryEntryPort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Primary TCP port for entry-host services 23 and 24 (43594 live, 40000+initialWorldId dev).
   gs.G Lbg;:
     name: IF_SETPLAYERHEAD
     move_to: ServerProt
@@ -2096,6 +2216,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Context menu Cancel action label.
+  gt.r [Lak;:
+    name: locations
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Decoded GWCLocation country table indexed by GWCWorldBase.country.
   gv.C Lgk;:
     name: FRIENDLOGIN
     move_to: LocalizedText
@@ -2300,10 +2425,20 @@ fields:
     name: bitDepth
     provenance: 592:crossref/display-mode
     doc: Display mode color bit depth.
+  id.b I:
+    name: loginModeFlag
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Mode byte transmitted in GAMELOGIN immediately after revision build 592.
   id.e I:
     name: id
     provenance: 592:crossref/chat
     doc: Wire byte identifier for this PrivateChatMode (0=ALL, 1=FRIENDS, 2=OFF).
+  ie.a J:
+    name: lastFetchTime
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: MonotonicClock timestamp of the last completed REQUEST_WORLDLIST poll (5s cooldown).
   ig.x Lfs;:
     name: JS5_WORLDMAPDATA
     provenance: nxt:jag::Js5Archive
@@ -2332,6 +2467,11 @@ fields:
     name: size
     provenance: 592:crossref/toolkit-opengl
     doc: Edge dimension in texels of each square cubemap face.
+  im.G I:
+    name: affiliateId
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: Affiliate ID parsed from the affid applet parameter and sent in GAMELOGIN and CREATE_ACCOUNT.
   in.i Lbg;:
     name: CLIENT_SETVARCSTR_LARGE
     move_to: ServerProt
@@ -2449,6 +2589,11 @@ fields:
     move_to: QuickChatDynamicCommand
     provenance: 592:crossref/quickchat
     doc: QuickChatDynamicCommand(4, 1, 1, 1) carrying a 1-byte payload with 1 config parameter.
+  it.r I:
+    name: hopBlockTimer
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager::LoginStepWaitingHopBlockTime
+    doc: Countdown in client ticks populated as (seconds + 3) * 60 when the login server returns status 21 (HOPBLOCKED).
   iv.S I:
     name: activeToolkitMode
     provenance: 592:crossref/toolkit-state
@@ -2755,6 +2900,11 @@ fields:
     name: ping
     provenance: nxt:jag::game::GWCWorld
     doc: Measured ping latency for this world in milliseconds.
+  ki.i [Ljava/lang/String;:
+    name: suggestedNames
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager
+    doc: Alternative Base37 usernames returned when CREATE_CHECK_NAME replies with status 21.
   ki.k Let;:
     name: signLink
     provenance: 592:signlink-abi
@@ -2776,6 +2926,11 @@ fields:
     name: textureId
     provenance: 592:crossref/toolkit-opengl
     doc: OpenGL texture object handle allocated by glGenTextures.
+  kj.u I:
+    name: localPlayerIndex
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: Assigned GPI player slot index (1..2047) from login info shorts 6..7.
   kk.e Lfs;:
     name: JS5_CONFIG_ENUM
     provenance: nxt:jag::Js5Archive
@@ -2804,6 +2959,11 @@ fields:
     move_to: ServerActiveProperties
     provenance: nxt:jag::InterfaceManager::GetServerActiveProperties
     doc: HashTable of server-sent IF_SETEVENTS overrides keyed by (componentHash << 32) + childIndex.
+  ko.c I:
+    name: loginRetries
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Retry counter toggling between primaryGamePort and secondaryGamePort on connect failure or code 23.
   kq.b Lbg;:
     name: IF_SETTARGETPARAM
     move_to: ServerProt
@@ -2819,6 +2979,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(52, -1) submitting an abuse report snapshot for a player.
+  kr.G I:
+    name: fetchPayloadPos
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Number of REQUEST_WORLDLIST payload bytes received so far.
   kt.D Lsl;:
     name: OPPLAYER3
     move_to: ClientProt
@@ -3144,13 +3309,19 @@ fields:
     doc: High-priority HookRequest queue drained first each tick (component onTimer hooks).
   mb.A I:
     name: loginState
-    provenance: 592:crossref/login
-    doc: World login handshake state machine step (0..12).
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: World login handshake state machine step (0 idle, 1..12 active handshake and world-packet stages).
   mb.y Lsl;:
     name: MESSAGE_QUICKCHAT_PUBLIC
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(3, -1) sending a public or clan-chat QuickChat message.
+  mc.i I:
+    name: suitabilityRetries
+    move_to: LoginManager
+    provenance: nxt:protocol/LoginProt
+    doc: Retry counter toggling activeEntryPort on CHECK_WORLD_SUITABILITY timeout or IO error.
   mc.l Lbg;:
     name: MIDI_JINGLE
     move_to: ServerProt
@@ -3214,6 +3385,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(72, 6) standalone wrapper dispatching ZoneProt.MAP_ANIM.
+  mk.l Z:
+    name: isMembersAccount
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True when the authenticated account has active membership (login info byte 8).
   ml.D Lsl;:
     name: OPOBJ5
     move_to: ClientProt
@@ -3241,6 +3417,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(16, 15) using a targeted spell or item on a scenery loc.
+  mn.g I:
+    name: response
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager
+    doc: Latest status code from CREATE_CHECK_DOB (20), CREATE_CHECK_NAME (21), or CREATE_ACCOUNT (22).
   mo.y Ltn;:
     name: clientQueue
     move_to: DelayedStateChange
@@ -3527,15 +3708,30 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(93, 8) configuring procedural camera shake amplitude and frequency.
+  nt.d [B:
+    name: fetchPayloadBuffer
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Receive buffer accumulating the incoming REQUEST_WORLDLIST payload.
   nt.m Ljava/awt/Canvas;:
     name: gameCanvas
     provenance: 592:crossref/window-state
     doc: Active AWT GameCanvas hosted inside the applet or desktop Frame.
+  nu.o I:
+    name: fetchRetries
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Consecutive REQUEST_WORLDLIST failure count (up to 4 retries toggling activeEntryPort).
   o.N Lpn;:
     name: OPWORLDMAPELEMENT5
     move_to: ClientTriggerType
     provenance: nxt:jag::game::ClientTriggerType
     doc: ClientTriggerType(14) fired when world-map element option 5 is clicked.
+  o.P I:
+    name: suitabilityTimeoutTicks
+    move_to: LoginManager
+    provenance: nxt:protocol/LoginProt
+    doc: Client-tick timeout counter aborting a stalled CHECK_WORLD_SUITABILITY request after 1500 ticks.
   oa.d Lbg;:
     name: UPDATE_SITESETTINGS
     move_to: ServerProt
@@ -3579,6 +3775,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(8, 8) for interface component option 7 clicks.
+  oj.f J:
+    name: encodedUsername
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Base37-encoded login username whose bits 16..20 supply the 5-bit loginserver shard hash.
   oj.m Lsp;:
     name: LOCAL
     move_to: ModeWhere
@@ -3640,6 +3841,11 @@ fields:
     name: mouseY
     provenance: nxt:jag::game::HookRequest
     doc: Component-relative mouse Y coordinate or scroll-wheel delta substituted for sentinel -2147483646.
+  op.x Lqt;:
+    name: fetchSocketTask
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: In-flight SignLink async TCP socket task for REQUEST_WORLDLIST.
   op.y [Ljava/lang/Object;:
     name: args
     provenance: nxt:jag::game::HookRequest
@@ -3669,8 +3875,9 @@ fields:
     doc: Loading status text for opened title screen.
   ou.n I:
     name: loginResponse
-    provenance: 592:crossref/login
-    doc: Latest login or world-suitability status code surfaced to CS2 scripts.
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Latest login or world-suitability status code surfaced to CS2 login scripts (e.g. script 711).
   ou.p Lbg;:
     name: MAP_PROJANIM_HALFSQ
     move_to: ServerProt
@@ -3684,6 +3891,11 @@ fields:
     name: fieldTasks
     provenance: 592:crossref/reflection-check
     doc: SignLinkTasks resolving reflected Field handles.
+  ov.o Ljava/lang/String;:
+    name: password
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: Pending login password RSA-encrypted inside the login payload.
   ov.p I:
     name: count
     provenance: 592:crossref/reflection-check
@@ -3718,6 +3930,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix slide.
+  pc.k I:
+    name: disallowReason
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager::LoginStepWaitingDisallowResult
+    doc: Secondary world-restriction sub-code byte read when the server returns login status 29.
   pd.c [S:
     name: retexDst
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
@@ -3810,6 +4027,16 @@ fields:
     move_to: HintArrow
     provenance: nxt:jag::HintArrowList
     doc: Fixed 8-slot array of active world and minimap HintArrow indicators.
+  pk.w [Lvh;:
+    name: outsidePlayers
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: 2048-slot table of ExternalPlayerInfo snapshots for players outside the local viewport.
+  pm.d Z:
+    name: isChatMuted
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True when free-form chat input is muted for this account (login info byte 5).
   pn.d Lsl;:
     name: SOUND_SONGEND
     move_to: ClientProt
@@ -3832,6 +4059,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for prepared sound engine.
+  pn.k J:
+    name: serverSeed
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager
+    doc: 64-bit session challenge key returned by INIT_GAME_CONNECTION (14) and echoed inside the RSA block.
   pn.l Lbf;:
     name: MAP_PROJANIM_HALFSQ
     move_to: ZoneProt
@@ -3875,6 +4107,26 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(6, 8) for interface component option 1 clicks.
+  pr.d [I:
+    name: outsidePlayerIndices
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Ordered list of slot indices currently outside the local viewport.
+  pr.f I:
+    name: activeEntryPort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Currently active TCP port for worldHost, toggled between primaryEntryPort and secondaryEntryPort.
+  pr.g I:
+    name: primaryGamePort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Primary TCP port for js5Host game/JS5/account services (43594 live, 40000+selectedWorldId dev).
+  pu.k I:
+    name: lastJs5ErrorCount
+    move_to: client
+    provenance: 592:crossref/js5
+    doc: Last observed Js5NetQueue.errors count used to trigger port failover and backoff.
   pv.p Ljk;:
     name: STELLARDAWN
     move_to: ModeGame
@@ -3901,8 +4153,9 @@ fields:
     doc: Exclusive fullscreen AWT Frame when in fullscreen window mode 3.
   qc.c Ljava/lang/String;:
     name: js5Host
+    move_to: LoginManager
     provenance: 592:crossref/network
-    doc: Active hostname used for JS5 and game world TCP connections.
+    doc: Active world hostname used for JS5 (15), game login (14), and account creation (20..22) TCP connections.
   qc.h Lgk;:
     name: CONNECTED_UPDATE_SERVER
     move_to: LocalizedText
@@ -3931,6 +4184,11 @@ fields:
     move_to: PrivateChatMode
     provenance: 592:crossref/chat
     doc: PrivateChatMode(2) disabling incoming private messages.
+  qh.A Z:
+    name: isMembersWorld
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True when connected to a members world, enabling members config filtering (login info byte 9).
   qh.D Lib;:
     name: subInterfaces
     move_to: SubInterface
@@ -3950,6 +4208,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(15, -1) joining a clan chat channel or leaving the current channel.
+  qj.m J:
+    name: js5ConnectStartTime
+    move_to: client
+    provenance: 592:crossref/js5
+    doc: MonotonicClock timestamp when the JS5 handshake began (30s timeout).
   ql.b Lbg;:
     name: OBJ_ADD
     move_to: ServerProt
@@ -3989,6 +4252,11 @@ fields:
     name: mapFlagSprites
     provenance: 592:crossref/minimap
     doc: Two-frame mapflag Sprite array (predicted [0] vs server-confirmed [1]).
+  qu.a I:
+    name: outsidePlayerCount
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Number of player slots currently tracked outside the local viewport.
   qu.i I:
     name: topLevelInterfaceId
     move_to: SubInterface
@@ -4080,6 +4348,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(39, 7) clicking ground-item option 4.
+  re.M I:
+    name: maxWorldId
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Highest world ID present in worldsById.
   re.N Lsl;:
     name: OPPLAYERT
     move_to: ClientProt
@@ -4100,6 +4373,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(56, -1) submitting an in-game bug report.
+  rg.m I:
+    name: iteratorIndex
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Current cursor index into sortedWorlds for CS2 worldlist iteration.
   ri.d I:
     name: mapFlagX
     provenance: 592:crossref/minimap
@@ -4114,6 +4392,11 @@ fields:
     move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(1) release-candidate cache channel (.jagex_cache_33).
+  rn.P I:
+    name: timeoutTicks
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager
+    doc: Client-tick timeout counter aborting a stalled account creation request after 2000 ticks.
   rq.b Z:
     name: mapFlagServerConfirmed
     provenance: 592:crossref/minimap
@@ -4214,11 +4497,21 @@ fields:
     name: fixedCanvasWidth
     provenance: nxt:jag::game::option::WindowMode
     doc: Fixed-mode canvas width in logical pixels (765).
+  rv.Cb I:
+    name: state
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager
+    doc: Account creation TCP state machine step (0 idle, 1..4 connect, response, suggested names).
   rv.l Lsl;:
     name: OPNPC1
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(13, 3) clicking NPC option 1.
+  rv.m [Liv;:
+    name: cachedAppearances
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: 2048-slot cache of raw PlayerAppearance packets retained across viewport exits and re-entries.
   sd.h Lfs;:
     name: JS5_MODELS
     provenance: nxt:jag::Js5Archive
@@ -4462,6 +4755,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(38, 8) for interface component option 2 clicks.
+  to.c [I:
+    name: pendingMaskIndices
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Queue of player slot indices requiring extended GPI update-mask decoding on the current tick.
   to.e Lfs;:
     name: JS5_CONFIG_SEQ
     provenance: nxt:jag::Js5Archive
@@ -4490,6 +4788,16 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(61, 2) submitting a selected item ID from an object search dialogue.
+  ts.o [Lkf;:
+    name: sortedWorlds
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Compacted GWCWorld array iterated by CS2 worldlist_start and worldlist_next.
+  ts.q I:
+    name: js5ReconnectDelay
+    move_to: client
+    provenance: 592:crossref/js5
+    doc: Backoff delay in client ticks before retrying a failed JS5 connection (capped at 3000 ticks).
   ts.r Lgk;:
     name: LOADING_ADDITIONAL_FONTS
     move_to: LocalizedText
@@ -4512,6 +4820,16 @@ fields:
     move_to: ServerProt
     provenance: 592:crossref/protocol
     doc: Inbound ServerProt(64, 10) enqueuing vestigial DelayedStateChange type 13 for an interface component.
+  u.n I:
+    name: minWorldId
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Lowest world ID present in worldsById.
+  u.o Z:
+    name: isQuickChatOverride
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True when quickchat restriction is overridden for this session (login info byte 3).
   ua.r Lgk;:
     name: MEMBERS_OBJECT
     move_to: LocalizedText
@@ -4564,6 +4882,11 @@ fields:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(9, 2) removing a scenery loc from the active zone.
+  uk.q I:
+    name: suitabilityState
+    move_to: LoginManager
+    provenance: nxt:protocol/LoginProt
+    doc: State machine step (0..3) for CHECK_WORLD_SUITABILITY (service 24) auto-world redirect.
   ul.A Lbg;:
     name: RESET_CLIENT_VARCACHE
     move_to: ServerProt
@@ -4574,6 +4897,16 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(96, 2) updating the local player carried weight in kilograms.
+  un.l [Lkf;:
+    name: worldsById
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Sparse GWCWorld lookup array indexed by (worldId - minWorldId).
+  un.w I:
+    name: activeGamePort
+    move_to: LoginManager
+    provenance: 592:crossref/network
+    doc: Currently active TCP port for js5Host, toggled between primaryGamePort and secondaryGamePort.
   uo.d Lgk;:
     name: CHATCOL_FLASH2
     move_to: LocalizedText
@@ -4599,6 +4932,11 @@ fields:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(1, 7) revealing a ground item stack to players other than its owner.
+  ur.e [B:
+    name: moveSpeeds
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Per-slot cached GPI movement speed mode (0 stationary, 1 walk, 2 run) applied to step updates and viewport entries.
   ut.B Lgk;:
     name: CONTINUE
     move_to: LocalizedText
@@ -4941,11 +5279,32 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(75, 14) assigning server-active event masks over a component slot range.
+  vh.b Z:
+    name: combatFlag
+    provenance: 592:crossref/gpi
+    doc: Cached low-resolution combat/activity flag restored when entering the local viewport.
+  vh.c I:
+    name: targetIndex
+    provenance: 592:crossref/gpi
+    doc: Cached entity interaction target index restored when entering the local viewport.
+  vh.d I:
+    name: orientation
+    provenance: 592:crossref/gpi
+    doc: Cached facing angle restored when entering the local viewport.
   vh.f Lgk;:
     name: REMOVEIGNORE2
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Ignore list conflict removal suffix.
+  vh.g I:
+    name: regionCoordHash
+    provenance: 592:crossref/gpi
+    doc: 'Packed 18-bit external position: (plane << 28) | (regionX << 14) | regionZ.'
+  vh.h I:
+    name: fetchPayloadLength
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Declared 16-bit byte length of the incoming REQUEST_WORLDLIST response.
   vh.j Lbg;:
     name: MESSAGE_PUBLIC
     move_to: ServerProt
@@ -5127,6 +5486,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(46, 8) for interface component option 4 clicks.
+  w.S Z:
+    name: isUnder13
+    move_to: LoginManager
+    provenance: 592:crossref/login
+    doc: True for under-13 accounts suppressing browser adverts via zap (login info byte 4).
   wa.b Lsl;:
     name: IF_BUTTONT
     move_to: ClientProt
@@ -5167,6 +5531,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Loading overlay prompt.
+  wg.h I:
+    name: pendingMaskCount
+    move_to: PlayerInfo
+    provenance: 592:crossref/gpi
+    doc: Number of queued player indices in pendingMaskIndices for the current GPI frame.
   wi.o Lbg;:
     name: UPDATE_CLANCHAT_CHANNEL_SINGLEUSER
     move_to: ServerProt
@@ -5313,6 +5682,30 @@ methods:
     name: getOpcode
     provenance: nxt:protocol/ServerProt
     doc: Returns this ServerProt's revision 592 opcode ID.
+  bg.a (ZI)I:
+    name: failWorldListFetch
+    move_to: GWCWorld
+    arguments:
+      1: errorCode
+    provenance: nxt:jag::game::GWCWorld
+    doc: Closes the world-list socket, toggles activeEntryPort, and retries up to 4 times before returning errorCode.
+  bj.a (Lcw;I)V:
+    name: decodePlayerPositions
+    move_to: PlayerInfo
+    arguments:
+      0: packet
+    provenance: 592:crossref/gpi
+    doc: Runs the 4-pass GPI bit-stream position update (2 local passes, 2 outside passes) and rebuilds local/outside index tables.
+  bv.a (ILcw;IILlh;)V:
+    name: decodePlayerUpdateMask
+    move_to: PlayerInfo
+    arguments:
+      0: flags
+      1: packet
+      2: playerIndex
+      4: player
+    provenance: 592:crossref/gpi
+    doc: Decodes extended GPI player update mask blocks (appearance, chat, animations, hitsplats, facing, movement speed).
   cc.a (Z)V:
     name: updateCanvasBounds
     provenance: nxt:jag::game::option::WindowMode
@@ -5360,6 +5753,12 @@ methods:
       0: female
     provenance: nxt:jag::PlayerEntityAppearanceDecoder
     doc: Updates the female gender flag and recomputes modelHash.
+  client.a (II)V:
+    name: failJs5Connection
+    arguments:
+      1: responseCode
+    provenance: 592:crossref/js5
+    doc: Records a JS5 connection/handshake error code, increments Js5NetQueue.errors, and resets js5ConnectState.
   client.a ([Luu;IIIIIIIII)V:
     name: logicComponentList
     arguments:
@@ -5381,6 +5780,10 @@ methods:
       0: component
     provenance: nxt:jag::InterfaceManager::GetServerActiveProperties
     doc: Returns the effective ServerActiveProperties for component (IF_SETEVENTS override or default cache mask).
+  client.i (I)V:
+    name: processJs5Connection
+    provenance: 592:crossref/js5
+    doc: Manages INIT_JS5REMOTE_CONNECTION (service 15) handshake, port failover, backoff, and Js5NetQueue socket attachment.
   cp.a (B)V:
     name: bindFramebuffer
     provenance: 592:crossref/toolkit-opengl
@@ -5578,6 +5981,11 @@ methods:
       3: toolkit
     provenance: 592:crossref/picking
     doc: Tests screen point (screenX, screenY) against each PickingBounds capsule before delegating exact model hit-testing to entity.
+  fl.a (I)I:
+    name: fetchWorldList
+    move_to: GWCWorld
+    provenance: nxt:protocol/LoginProt
+    doc: Polls REQUEST_WORLDLIST (service 23) from worldHost:activeEntryPort with cached checksum and 5s cooldown.
   fs.<init> (Loi;ZI)V:
     arguments:
       0: provider
@@ -5807,6 +6215,13 @@ methods:
     move_to: PrivateChatMode
     provenance: 592:crossref/chat
     doc: Returns all PrivateChatMode filter constants.
+  hd.a (Liv;B)V:
+    name: decodeWorldListMetadata
+    move_to: GWCWorld
+    arguments:
+      0: packet
+    provenance: nxt:jag::game::GWCWorld
+    doc: Decodes GWCLocation country table, GWCWorld entries, world ID range, and 32-bit metadata checksum.
   hk.a (FB)V:
     name: pFloat
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -5866,11 +6281,26 @@ methods:
     name: put
     provenance: 592:crossref/js5
     doc: Stores a byte array inside this ByteArrayCopier.
+  ib.a (Lcw;IB)V:
+    name: decodeLocalPlayerUpdate
+    move_to: PlayerInfo
+    arguments:
+      0: packet
+      1: playerIndex
+    provenance: 592:crossref/gpi
+    doc: Decodes a GPI local-viewport player update (0 viewport exit, 1 walk, 2 run, 3 teleport) and queues extended masks.
   id.<init> (I)V:
     arguments:
       0: id
     provenance: 592:crossref/chat
     doc: Creates a PrivateChatMode descriptor.
+  ie.a (ZI)Z:
+    name: switchWorld
+    move_to: GWCWorld
+    arguments:
+      1: worldId
+    provenance: nxt:jag::game::GWCWorld
+    doc: Switches selectedWorldId, js5Host, and dev game ports to worldId (or redirects browser in unsigned applet mode).
   ij.e (B)V:
     name: handleDisconnect
     move_to: client
@@ -5880,6 +6310,18 @@ methods:
     name: predictLocalRoute
     provenance: 592:crossref/minimap
     doc: Runs client-side BFS route prediction and updates the predicted minimap flag coordinates.
+  il.a (I)V:
+    name: resetWorldForLogin
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager::ChangeMainState
+    doc: Clears client world entities, interfaces, varcs, friends, and Grand Exchange slots when entering a world on status 2.
+  ir.a (Lcw;B)V:
+    name: decodePlayerMasks
+    move_to: PlayerInfo
+    arguments:
+      0: packet
+    provenance: 592:crossref/gpi
+    doc: Reads variable-width GPI update mask flags for each slot in pendingMaskIndices and dispatches decodePlayerUpdateMask.
   is.a (I)Z:
     name: readNextServerPacket
     provenance: 592:crossref/networking
@@ -6215,6 +6657,22 @@ methods:
     name: computeCrc32
     provenance: nxt:libs/oldscape/jagex3/CRC
     doc: Computes IEEE 802.3 CRC-32 over byte array range [start..end).
+  ja.a (IIZLjava/lang/String;ZZIIJLjava/lang/String;I)V:
+    name: sendCreateAccount
+    move_to: AccountCreationManager
+    arguments:
+      1: month
+      2: optInPartner
+      3: password
+      4: optInJagex
+      5: optInNews
+      6: year
+      7: country
+      8: encodedUsername
+      9: email
+      10: day
+    provenance: 592:crossref/login
+    doc: Builds and queues an RSA+XTEA encrypted LoginProt.CREATE_ACCOUNT (service 22) registration payload.
   jc.<init> (Ljava/lang/String;I)V:
     arguments:
       0: name
@@ -6340,6 +6798,13 @@ methods:
     name: getLocation
     provenance: nxt:jag::game::GWCWorld
     doc: Returns the GWCLocation metadata entry for this world's country.
+  ki.a (IB)Lkf;:
+    name: getById
+    move_to: GWCWorld
+    arguments:
+      0: worldId
+    provenance: nxt:jag::game::GWCWorld
+    doc: Looks up a GWCWorld entry by numeric worldId, or null if not loaded or out of range.
   kj.b (Z)Z:
     name: pollServerPacket
     provenance: 592:crossref/networking
@@ -6666,10 +7131,27 @@ methods:
     name: invalidateMinimapSprite
     provenance: nxt:jag::ClientMiniMap
     doc: Clears the cached minimap terrain sprite so it is regenerated for the rebuilt scene.
+  ob.a (JB)V:
+    name: sendCheckName
+    move_to: AccountCreationManager
+    arguments:
+      0: encodedUsername
+    provenance: 592:crossref/login
+    doc: Queues a LoginProt.CREATE_CHECK_NAME (service 21) Base37 username availability request.
+  oe.a (I)Lkf;:
+    name: nextWorld
+    move_to: GWCWorld
+    provenance: nxt:jag::game::GWCWorld
+    doc: Returns the next GWCWorld entry from sortedWorlds and advances iteratorIndex, or null at end.
   oi.a (B)Lrt;:
     name: getIndex
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
     doc: Returns the loaded Js5Index reference table, or null while pending.
+  oi.a (I)V:
+    name: processWorldSuitability
+    move_to: LoginManager
+    provenance: nxt:protocol/LoginProt
+    doc: Advances CHECK_WORLD_SUITABILITY (service 24), reads status 101 + u16 worldId redirect, switches world, and starts game login.
   oi.a (IB)I:
     name: getGroupPercentComplete
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
@@ -6690,6 +7172,13 @@ methods:
       1: id
     provenance: nxt:libs/constants/ModeWhat
     doc: Resolves a ModeWhat constant by its numeric channel ID.
+  ov.a (I)V:
+    name: resetSessionForReconnect
+    move_to: LoginManager
+    arguments:
+      0: mainState
+    provenance: nxt:jag::LoginManager::Reconnect
+    doc: Resets packet buffers and clears player slots on RECONNECT_LOGIN status 15 while preserving loaded scene and UI.
   pa.a (I)V:
     name: detachFromFramebuffer
     provenance: 592:crossref/toolkit-opengl
@@ -6768,6 +7257,13 @@ methods:
       1: component
     provenance: 592:crossref/logout
     doc: Handles hardcoded clientCode button ops; for CLIENTCODE_LOGOUT (205) starts client.logoutGraceTimer = 250 and permits IF_BUTTON1.
+  rf.a (BLiv;)V:
+    name: decodeWorldListPlayers
+    move_to: GWCWorld
+    arguments:
+      1: packet
+    provenance: nxt:jag::game::GWCWorld
+    doc: Applies incremental online player counts (65535 -> -1 offline) onto worldsById.
   ri.a (I)J:
     name: getTimestamp
     provenance: 592:crossref/keyboard
@@ -6926,6 +7422,28 @@ methods:
     move_to: LoginProt
     provenance: nxt:protocol/LoginProt
     doc: Returns all LoginProt handshake service constants.
+  tm.a (IIIII)V:
+    name: sendCheckDob
+    move_to: AccountCreationManager
+    arguments:
+      0: month
+      1: day
+      2: year
+      4: country
+    provenance: 592:crossref/login
+    doc: Queues a LoginProt.CREATE_CHECK_DOB (service 20) payload validating date of birth and country.
+  tn.a (Z)V:
+    name: process
+    move_to: AccountCreationManager
+    provenance: nxt:jag::AccountCreationManager::MainLogic
+    doc: Advances the service-20/21/22 account creation socket state machine and parses suggested names on status 21.
+  tr.a (ILcw;)V:
+    name: decodeGpiLogin
+    move_to: PlayerInfo
+    arguments:
+      1: packet
+    provenance: 592:crossref/gpi
+    doc: 'Decodes the initial GPI login/reconnect bit block: 30-bit local coord and 2,047 18-bit ExternalPlayerInfo region hashes.'
   ts.a (II)Luu;:
     name: getComponent
     move_to: Component
@@ -6945,6 +7463,13 @@ methods:
       2: type
     provenance: nxt:jag::DelayedStateChange::FindAdd
     doc: Looks up or inserts a DelayedStateChange entry in changesByKey for (type, targetId).
+  un.a (I)Lkf;:
+    name: firstWorld
+    move_to: GWCWorld
+    arguments:
+      0: startIndex
+    provenance: nxt:jag::game::GWCWorld
+    doc: Resets iteratorIndex to startIndex and returns the first GWCWorld entry in sortedWorlds.
   up.a (I)Lri;:
     name: nextRecord
     provenance: nxt:jag::game::Keyboard
@@ -6955,6 +7480,14 @@ methods:
       1: keyCode
     provenance: nxt:jag::game::Keyboard
     doc: Returns true while Jagex keycode is currently held down.
+  up.a (Lcw;II)Z:
+    name: decodeOutsidePlayerUpdate
+    move_to: PlayerInfo
+    arguments:
+      0: packet
+      2: playerIndex
+    provenance: 592:crossref/gpi
+    doc: Decodes a GPI outside-player update (0 enter local viewport, 1 plane delta, 2 adjacent region, 3 arbitrary 18-bit region delta).
   up.b (I)V:
     name: stop
     provenance: nxt:jag::game::Keyboard
@@ -6963,6 +7496,13 @@ methods:
     name: poll
     provenance: nxt:jag::game::Keyboard
     doc: Swaps pending AWT keyboard events into the current tick snapshot and updates held key states.
+  uu.a (BLcw;)I:
+    name: decodeSkipCount
+    move_to: PlayerInfo
+    arguments:
+      1: packet
+    provenance: 592:crossref/gpi
+    doc: Reads a 2-bit-prefixed GPI skip count (0, 5-bit, 8-bit, or 11-bit).
   uu.a (ILiv;)[Ljava/lang/Object;:
     name: decodeHook
     arguments:
@@ -7024,6 +7564,11 @@ methods:
     move_to: DelayedStateChange
     provenance: nxt:jag::DelayedStateChange::ChangeMainState
     doc: Clears changesByKey, clientQueue, and serverQueue during game-state resets.
+  vk.f (I)V:
+    name: processLogin
+    move_to: LoginManager
+    provenance: nxt:jag::LoginManager::MainLogic
+    doc: Advances the service-14/16/18/17 world login and reconnect state machine, ISAAC keying, and initial world-packet read.
   vl.a (I)V:
     name: stop
     provenance: nxt:libs/js5/Js5DiskCache
@@ -7202,6 +7747,29 @@ methods:
       7: clipY
     provenance: nxt:jag::ClientMiniMap::DrawMapDot
     doc: Projects a rotated minimap marker (dot or flag) relative to the player and clips it to the minimap circle.
+  wh.a (Z[B)Z:
+    name: decodeWorldList
+    move_to: GWCWorld
+    arguments:
+      1: data
+    provenance: nxt:jag::game::GWCWorld
+    doc: Decodes a REQUEST_WORLDLIST payload (version byte 1, optional full metadata, and per-world player counts).
+  wk.a (ILjava/lang/String;ILjava/lang/String;)V:
+    name: startLogin
+    move_to: LoginManager
+    arguments:
+      1: username
+      2: loginMode
+      3: password
+    provenance: nxt:jag::LoginManager::StartLogin
+    doc: 'Initiates login: runs CHECK_WORLD_SUITABILITY (24) when selectedWorldId == -1, or calls beginGameLogin(1) directly.'
+  wk.d (I)V:
+    name: beginGameLogin
+    move_to: LoginManager
+    arguments:
+      0: initialState
+    provenance: nxt:jag::LoginManager::LoginStepInit
+    doc: Resets login retry/timeout/hop counters and enters world login state initialState.
   wn.a (Z)[Lbf;:
     name: values
     move_to: ZoneProt
@@ -7455,4 +8023,5 @@ methods:
     name: canRebindCanvas
     provenance: 592:crossref/toolkit-api
     doc: Returns whether this toolkit can rebind to a recreated AWT Canvas without a full toolkit restart.
+
 
