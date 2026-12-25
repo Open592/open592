@@ -443,10 +443,23 @@ public final class CorpusPipelineIntegrationTest {
                     Class.forName("PrimaryEntity", false, clientLoader).getName());
             assertEquals("EntityBounds",
                     Class.forName("EntityBounds", false, clientLoader).getName());
+            assertEquals("ServerActiveProperties",
+                    Class.forName("ServerActiveProperties", false, clientLoader).getName());
+            assertEquals("Keyboard", Class.forName("Keyboard", false, clientLoader).getName());
+            assertEquals("JavaKeyboard",
+                    Class.forName("JavaKeyboard", false, clientLoader).getName());
+            assertEquals("KeyRecord", Class.forName("KeyRecord", false, clientLoader).getName());
+            assertEquals("JavaKeyRecord",
+                    Class.forName("JavaKeyRecord", false, clientLoader).getName());
             Field cancelField = Class.forName("LocalizedText", false, clientLoader)
                     .getDeclaredField("CANCEL");
             assertTrue(Modifier.isStatic(cancelField.getModifiers()));
             assertTrue(Modifier.isFinal(cancelField.getModifiers()));
+            Field interfacesField = Class.forName("Component", false, clientLoader)
+                    .getDeclaredField("interfaces");
+            assertEquals("[[LComponent;", interfacesField.getType().descriptorString());
+            assertEquals(void.class,
+                    recompiledClient.getDeclaredMethod("logout", int.class).getReturnType());
         }
     }
 

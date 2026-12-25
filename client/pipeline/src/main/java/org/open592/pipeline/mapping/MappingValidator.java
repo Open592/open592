@@ -931,7 +931,8 @@ public final class MappingValidator {
 
     private static String remapTypeDescriptor(Type type, Map<String, String> classMap) {
         if (type.getSort() == Type.ARRAY) {
-            return "[" + remapTypeDescriptor(type.getElementType(), classMap);
+            return "[".repeat(type.getDimensions())
+                    + remapTypeDescriptor(type.getElementType(), classMap);
         }
         if (type.getSort() == Type.OBJECT) {
             String internal = type.getInternalName();

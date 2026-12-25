@@ -520,6 +520,48 @@ public final class MappingEngineTest {
     }
 
     /**
+     * Verifies {@link MappingRemapperTransformer} preserves multi-dimensional array descriptors
+     * ({@code [[L...;}) when relocating static fields via {@code move_to}.
+     */
+    @Test
+    public void relocatesMultiDimensionalArrayStaticFieldPreservingDimensions() {
+        ClassWriter widgetCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        widgetCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "wg", null, "java/lang/Object", null);
+        widgetCw.visitEnd();
+
+        ClassWriter holderCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        holderCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "hd", null, "java/lang/Object", null);
+        holderCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "v", "[[Lwg;", null, null)
+                .visitEnd();
+        MethodVisitor reader = holderCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "get",
+                "()[[Lwg;", null, null);
+        reader.visitCode();
+        reader.visitFieldInsn(Opcodes.GETSTATIC, "hd", "v", "[[Lwg;");
+        reader.visitInsn(Opcodes.ARETURN);
+        reader.visitMaxs(0, 0);
+        reader.visitEnd();
+        holderCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(widgetCw.toByteArray());
+        lib.putBytes(holderCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet mappings = MappingSet.builder(BytecodeModel.LIB_CLIENT)
+                .putClass("wg", "Widget", "test", "Widget component.")
+                .putField(new MappingSet.FieldMapping("hd", "v", "[[Lwg;", "widgets", "Widget",
+                        "test", "Loaded 2D widget table."))
+                .build();
+
+        new MappingRemapperTransformer(mappings).transform(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+        assertTrue(lib.require("Widget").classNode().fields.stream()
+                .anyMatch(f -> "widgets".equals(f.name) && "[[LWidget;".equals(f.desc)));
+        assertTrue(lib.require("hd").classNode().fields.stream()
+                .noneMatch(f -> "widgets".equals(f.name)));
+    }
+
+    /**
      * Verifies {@link MappingRemapperTransformer} rejects duplicate parameter names and invalid
      * {@code param_order} permutations.
      */
