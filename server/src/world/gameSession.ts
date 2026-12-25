@@ -16,41 +16,27 @@ import {
   buildGameframePackets,
   buildMinimapFlagForScene,
   buildPlayerStatePackets,
+  packPlayerCoord,
   parseLocOpPacket,
+  parseWindowStatusPacket,
   resolveGameframeButtonAction,
 } from "./gameSessionHelpers.ts";
+import type { GameSessionOptions, PacketWriter } from "./gameSessionHelpers.ts";
 import { PlayerInfoEncoder } from "./gpi.ts";
 import { InboundPacketReader } from "./inboundReader.ts";
 import { MovementQueue } from "./movementQueue.ts";
-import { buildLoginInfoBlock, buildMinimapFlag, buildPlayerInfo, buildVarp } from "./packets.ts";
+import {
+  buildLoginInfoBlock,
+  buildLogout,
+  buildMinimapFlag,
+  buildPlayerInfo,
+  buildVarp,
+} from "./packets.ts";
 import { PlayerEntity } from "./playerAppearance.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
 import type { Scene } from "./scene.ts";
 
-/** Sink callback delivering framed outbound bytes to a connected client socket. */
-export type PacketWriter = (data: Uint8Array) => void;
-
-/** Construction options for an active revision-592 in-game {@link GameSession}. */
-export interface GameSessionOptions {
-  /** Assigned GPI player slot (1..2047). */
-  readonly playerIndex: number;
-  /** Loaded player account state and Lumbridge spawn coordinates. */
-  readonly profile: PlayerProfile;
-  /** Scene build-area tracker and collision source. */
-  readonly scene: Scene;
-  /** Outbound server-to-client ISAAC cipher (+50 seed). */
-  readonly encodeCipher: IsaacCipher;
-  /** Inbound client-to-server ISAAC cipher. */
-  readonly decodeCipher: IsaacCipher;
-  /** Gameframe matching the display mode reported at login. */
-  readonly frameStyle: FrameStyle;
-  /** Outbound transport writer. */
-  readonly write: PacketWriter;
-  /** Callback invoked when the session encounters an unrecoverable protocol error. */
-  readonly close: () => void;
-  /** Structured session logger. */
-  readonly logger: Logger;
-}
+export type { GameSessionOptions, PacketWriter } from "./gameSessionHelpers.ts";
 
 /** Active in-game revision-592 player session handling login burst, movement, and GPI ticks. */
 export class GameSession {
@@ -127,8 +113,7 @@ export class GameSession {
     );
     this.#write(concatBytes([info, worldPacket]));
 
-    this.#sendMany(buildGameframePackets(this.#frameStyle, 0, () => this.#nextSequence()));
-    this.#sendMany(buildPlayerStatePackets(this.#profile, this.#movement.runMode, true));
+    this.#sendFrameAndState(0, true);
     this.#player.pendingAppearance = true;
     this.#sendPacket(buildPlayerInfo(this.#gpi.buildTick()));
 
@@ -185,6 +170,20 @@ export class GameSession {
     this.#sendMany(packets);
   }
 
+  /** Sends {@code LOGOUT} (opcode 33), marks the session closed, and terminates the connection. */
+  logout(): void {
+    if (this.#closed) {
+      return;
+    }
+    this.#sendPacket(buildLogout());
+    this.#logger.info("session.logout", "Player logged out.", {
+      username: this.#profile.username,
+      player_index: this.#player.index,
+    });
+    this.markClosed();
+    this.#close();
+  }
+
   /** Marks this session closed so further ticks or socket callbacks become no-ops. */
   markClosed(): void {
     this.#closed = true;
@@ -208,18 +207,23 @@ export class GameSession {
     );
   }
 
+  #sendFrameAndState(mode: number, includeMessages: boolean): void {
+    this.#sendMany([
+      ...buildGameframePackets(this.#frameStyle, mode, () => this.#nextSequence()),
+      ...buildPlayerStatePackets(this.#profile, this.#movement.runMode, includeMessages),
+    ]);
+  }
+
   #dispatchInbound(opcode: number, body: Uint8Array): void {
+    if (this.#closed) {
+      return;
+    }
     if (opcode === CLIENT_OPCODES.WINDOW_STATUS) {
-      const buf = new PacketBuffer(body);
-      const displayMode = buf.g1();
-      const width = buf.g2();
-      const height = buf.g2();
-      buf.g1();
+      const { displayMode, width, height } = parseWindowStatusPacket(body);
       const nextStyle = frameStyleFromDisplayMode(displayMode);
       if (nextStyle !== this.#frameStyle) {
         this.#frameStyle = nextStyle;
-        this.#sendMany(buildGameframePackets(this.#frameStyle, 2, () => this.#nextSequence()));
-        this.#sendMany(buildPlayerStatePackets(this.#profile, this.#movement.runMode, false));
+        this.#sendFrameAndState(2, false);
         this.#logger.info("session.frame_switched", "Switched active gameframe style.", {
           display_mode: displayMode,
           frame_style: this.#frameStyle,
@@ -232,9 +236,7 @@ export class GameSession {
     if (opcode === CLIENT_OPCODES.WALK_SCENE || opcode === CLIENT_OPCODES.WALK_MINIMAP) {
       const buf = new PacketBuffer(body);
       const ctrlRun = buf.g1() === 1;
-      const targetX = buf.g2();
-      const targetZ = buf.g2();
-      this.#routeTo(targetX, targetZ, ctrlRun);
+      this.#routeTo(buf.g2(), buf.g2(), ctrlRun);
       return;
     }
     if (LOC_OP_OPCODES.has(opcode)) {
@@ -261,10 +263,7 @@ export class GameSession {
 
   #handleIfButton(op: number, body: Uint8Array): void {
     const hash = new PacketBuffer(body).g4();
-    const coord =
-      ((this.#player.plane & 0x3) << 28) |
-      ((this.#player.x & 0x3fff) << 14) |
-      (this.#player.z & 0x3fff);
+    const coord = packPlayerCoord(this.#player.plane, this.#player.x, this.#player.z);
     const action = resolveGameframeButtonAction(
       hash >>> 16,
       hash & 0xffff,
@@ -273,10 +272,10 @@ export class GameSession {
       coord,
       () => this.#nextSequence(),
     );
-
-    if (action.kind === "toggle_run") {
-      const runningNow = this.#movement.toggleRunMode();
-      this.#sendPacket(buildVarp(VARP_RUN_MODE, runningNow ? 1 : 0));
+    if (action.kind === "logout") {
+      this.logout();
+    } else if (action.kind === "toggle_run") {
+      this.#sendPacket(buildVarp(VARP_RUN_MODE, this.#movement.toggleRunMode() ? 1 : 0));
     } else if (action.kind === "packets") {
       this.#sendMany(action.packets);
     } else if (action.kind === "restore_frame") {
@@ -288,8 +287,7 @@ export class GameSession {
       }
       this.#sendMany(batch);
       this.#player.pendingAppearance = true;
-      this.#sendMany(buildGameframePackets(this.#frameStyle, 2, () => this.#nextSequence()));
-      this.#sendMany(buildPlayerStatePackets(this.#profile, this.#movement.runMode, false));
+      this.#sendFrameAndState(2, false);
     }
   }
 }

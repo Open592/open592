@@ -193,7 +193,7 @@ export async function serveWorldLoginConnection(
       }
     },
     close: (): void => {
-      options.world.unregisterSession(slot);
+      options.world.unregisterSession(slot, session);
       socket.end();
     },
     logger: sessionLogger,
@@ -211,7 +211,7 @@ export async function serveWorldLoginConnection(
       socket.off("data", onData);
       socket.off("close", cleanup);
       socket.off("error", cleanup);
-      options.world.unregisterSession(slot);
+      options.world.unregisterSession(slot, session);
       sessionLogger.info("session.disconnected", "Player disconnected from world.", {
         username: profile.username,
         player_index: slot,

@@ -38,6 +38,7 @@ export const GAMEFRAME_INTERFACES = {
   WORLD_MAP: 755,
   GRAPHICS_OPTIONS: 742,
   AUDIO_OPTIONS: 743,
+  LOGOUT: 182,
 } as const;
 
 /** Default active tab index (Inventory = tab 4). */
@@ -75,7 +76,7 @@ const TAB_PANELS: readonly {
   { tab: 13, interfaceId: 464, label: "emotes" },
   { tab: 14, interfaceId: 187, label: "music" },
   { tab: 15, interfaceId: 34, label: "notes" },
-  { tab: 95, interfaceId: 182, label: "logout" },
+  { tab: 99, interfaceId: GAMEFRAME_INTERFACES.LOGOUT, label: "logout" },
 ];
 
 const FIXED_TAB_SLOTS: ReadonlyMap<number, number> = new Map<number, number>([
@@ -95,7 +96,7 @@ const FIXED_TAB_SLOTS: ReadonlyMap<number, number> = new Map<number, number>([
   [13, 165],
   [14, 166],
   [15, 167],
-  [95, 169],
+  [99, 170],
 ]);
 
 const RESIZABLE_TAB_SLOTS: ReadonlyMap<number, number> = new Map<number, number>([
@@ -115,7 +116,7 @@ const RESIZABLE_TAB_SLOTS: ReadonlyMap<number, number> = new Map<number, number>
   [13, 46],
   [14, 47],
   [15, 48],
-  [95, 50],
+  [99, 51],
 ]);
 
 const FIXED_EXTRAS: readonly SubInterfacePlacement[] = [

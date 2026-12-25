@@ -65,13 +65,15 @@ export class WorldState {
     this.#sessions.set(session.playerIndex, session);
   }
 
-  /** Removes a disconnected {@link GameSession} and frees its player slot. */
-  unregisterSession(playerIndex: number): void {
+  /** Removes a disconnected {@link GameSession} and frees its slot if it still owns {@code playerIndex}. */
+  unregisterSession(playerIndex: number, expected?: GameSession): boolean {
     const existing = this.#sessions.get(playerIndex);
-    if (existing !== undefined) {
-      existing.markClosed();
-      this.#sessions.delete(playerIndex);
+    if (existing === undefined || (expected !== undefined && existing !== expected)) {
+      return false;
     }
+    existing.markClosed();
+    this.#sessions.delete(playerIndex);
+    return true;
   }
 
   /** Advances the deterministic {@link TickClock} by one 600ms cycle and ticks every session. */

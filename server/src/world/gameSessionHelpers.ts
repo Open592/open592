@@ -1,3 +1,6 @@
+import type { Logger } from "@open592/logging";
+
+import type { IsaacCipher } from "../engine/isaacCipher.ts";
 import { PacketBuffer } from "../engine/packetBuffer.ts";
 import type { ServerPacket } from "../engine/packetFraming.ts";
 import {
@@ -32,6 +35,31 @@ import {
 import type { TilePoint } from "./pathfinder.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
 import type { Scene } from "./scene.ts";
+
+/** Sink callback delivering framed outbound bytes to a connected client socket. */
+export type PacketWriter = (data: Uint8Array) => void;
+
+/** Construction options for an active revision-592 in-game {@link GameSession}. */
+export interface GameSessionOptions {
+  /** Assigned GPI player slot (1..2047). */
+  readonly playerIndex: number;
+  /** Loaded player account state and Lumbridge spawn coordinates. */
+  readonly profile: PlayerProfile;
+  /** Scene build-area tracker and collision source. */
+  readonly scene: Scene;
+  /** Outbound server-to-client ISAAC cipher (+50 seed). */
+  readonly encodeCipher: IsaacCipher;
+  /** Inbound client-to-server ISAAC cipher. */
+  readonly decodeCipher: IsaacCipher;
+  /** Gameframe matching the display mode reported at login. */
+  readonly frameStyle: FrameStyle;
+  /** Outbound transport writer. */
+  readonly write: PacketWriter;
+  /** Callback invoked when the session logs out or hits an unrecoverable protocol error. */
+  readonly close: () => void;
+  /** Structured session logger. */
+  readonly logger: Logger;
+}
 
 /** Parsed coordinates and run flag from a client-to-server scenery interaction packet. */
 export interface ParsedLocOp {
@@ -141,9 +169,10 @@ export type ButtonActionResult =
   | { readonly kind: "none" }
   | { readonly kind: "toggle_run" }
   | { readonly kind: "restore_frame" }
+  | { readonly kind: "logout" }
   | { readonly kind: "packets"; readonly packets: readonly ServerPacket[] };
 
-/** Resolves built-in 592 gameframe button actions (run orb, graphics settings, world map). */
+/** Resolves built-in 592 gameframe button actions (logout, run orb, graphics settings, world map). */
 export function resolveGameframeButtonAction(
   interfaceId: number,
   componentId: number,
@@ -154,6 +183,9 @@ export function resolveGameframeButtonAction(
 ): ButtonActionResult {
   if (op !== 1) {
     return { kind: "none" };
+  }
+  if (interfaceId === GAMEFRAME_INTERFACES.LOGOUT && componentId === 6) {
+    return { kind: "logout" };
   }
   if (interfaceId === 750 && componentId === 1) {
     return { kind: "toggle_run" };
@@ -205,6 +237,31 @@ export function resolveGameframeButtonAction(
     return { kind: "restore_frame" };
   }
   return { kind: "none" };
+}
+
+/** Parsed display-mode payload from inbound {@code WINDOW_STATUS} (opcode 58). */
+export interface ParsedWindowStatus {
+  /** Client display mode byte (1 fixed, 2 resizable, 3 fullscreen). */
+  readonly displayMode: number;
+  /** Client viewport width in pixels. */
+  readonly width: number;
+  /** Client viewport height in pixels. */
+  readonly height: number;
+}
+
+/** Decodes an inbound {@code WINDOW_STATUS} (opcode 58) body. */
+export function parseWindowStatusPacket(body: Uint8Array): ParsedWindowStatus {
+  const buf = new PacketBuffer(body);
+  const displayMode = buf.g1();
+  const width = buf.g2();
+  const height = buf.g2();
+  buf.g1();
+  return { displayMode, width, height };
+}
+
+/** Packs {@code (plane, x, z)} into the 30-bit coordinate integer expected by CS2 world-map varcs. */
+export function packPlayerCoord(plane: number, x: number, z: number): number {
+  return ((plane & 0x3) << 28) | ((x & 0x3fff) << 14) | (z & 0x3fff);
 }
 
 /** Builds a {@code MINIMAP_FLAG} packet rebased to the active scene origin, or clears if absent or out of bounds. */
