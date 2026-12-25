@@ -25,27 +25,28 @@ GNU Make depends on POSIX shells and tab-sensitive syntax that diverge subtly be
 
 ## Core Commands
 
-| Command                         | Purpose                                                                                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `just setup`                    | Configure repo-local git settings, hooks, and install pnpm dependencies                                              |
-| `just fmt`                      | Auto-format TypeScript, Java, C++23, `justfile`, JSON, YAML, and Markdown                                            |
-| `just fmt-check`                | Verify formatting across every language without modifying files                                                      |
-| `just lint`                     | Run Oxlint (with custom `open592` plugin), Checkstyle, Markdownlint, C++23 policy linter, and repo policy checks     |
-| `just typecheck`                | Run TypeScript 7 (`tsc --noEmit`) across `packages/*`, `scripts/`, and `server/`                                     |
-| `just test`                     | Execute Vitest (`packages/*`, `services/*`, `server/`, `scripts/`), Gradle JUnit/ArchUnit, and CTest native suites   |
-| `just build`                    | Build `packages/*`, `server/`, `client/`, `natives/` (staged to `natives/build/dist/<os>-<arch>/`), and `docs-site/` |
-| `just build-info`               | Print the canonical `VERSION`, git `HEAD` commit, dirty flag, and SHA-256 dirty checkout hash as JSON                |
-| `just check`                    | Full verification gate (`fmt-check`, `lint`, `typecheck`, `test`, `docs-build`)                                      |
-| `just server`                   | Start the TypeScript revision 592 HTTP asset server (`:8000`) and multiplexed JS5/game server (`:43594`)             |
-| `just client-verify`            | Verify SHA-256 checksums across all 46 entries in the immutable revision 592 binary corpus                           |
-| `just client-build [args]`      | Decode `runescape_gl.pack200`, run Stage 3 transforms/validation, and emit `client-transformed.jar` + SignLink JAR   |
-| `just client-decompile`         | Decompile transformed revision 592 client classes with Vineflower 1.12.0                                             |
-| `just client-deob [args]`       | Deobfuscate, remap with `client/mappings/`, decompile, and inject Javadoc into clean Java sources                    |
-| `just client-recompile [args]`  | Run the full Stage 0–6 ZKM deobfuscation, mapping, Vineflower, AST cleanup, and JDK 27 recompilation pipeline        |
-| `just client-validate-mappings` | Validate `client/mappings/*.yaml` against revision 592 bytecode and `NativeAbiGuard` rules                           |
-| `just client-run [args]`        | Build and launch the revision 592 desktop client on JDK 27 (`--recompiled` runs from recompiled Java sources)        |
-| `just docs-dev`                 | Serve the live Astro Starlight documentation site locally                                                            |
-| `just docs-build`               | Build the static documentation site into `docs-site/dist/`                                                           |
+| Command                         | Purpose                                                                                                                            |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `just setup`                    | Configure repo-local git settings, hooks, and install pnpm dependencies                                                            |
+| `just fmt`                      | Auto-format TypeScript, Java, C++23, `justfile`, JSON, YAML, and Markdown                                                          |
+| `just fmt-check`                | Verify formatting across every language without modifying files                                                                    |
+| `just lint`                     | Run Oxlint (with custom `open592` plugin), Checkstyle, Markdownlint, C++23 policy linter, and repo policy checks                   |
+| `just typecheck`                | Run TypeScript 7 (`tsc --noEmit`) across `packages/*`, `services/*`, `scripts/`, and `server/`                                     |
+| `just test`                     | Execute Vitest (`packages/*`, `services/*`, `server/`, `scripts/`), Gradle JUnit/ArchUnit, and CTest native suites                 |
+| `just build`                    | Build `packages/*`, `services/*`, `server/`, `client/`, `natives/` (staged to `natives/build/dist/<os>-<arch>/`), and `docs-site/` |
+| `just build-info`               | Print the canonical `VERSION`, git `HEAD` commit, dirty flag, and SHA-256 dirty checkout hash as JSON                              |
+| `just check`                    | Full verification gate (`fmt-check`, `lint`, `typecheck`, `test`, `docs-build`)                                                    |
+| `just coordinator`              | Start the standalone TypeScript Coordinator service (`/healthz` and Cap'n Web WebSocket `/rpc` on `:43600`)                        |
+| `just server`                   | Start the TypeScript revision 592 HTTP asset server (`:8000`) and multiplexed JS5/game server (`:43594`)                           |
+| `just client-verify`            | Verify SHA-256 checksums across all 46 entries in the immutable revision 592 binary corpus                                         |
+| `just client-build [args]`      | Decode `runescape_gl.pack200`, run Stage 3 transforms/validation, and emit `client-transformed.jar` + SignLink JAR                 |
+| `just client-decompile`         | Decompile transformed revision 592 client classes with Vineflower 1.12.0                                                           |
+| `just client-deob [args]`       | Deobfuscate, remap with `client/mappings/`, decompile, and inject Javadoc into clean Java sources                                  |
+| `just client-recompile [args]`  | Run the full Stage 0–6 ZKM deobfuscation, mapping, Vineflower, AST cleanup, and JDK 27 recompilation pipeline                      |
+| `just client-validate-mappings` | Validate `client/mappings/*.yaml` against revision 592 bytecode and `NativeAbiGuard` rules                                         |
+| `just client-run [args]`        | Build and launch the revision 592 desktop client on JDK 27 (`--recompiled` runs from recompiled Java sources)                      |
+| `just docs-dev`                 | Serve the live Astro Starlight documentation site locally                                                                          |
+| `just docs-build`               | Build the static documentation site into `docs-site/dist/`                                                                         |
 
 ## Running Locally
 

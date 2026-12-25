@@ -3,11 +3,11 @@ title: Coordinator, RPC, and SQL Storage
 description: Multi-world Coordinator architecture, Cap'n Web in-process and WebSocket RPC parity, dual-engine SQLite/PostgreSQL storage, and lease-epoch fencing.
 ---
 
-## Multi-World Control Plane
+## Multi-World Control Plane (`@open592/coordinator`)
 
 Open592 separates cross-world authority from the 600ms game simulation loop:
 
-- **Coordinator:** Owns account authentication, account creation (`20-22`), exclusive player leases (`leaseEpoch`), the live `GWCWorld` directory (`23`), world suitability routing (`24`), and SQL persistence.
+- **Coordinator (`services/coordinator`):** Implemented by `CoordinatorService`, `WorldDirectory`, and `CoordinatorRuntime`. Owns account authentication (`dev-auto-create` and `strict` scrypt), account creation (`20-22`), exclusive player leases (`leaseEpoch`), the live `GWCWorld` directory (`23`), world suitability routing (`24`), periodic heartbeat-TTL world eviction, and SQL persistence. Exposes HTTP `/healthz` and Cap'n Web WebSocket `/rpc` when run standalone (`just coordinator`), or in-process Cap'n Web clients via `CoordinatorRuntime.createInProcessClient()`.
 - **Game Worlds:** Own deterministic 600ms ticks, collision/pathing, `PlayerInfo` GPI framing, JS5 (`15`) / JAGGRAB (`17`), and off-tick player checkpointing.
 
 ## Transport-Agnostic Cap'n Web RPC (`@open592/coordinator-api`)
@@ -112,6 +112,7 @@ stateDiagram-v2
   OFFLINE --> [*]
 ```
 
-- **Atomic lease acquisition:** `LeaseRepository.acquireLease` executes a portable `INSERT INTO account_leases ... ON CONFLICT (account_id) DO UPDATE SET lease_epoch = lease_epoch + 1 ... WHERE expires_at_ms <= now AND hop_block_until_ms <= now RETURNING *`. Active conflicts map cleanly to rev-592 status `5` (already logged in) or status `21` (hop-block countdown).
+- **Atomic lease acquisition & strict monotonicity:** `LeaseRepository.acquireLease` executes a portable `INSERT INTO account_leases ... ON CONFLICT (account_id) DO UPDATE SET lease_epoch = lease_epoch + 1 ... WHERE expires_at_ms <= now AND hop_block_until_ms <= now RETURNING *`. Clean releases set `expires_at_ms = 0` rather than deleting the row so `lease_epoch` stays strictly monotonic across logouts, world hops, crashes, and Coordinator restarts, while `evictWorldLeases` expires only un-released leases (`expires_at_ms > 0`). Same-world `RECONNECT_LOGIN (18)` renews the existing `(worldId, instanceId)` lease in place; cross-world conflicts map to rev-592 status `5` (already logged in) or status `21` (hop-block countdown).
 - **Split-brain protection:** Both `PlayerSaveRepository.checkpointFenced` and `LeaseRepository.releaseLeaseWithSave` verify `(account_id, world_id, world_instance_id, lease_epoch)` inside a SQL transaction before updating `player_saves` or appending `player_save_history`. A partitioned world waking up with an older epoch receives `STALE_LEASE` and self-fences without overwriting newer progress.
+- **Standalone configuration (`just coordinator`):** Reads `OPEN592_COORDINATOR_HOST` (default `127.0.0.1`), `OPEN592_COORDINATOR_PORT` (default `43600`), `OPEN592_COORDINATOR_TOKEN` (optional Bearer/query secret), `OPEN592_AUTH_MODE` (`dev-auto-create` or `strict`), and `OPEN592_DATABASE_URL` (PostgreSQL) or `OPEN592_SQLITE_PATH` (default `:memory:`).
 - **Auth modes & `ModeWhere` routing:** Dev defaults to `dev-auto-create` while production enforces `strict` account creation (`20-22`). Servers remain `modewhere`-agnostic: single-world dev and production serve `modewhere=0` (`LIVE`) on `:43594`, while local multi-world dev uses `modewhere=2` (`WTQA`) on `40000 + worldId` so macOS, Linux, and Windows can hop between worlds on `127.0.0.1` without `sudo` loopback aliases.

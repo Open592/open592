@@ -203,6 +203,7 @@ export class LeaseRepository {
         .where("world_id", "=", input.worldId)
         .where("world_instance_id", "=", input.worldInstanceId)
         .where("lease_epoch", "=", input.leaseEpoch)
+        .where("expires_at_ms", ">", 0)
         .executeTakeFirst();
 
       if (ownedLease === undefined) {
@@ -241,28 +242,20 @@ export class LeaseRepository {
         })
         .execute();
 
-      if (hopBlockMs > 0) {
-        await tx
-          .updateTable("account_leases")
-          .set({
-            expires_at_ms: input.nowMs,
-            hop_block_until_ms: input.nowMs + hopBlockMs,
-          })
-          .where("account_id", "=", input.accountId)
-          .where("lease_epoch", "=", input.leaseEpoch)
-          .execute();
-      } else {
-        await tx
-          .deleteFrom("account_leases")
-          .where("account_id", "=", input.accountId)
-          .where("lease_epoch", "=", input.leaseEpoch)
-          .execute();
-      }
+      await tx
+        .updateTable("account_leases")
+        .set({
+          expires_at_ms: 0,
+          hop_block_until_ms: hopBlockMs > 0 ? input.nowMs + hopBlockMs : 0,
+        })
+        .where("account_id", "=", input.accountId)
+        .where("lease_epoch", "=", input.leaseEpoch)
+        .execute();
       return true;
     });
   }
 
-  /** Expires all active leases held by a crashed or evicted world instance and applies a hop-block window. */
+  /** Expires all un-released leases held by a crashed or evicted world instance and applies a hop-block window. */
   async evictWorldLeases(
     worldId: number,
     worldInstanceId: string,
@@ -272,12 +265,12 @@ export class LeaseRepository {
     const result = await this.#db
       .updateTable("account_leases")
       .set({
-        expires_at_ms: nowMs,
+        expires_at_ms: 0,
         hop_block_until_ms: nowMs + Math.max(0, hopBlockMs),
       })
       .where("world_id", "=", worldId)
       .where("world_instance_id", "=", worldInstanceId)
-      .where("expires_at_ms", ">", nowMs)
+      .where("expires_at_ms", ">", 0)
       .executeTakeFirst();
     return Number(result.numUpdatedRows);
   }

@@ -1,0 +1,19 @@
+{
+  "name": "@open592/coordinator",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@open592/coordinator-api": "workspace:*",
+    "@open592/logging": "workspace:*",
+    "@open592/protocol": "workspace:*",
+    "@open592/storage": "workspace:*"
+  }
+}

@@ -13,6 +13,7 @@ const VERSIONED_PACKAGE_MANIFESTS = [
   "packages/protocol/package.json",
   "packages/coordinator-api/package.json",
   "packages/storage/package.json",
+  "services/coordinator/package.json",
   "server/package.json",
 ] as const;
 

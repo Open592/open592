@@ -277,6 +277,21 @@ importers:
         specifier: workspace:*
         version: link:../packages/protocol
 
+  services/coordinator:
+    dependencies:
+      '@open592/coordinator-api':
+        specifier: workspace:*
+        version: link:../../packages/coordinator-api
+      '@open592/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@open592/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@open592/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
+
 packages:
 
   '@antfu/install-pkg@2.1.0':

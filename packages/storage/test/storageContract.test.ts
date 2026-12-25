@@ -130,9 +130,6 @@ function runStorageContractSuite(
         });
         expect(cp1).toEqual({ ok: true, saveSeq: 1 });
 
-        const evictedCount = await storage.leases.evictWorldLeases(1, "w1-inst", 26_000, 10_000);
-        expect(evictedCount).toBe(0);
-
         const renewedRevoked = await storage.leases.renewWorldLeases(
           1,
           "w1-inst",
@@ -143,6 +140,9 @@ function runStorageContractSuite(
 
         const evictedLive = await storage.leases.evictWorldLeases(1, "w1-inst", 30_000, 10_000);
         expect(evictedLive).toBe(1);
+
+        const evictedAgain = await storage.leases.evictWorldLeases(1, "w1-inst", 31_000, 10_000);
+        expect(evictedAgain).toBe(0);
 
         const hopBlocked = await storage.leases.acquireLease({
           accountId,

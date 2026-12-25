@@ -47,6 +47,10 @@ docs-dev:
 docs-build:
     pnpm --dir docs-site build
 
+# Start the standalone TypeScript revision 592 Coordinator service.
+coordinator:
+    node services/coordinator/src/main.ts
+
 # Start the TypeScript revision 592 HTTP asset server and game server.
 server:
     node server/src/main.ts

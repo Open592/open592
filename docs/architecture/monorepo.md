@@ -51,7 +51,8 @@ flowchart TD
 | `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types            |
 | `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports |
 | `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                         |
-| `services/`                | TypeScript 7, Node 26                       | Standalone deployable backend services (Coordinator, World, Assets)                                                                  |
+| `services/coordinator`     | TypeScript 7, Node 26                       | Authoritative Coordinator service (`CoordinatorService`, `WorldDirectory`, `CoordinatorRuntime`, `/healthz`, `/rpc`)                 |
+| `services/` (planned)      | TypeScript 7, Node 26                       | Standalone deployable World and Assets services                                                                                      |
 | `server/`                  | TypeScript 7, Node 26                       | All-in-one local dev runner (`just server`) composing services in-process                                                            |
 | `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher            |
 | `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                 |

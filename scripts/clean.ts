@@ -11,6 +11,7 @@ export function cleanWorkspace(): void {
     "packages/protocol/dist",
     "packages/coordinator-api/dist",
     "packages/storage/dist",
+    "services/coordinator/dist",
     "server/dist",
     "natives/build",
     "docs-site/dist",
