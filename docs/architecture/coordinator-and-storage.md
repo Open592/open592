@@ -8,7 +8,7 @@ description: Multi-world Coordinator architecture, Cap'n Web in-process and WebS
 Open592 separates cross-world authority from the 600ms game simulation loop:
 
 - **Coordinator (`services/coordinator`):** Implemented by `CoordinatorService`, `WorldDirectory`, and `CoordinatorRuntime`. Owns account authentication (`dev-auto-create` and `strict` scrypt), account creation (`20-22`), exclusive player leases (`leaseEpoch`), the live `GWCWorld` directory (`23`), world suitability routing (`24`), periodic heartbeat-TTL world eviction, and SQL persistence. Exposes HTTP `/healthz` and Cap'n Web WebSocket `/rpc` when run standalone (`just coordinator`), or in-process Cap'n Web clients via `CoordinatorRuntime.createInProcessClient()`.
-- **Game Worlds:** Own deterministic 600ms ticks, collision/pathing, `PlayerInfo` GPI framing, JS5 (`15`) / JAGGRAB (`17`), and off-tick player checkpointing.
+- **Game Worlds (`services/world`):** Implemented by `WorldRuntime`, `SessionCheckpointManager`, `TcpGameServer`, and `GameSession`. Own deterministic 600ms ticks, 4-plane collision/BFS pathing, `PlayerInfo` GPI framing, JS5 (`15`) / JAGGRAB (`17`), multiplexed TCP services `14`/`20-24`, off-tick fenced checkpointing, `UPDATE_REBOOT_TIMER (92)` graceful drain, and immediate self-fencing on Coordinator eviction. Run standalone via `just world` (`runStandaloneWorld`) or embedded via `just server` / `just server-multi`.
 
 ## Transport-Agnostic Cap'n Web RPC (`@open592/coordinator-api`)
 

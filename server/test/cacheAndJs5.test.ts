@@ -6,21 +6,25 @@ import { crc32, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Logger, MemorySink } from "@open592/logging";
-import { PacketBuffer, REVISION_BUILD, RsaDecryptor, SERVICE_SELECTOR } from "@open592/protocol";
-
-import { ARCHIVE_COUNT, CacheStore, MASTER_ARCHIVE_ID } from "../src/cache/cacheStore.ts";
-import { COMPRESSION, decompressContainer, wireContainer } from "../src/cache/container.ts";
-import { loadXteaKeysFromFile, MapSquareStore } from "../src/cache/mapData.ts";
+import { DEV_RSA_KEYPAIR, PacketBuffer, REVISION_BUILD, SERVICE_SELECTOR } from "@open592/protocol";
 import {
-  applyJs5Xor,
-  frameJs5GroupResponse,
+  ARCHIVE_COUNT,
+  COMPRESSION,
+  CacheStore,
   JS5_BLOCK_SIZE,
   JS5_OPCODES,
   JS5_STATUS,
-} from "../src/js5/js5Protocol.ts";
-import { SocketByteStream } from "../src/runtime/byteStream.ts";
-import { TcpGameServer } from "../src/runtime/tcpServer.ts";
-import { WorldState } from "../src/world/worldState.ts";
+  MASTER_ARCHIVE_ID,
+  MapSquareStore,
+  SocketByteStream,
+  applyJs5Xor,
+  decompressContainer,
+  frameJs5GroupResponse,
+  loadXteaKeysFromFile,
+  wireContainer,
+} from "@open592/world";
+
+import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
 
 const tempDirs: string[] = [];
 
@@ -180,18 +184,22 @@ describe("CacheStore and JS5 protocol", () => {
   it("serves JS5 handshake, master index, 0xFF-framed prefetch, and XOR key over TCP", async () => {
     const fixture = createSyntheticCache();
     const store = new CacheStore(fixture.dir);
-    const server = new TcpGameServer({
-      host: "127.0.0.1",
-      port: 0,
-      worldId: 14,
-      publicHost: "127.0.0.1",
-      cacheStore: store,
-      world: new WorldState({ xteaKeys: new Map() }),
-      rsaDecryptor: new RsaDecryptor(),
-      logger: createTestLogger(),
-    });
+    const runtime = new ServerRuntime(
+      {
+        host: "127.0.0.1",
+        publicHost: "127.0.0.1",
+        httpPort: 0,
+        gamePort: 0,
+        worldId: 14,
+        clientFilesDir: undefined,
+        cacheDir: fixture.dir,
+        xteaKeysPath: undefined,
+        rsaKeyPair: DEV_RSA_KEYPAIR,
+      },
+      createTestLogger(),
+    );
 
-    const port = await server.start();
+    const { gamePort: port } = await runtime.start(60_000);
     try {
       const badSock = net.createConnection({ host: "127.0.0.1", port });
       const badStream = new SocketByteStream(badSock);
@@ -237,7 +245,7 @@ describe("CacheStore and JS5 protocol", () => {
       expect(await stream.readExact(expectedXorFrame.length)).toEqual(expectedXorFrame);
       sock.destroy();
     } finally {
-      await server.stop();
+      await runtime.stop();
       store.close();
     }
   });

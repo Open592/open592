@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
+import type { CoordinatorAuthMode } from "@open592/coordinator";
 import { DEV_RSA_KEYPAIR } from "@open592/protocol";
 import type { RsaKeyPair } from "@open592/protocol";
 
@@ -25,6 +26,14 @@ export interface ServerConfig {
   readonly xteaKeysPath: string | undefined;
   /** RSA keypair used for service 14 and service 24 login decryption. */
   readonly rsaKeyPair: RsaKeyPair;
+  /** Coordinator authentication mode ({@code "dev-auto-create"} or {@code "strict"}). */
+  readonly authMode?: CoordinatorAuthMode;
+  /** SQLite database file path or {@code ":memory:"} for the embedded Coordinator. */
+  readonly sqlitePath?: string;
+  /** Optional {@code modewhere} override rewritten into {@code jav_config.ws} (0=LIVE, 2=WTQA). */
+  readonly modeWhere?: number;
+  /** Optional periodic checkpoint interval in 600ms ticks (defaults to 500 ticks). */
+  readonly checkpointIntervalTicks?: number;
 }
 
 const DEFAULT_HTTP_PORT = 8000;
@@ -51,6 +60,22 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
     return value;
   }
   return fallback;
+}
+
+function parseOptionalInt(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw.trim().length === 0) {
+    return undefined;
+  }
+  const value = Number(raw.trim());
+  return Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+function parseAuthMode(raw: string | undefined): CoordinatorAuthMode | undefined {
+  const trimmed = raw?.trim();
+  if (trimmed === "strict" || trimmed === "dev-auto-create") {
+    return trimmed;
+  }
+  return undefined;
 }
 
 function firstExistingDirectory(candidates: readonly string[]): string | undefined {
@@ -144,6 +169,10 @@ export function loadServerConfigFromEnv(
           path.join(parentDir, "open592-nonfree", "reference", "cache", "derived", "keys.json"),
         ]);
 
+  const authMode = parseAuthMode(env["OPEN592_AUTH_MODE"]);
+  const sqlitePath = env["OPEN592_SQLITE_PATH"]?.trim();
+  const modeWhere = parseOptionalInt(env["OPEN592_MODEWHERE"]);
+
   return {
     host,
     publicHost,
@@ -154,5 +183,8 @@ export function loadServerConfigFromEnv(
     cacheDir,
     xteaKeysPath,
     rsaKeyPair: resolveRsaKeyPair(env),
+    ...(authMode === undefined ? {} : { authMode }),
+    ...(sqlitePath === undefined || sqlitePath.length === 0 ? {} : { sqlitePath }),
+    ...(modeWhere === undefined ? {} : { modeWhere }),
   };
 }

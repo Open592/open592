@@ -270,12 +270,33 @@ importers:
 
   server:
     dependencies:
+      '@open592/assets':
+        specifier: workspace:*
+        version: link:../services/assets
+      '@open592/coordinator':
+        specifier: workspace:*
+        version: link:../services/coordinator
+      '@open592/coordinator-api':
+        specifier: workspace:*
+        version: link:../packages/coordinator-api
       '@open592/logging':
         specifier: workspace:*
         version: link:../packages/logging
       '@open592/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
+      '@open592/storage':
+        specifier: workspace:*
+        version: link:../packages/storage
+      '@open592/world':
+        specifier: workspace:*
+        version: link:../services/world
+
+  services/assets:
+    dependencies:
+      '@open592/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
 
   services/coordinator:
     dependencies:
@@ -291,6 +312,21 @@ importers:
       '@open592/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+
+  services/world:
+    dependencies:
+      '@open592/assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@open592/coordinator-api':
+        specifier: workspace:*
+        version: link:../../packages/coordinator-api
+      '@open592/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@open592/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
 
 packages:
 

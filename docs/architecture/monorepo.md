@@ -17,9 +17,10 @@ flowchart TD
   end
 
   subgraph Services["services/* & server/ (Backend Runtimes)"]
+    ASSETS["@open592/assets (HTTP jav_config.ws, client jars, re-deflated native .lib)"]
     COORD["@open592/coordinator (Auth, leases, world directory, account creation)"]
-    WORLD["@open592/world (600ms tick loop, collision, GPI, JS5/JAGGRAB)"]
-    DEV["@open592/server (All-in-one dev runner: just server)"]
+    WORLD["@open592/world (600ms tick loop, collision, GPI, JS5/JAGGRAB, login)"]
+    DEV["@open592/server (Dev runners: just server & just server-multi)"]
   end
 
   subgraph Other["Client, Natives, Tooling & Docs"]
@@ -37,8 +38,10 @@ flowchart TD
   COORD --> API
   COORD --> STORE
   COORD --> PROTO
+  WORLD --> ASSETS
   WORLD --> API
   WORLD --> PROTO
+  DEV --> ASSETS
   DEV --> COORD
   DEV --> WORLD
 ```
@@ -51,9 +54,10 @@ flowchart TD
 | `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types            |
 | `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports |
 | `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                         |
+| `services/assets`          | TypeScript 7, Node 26                       | Static HTTP asset server (`jav_config.ws` with `modewhere`/`worldid` rewriting, client jars, high-ratio native `.lib` deflate)       |
 | `services/coordinator`     | TypeScript 7, Node 26                       | Authoritative Coordinator service (`CoordinatorService`, `WorldDirectory`, `CoordinatorRuntime`, `/healthz`, `/rpc`)                 |
-| `services/` (planned)      | TypeScript 7, Node 26                       | Standalone deployable World and Assets services                                                                                      |
-| `server/`                  | TypeScript 7, Node 26                       | All-in-one local dev runner (`just server`) composing services in-process                                                            |
+| `services/world`           | TypeScript 7, Node 26                       | Authoritative Game World runtime (`WorldRuntime`, 600ms tick loop, JS5/JAGGRAB, services `14`/`20-24`, checkpoints, graceful drain)  |
+| `server/`                  | TypeScript 7, Node 26                       | Thin dev composition root (`just server` single-world `LIVE` and `just server-multi` two-world `WTQA`)                               |
 | `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher            |
 | `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                 |
 | `scripts/`                 | TypeScript 7, Node 26                       | Cross-OS build, formatting, typechecking, testing, and policy linters                                                                |
@@ -64,5 +68,5 @@ flowchart TD
 1. **Deterministic protocol isolation (`packages/protocol`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `services/world/src/engine/`, and `server/src/engine/`.
 2. **SQL isolation (`packages/storage`):** Only the Coordinator (and storage tests) may import `@open592/storage`. Game worlds never query SQL directly; all player loads, checkpoints, and logout saves pass through `CoordinatorClient` with `leaseEpoch` fencing.
 3. **RPC encapsulation (`packages/coordinator-api`):** Only `@open592/coordinator-api` imports `capnweb` and `ws`. Its public entry point exports plain TypeScript interfaces and factories (`CoordinatorClient`, `CoordinatorWebSocketServer`, `createInProcessCoordinatorClient`, `createWebSocketCoordinatorClient`), keeping downstream packages decoupled and free of third-party `.d.ts` leakage.
-4. **Version sync:** Root `VERSION` is the single source of truth enforced across `package.json`, every `packages/*/package.json`, and `server/package.json` by `scripts/lint-repo.ts`.
+4. **Version sync:** Root `VERSION` is the single source of truth enforced across `package.json`, every `packages/*/package.json`, every `services/*/package.json`, and `server/package.json` by `scripts/lint-repo.ts`.
 5. **Private corpus isolation:** Historical revision-592 archives stay outside the repo in `open592-nonfree` and are verified against 46 SHA-256 digests in Stage 0 before any build or server reads them.

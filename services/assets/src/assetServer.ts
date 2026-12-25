@@ -21,6 +21,10 @@ export interface AssetServerOptions {
   readonly publicHost?: string;
   /** Whether served {@code jav_config.ws} advertises a members session (defaults to {@code true}). */
   readonly member?: boolean;
+  /** Optional {@code param=modewhere} override (0 = LIVE, 2 = WTQA for local multi-world dev). */
+  readonly modeWhere?: number;
+  /** Optional {@code param=worldid} override identifying the initial entry world. */
+  readonly worldId?: number;
   /** Structured logger for HTTP lifecycle and request telemetry. */
   readonly logger: Logger;
 }
@@ -152,6 +156,12 @@ export class AssetServer {
           params: {
             sitesettings_member: member ? "1" : "0",
             advert: member ? "0" : "1",
+            ...(this.#options.modeWhere === undefined
+              ? {}
+              : { modewhere: String(this.#options.modeWhere) }),
+            ...(this.#options.worldId === undefined
+              ? {}
+              : { worldid: String(this.#options.worldId) }),
           },
         });
         payload = rewritten.bytes;

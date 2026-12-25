@@ -1,0 +1,16 @@
+{
+  "name": "@open592/assets",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@open592/logging": "workspace:*"
+  }
+}

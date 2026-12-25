@@ -16,18 +16,43 @@ export const SUB_INTERFACE_TYPE = {
   PERSISTENT: 1,
 } as const;
 
+/** Optional account & world flags encoded into the 10-byte {@code loginok} info block. */
+export interface LoginInfoBlockOptions {
+  /** Staff rights level (0 player, 1 player moderator, 2 Jagex moderator). */
+  readonly rights?: number;
+  /** Player moderator tier byte (5..9 treated as pmod levels by CS2). */
+  readonly playerModLevel?: number;
+  /** Whether quickchat restriction is active for the account. */
+  readonly isQuickChatRestricted?: boolean;
+  /** Whether quickchat restriction is overridden for this session. */
+  readonly isQuickChatOverride?: boolean;
+  /** Whether the account is under 13. */
+  readonly isUnder13?: boolean;
+  /** Whether free-form chat input is muted. */
+  readonly isChatMuted?: boolean;
+  /** Whether the account has active membership. */
+  readonly isMembersAccount?: boolean;
+  /** Whether the destination world is a members world. */
+  readonly isMembersWorld?: boolean;
+}
+
 /** Builds the 10 inline info bytes sent immediately after login status {@code 2}. */
-export function buildLoginInfoBlock(selfIndex: number, member = true, rights = 0): Uint8Array {
+export function buildLoginInfoBlock(
+  selfIndex: number,
+  member = true,
+  rights = 0,
+  extra?: LoginInfoBlockOptions,
+): Uint8Array {
   const buf = new PacketBuffer(10);
-  buf.p1(rights);
-  buf.p1(0);
-  buf.p1(0);
-  buf.p1(0);
-  buf.p1(0);
-  buf.p1(0);
+  buf.p1(extra?.rights ?? rights);
+  buf.p1(extra?.playerModLevel ?? 0);
+  buf.p1(extra?.isQuickChatRestricted === true ? 1 : 0);
+  buf.p1(extra?.isQuickChatOverride === true ? 1 : 0);
+  buf.p1(extra?.isUnder13 === true ? 1 : 0);
+  buf.p1(extra?.isChatMuted === true ? 1 : 0);
   buf.p2(selfIndex);
-  buf.p1(member ? 1 : 0);
-  buf.p1(member ? 1 : 0);
+  buf.p1((extra?.isMembersAccount ?? member) ? 1 : 0);
+  buf.p1((extra?.isMembersWorld ?? member) ? 1 : 0);
   return buf.toUint8Array();
 }
 
@@ -209,6 +234,13 @@ export function buildMessageGame(text: string, kind = 0, sender = ""): ServerPac
   }
   buf.pjstr(text);
   return { opcode: SERVER_OPCODES.MESSAGE, body: buf.toUint8Array() };
+}
+
+/** Builds {@code UPDATE_REBOOT_TIMER} (opcode 92) setting the system-update countdown in 600ms ticks. */
+export function buildUpdateRebootTimer(ticks: number): ServerPacket {
+  const buf = new PacketBuffer(2);
+  buf.p2(Math.max(0, Math.min(0xffff, Math.trunc(ticks))));
+  return { opcode: SERVER_OPCODES.UPDATE_REBOOT_TIMER, body: buf.toUint8Array() };
 }
 
 /** Builds {@code LOGOUT} (opcode 33) requesting client session teardown. */

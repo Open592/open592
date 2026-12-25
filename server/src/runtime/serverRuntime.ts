@@ -1,12 +1,15 @@
-import type { Logger } from "@open592/logging";
-import { GAME_TICK_MS, RsaDecryptor } from "@open592/protocol";
+import { randomUUID } from "node:crypto";
 
-import { CacheStore } from "../cache/cacheStore.ts";
-import { loadXteaKeysFromFile } from "../cache/mapData.ts";
+import { AssetServer } from "@open592/assets";
+import { CoordinatorRuntime } from "@open592/coordinator";
+import type { InProcessCoordinatorConnection } from "@open592/coordinator-api";
+import type { Logger } from "@open592/logging";
+import { GAME_TICK_MS, RsaDecryptor, WORLD_FLAGS } from "@open592/protocol";
+import { createSqliteStorage } from "@open592/storage";
+import { CacheStore, loadXteaKeysFromFile, WorldRuntime } from "@open592/world";
+import type { WorldState } from "@open592/world";
+
 import type { ServerConfig } from "../config.ts";
-import { AssetServer } from "../http/assetServer.ts";
-import { WorldState } from "../world/worldState.ts";
-import { TcpGameServer } from "./tcpServer.ts";
 
 /** Bound network ports and active subsystem handles returned by {@link ServerRuntime.start}. */
 export interface StartedServerInfo {
@@ -20,17 +23,17 @@ export interface StartedServerInfo {
   readonly archivesIndexed: number;
 }
 
-/** Coordinates the HTTP asset server, cache store, TCP game server, and 600ms tick loop driver. */
+/** All-in-one dev composition root pairing embedded Coordinator, SQLite, AssetServer, and WorldRuntime. */
 export class ServerRuntime {
   readonly #logger: Logger;
   readonly #cacheStore: CacheStore | undefined;
-  readonly #world: WorldState;
+  readonly #coordinator: CoordinatorRuntime;
+  readonly #coordinatorConnection: InProcessCoordinatorConnection;
+  readonly #worldRuntime: WorldRuntime;
   readonly #assetServer: AssetServer | undefined;
-  readonly #tcpServer: TcpGameServer;
-  #tickTimer: NodeJS.Timeout | undefined;
   #started = false;
 
-  /** Constructs the server runtime from {@code config} without binding sockets until {@link start}. */
+  /** Constructs the embedded Coordinator, WorldRuntime, and AssetServer without binding until {@link start}. */
   constructor(config: ServerConfig, logger: Logger) {
     this.#logger = logger;
 
@@ -43,9 +46,46 @@ export class ServerRuntime {
       this.#cacheStore = new CacheStore(config.cacheDir);
     }
 
-    this.#world = new WorldState(
-      this.#cacheStore === undefined ? { xteaKeys } : { xteaKeys, cacheStore: this.#cacheStore },
-    );
+    const storage = createSqliteStorage({ filename: config.sqlitePath ?? ":memory:" });
+    this.#coordinator = new CoordinatorRuntime({
+      storage,
+      authMode: config.authMode ?? "dev-auto-create",
+      logger: logger.child("coordinator"),
+    });
+
+    const worldRef: { current: WorldRuntime | undefined } = { current: undefined };
+    this.#coordinatorConnection = this.#coordinator.createInProcessClient({
+      logger: logger.child("rpc"),
+      getActiveLeases: () => worldRef.current?.world.getActiveLeases() ?? [],
+      onWorldEvicted: (reason) => {
+        logger.error("server.world_evicted", "Embedded world evicted by Coordinator.", { reason });
+        void worldRef.current?.selfFence();
+      },
+    });
+
+    this.#worldRuntime = new WorldRuntime({
+      host: config.host,
+      port: config.gamePort,
+      metadata: {
+        worldId: config.worldId,
+        instanceId: `world-${config.worldId}-${randomUUID().slice(0, 8)}`,
+        publicHost: config.publicHost,
+        location: { flagId: 77, name: "United States" },
+        flags: WORLD_FLAGS.MEMBERS,
+        activity: "Open592",
+        maxPlayers: 2000,
+      },
+      coordinator: this.#coordinatorConnection.client,
+      rsaDecryptor: new RsaDecryptor(config.rsaKeyPair),
+      xteaKeys,
+      logger: logger.child("world"),
+      ...(this.#cacheStore === undefined ? {} : { cacheStore: this.#cacheStore }),
+      ...(config.clientFilesDir === undefined ? {} : { clientFilesDir: config.clientFilesDir }),
+      ...(config.checkpointIntervalTicks === undefined
+        ? {}
+        : { checkpointIntervalTicks: config.checkpointIntervalTicks }),
+    });
+    worldRef.current = this.#worldRuntime;
 
     if (config.clientFilesDir !== undefined) {
       this.#assetServer = new AssetServer({
@@ -54,26 +94,26 @@ export class ServerRuntime {
         port: config.httpPort,
         publicHost: config.publicHost,
         member: true,
+        worldId: config.worldId,
+        ...(config.modeWhere === undefined ? {} : { modeWhere: config.modeWhere }),
         logger: logger.child("http"),
       });
     }
-
-    this.#tcpServer = new TcpGameServer({
-      host: config.host,
-      port: config.gamePort,
-      worldId: config.worldId,
-      publicHost: config.publicHost,
-      world: this.#world,
-      rsaDecryptor: new RsaDecryptor(config.rsaKeyPair),
-      logger: logger.child("tcp"),
-      ...(this.#cacheStore === undefined ? {} : { cacheStore: this.#cacheStore }),
-      ...(config.clientFilesDir === undefined ? {} : { clientFilesDir: config.clientFilesDir }),
-    });
   }
 
-  /** Shared deterministic world state managed by this runtime. */
+  /** Authoritative embedded Coordinator runtime. */
+  get coordinator(): CoordinatorRuntime {
+    return this.#coordinator;
+  }
+
+  /** Embedded single-world runtime. */
+  get worldRuntime(): WorldRuntime {
+    return this.#worldRuntime;
+  }
+
+  /** Shared deterministic world state managed by the embedded world runtime. */
   get world(): WorldState {
-    return this.#world;
+    return this.#worldRuntime.world;
   }
 
   /** Bound HTTP asset server port, or {@code undefined} if HTTP serving is inactive. */
@@ -83,67 +123,48 @@ export class ServerRuntime {
 
   /** Bound multiplexed TCP game server port. */
   get gamePort(): number {
-    return this.#tcpServer.port;
+    return this.#worldRuntime.gamePort;
   }
 
-  /** Warms the JS5 master index, binds HTTP/TCP servers, and starts the 600ms tick loop. */
+  /** Runs SQLite migrations, registers the embedded world, and starts HTTP/TCP listeners and ticks. */
   async start(tickIntervalMs: number = GAME_TICK_MS): Promise<StartedServerInfo> {
     if (this.#started) {
       return {
         httpPort: this.#assetServer?.port,
-        gamePort: this.#tcpServer.port,
-        xteaKeysLoaded: this.#world.xteaKeyCount,
+        gamePort: this.#worldRuntime.gamePort,
+        xteaKeysLoaded: this.#worldRuntime.world.xteaKeyCount,
         archivesIndexed: this.#cacheStore?.archives.length ?? 0,
       };
     }
 
-    let archivesIndexed = 0;
     if (this.#cacheStore === undefined) {
       this.#logger.warn(
         "cache.missing",
         "No cache directory found; JS5 and cache collision disabled.",
       );
-    } else {
-      const master = this.#cacheStore.getMasterIndex();
-      archivesIndexed = this.#cacheStore.archives.length;
-      this.#logger.info(
-        "cache.ready",
-        "Verified revision-592 cache and synthesized master index.",
-        {
-          cache_dir: this.#cacheStore.cacheDir,
-          archives: archivesIndexed,
-          master_index_bytes: master.length,
-        },
-      );
     }
 
+    await this.#coordinator.start();
     const httpPort = this.#assetServer === undefined ? undefined : await this.#assetServer.start();
-    const gamePort = await this.#tcpServer.start();
-
-    this.#tickTimer = setInterval(() => {
-      this.#world.tick();
-    }, tickIntervalMs);
+    const worldInfo = await this.#worldRuntime.start(tickIntervalMs);
     this.#started = true;
 
     return {
       httpPort,
-      gamePort,
-      xteaKeysLoaded: this.#world.xteaKeyCount,
-      archivesIndexed,
+      gamePort: worldInfo.gamePort,
+      xteaKeysLoaded: worldInfo.xteaKeysLoaded,
+      archivesIndexed: worldInfo.archivesIndexed,
     };
   }
 
-  /** Stops the 600ms tick loop, closes HTTP/TCP listeners, and releases the cache handle. */
+  /** Flushes active sessions, closes RPC and HTTP/TCP listeners, and shuts down storage cleanly. */
   async stop(): Promise<void> {
-    if (this.#tickTimer !== undefined) {
-      clearInterval(this.#tickTimer);
-      this.#tickTimer = undefined;
-    }
-    this.#world.clearSessions();
-    await this.#tcpServer.stop();
+    await this.#worldRuntime.stop();
+    await this.#coordinatorConnection.client.close();
     if (this.#assetServer !== undefined) {
       await this.#assetServer.stop();
     }
+    await this.#coordinator.stop();
     this.#cacheStore?.close();
     this.#started = false;
   }

@@ -1,3 +1,4 @@
+import type { ActiveLeaseReport } from "@open592/coordinator-api";
 import { TickClock } from "@open592/protocol";
 import type { XteaKey } from "@open592/protocol";
 
@@ -46,6 +47,32 @@ export class WorldState {
     return this.#keys.size;
   }
 
+  /** Returns a point-in-time array of all active {@link GameSession} instances. */
+  sessions(): readonly GameSession[] {
+    return [...this.#sessions.values()];
+  }
+
+  /** Looks up an active session by its Coordinator {@code accountId}. */
+  getSessionByAccountId(accountId: string): GameSession | undefined {
+    for (const session of this.#sessions.values()) {
+      if (session.accountId === accountId) {
+        return session;
+      }
+    }
+    return undefined;
+  }
+
+  /** Collects active Coordinator lease descriptors for world heartbeat renewal. */
+  getActiveLeases(): readonly ActiveLeaseReport[] {
+    const leases: ActiveLeaseReport[] = [];
+    for (const session of this.#sessions.values()) {
+      if (session.accountId !== undefined && session.leaseEpoch > 0) {
+        leases.push({ accountId: session.accountId, leaseEpoch: session.leaseEpoch });
+      }
+    }
+    return leases;
+  }
+
   /** Allocates the lowest free player slot in {@code 1..2047}, or {@code undefined} if full. */
   allocatePlayerSlot(): number | undefined {
     for (let slot = 1; slot < MAX_PLAYERS; slot += 1) {
@@ -75,6 +102,13 @@ export class WorldState {
     existing.markClosed();
     this.#sessions.delete(playerIndex);
     return true;
+  }
+
+  /** Broadcasts {@code UPDATE_REBOOT_TIMER} (opcode 92) to all connected players. */
+  broadcastRebootTimer(ticks: number): void {
+    for (const session of this.#sessions.values()) {
+      session.sendRebootTimer(ticks);
+    }
   }
 
   /** Advances the deterministic {@link TickClock} by one 600ms cycle and ticks every session. */

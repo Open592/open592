@@ -51,9 +51,17 @@ docs-build:
 coordinator:
     node services/coordinator/src/main.ts
 
-# Start the TypeScript revision 592 HTTP asset server and game server.
+# Start a standalone TypeScript revision 592 Game World connected to a remote Coordinator.
+world:
+    node services/world/src/main.ts
+
+# Start the all-in-one single-world dev server (LIVE modewhere=0 on :43594 and HTTP :8000).
 server:
     node server/src/main.ts
+
+# Start the local two-world WTQA dev cluster (World 1 :40001 Members, World 2 :40002 Free).
+server-multi:
+    node server/src/multiWorldMain.ts
 
 # Verify SHA-256 checksums across the immutable revision 592 binary corpus.
 client-verify *args:

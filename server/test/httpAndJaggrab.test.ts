@@ -6,19 +6,20 @@ import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Logger, MemorySink } from "@open592/logging";
-import { RsaDecryptor, SERVICE_SELECTOR } from "@open592/protocol";
-
-import { AssetServer } from "../src/http/assetServer.ts";
 import {
   ASSETS_BY_REMOTE_NAME,
+  AssetServer,
+  parseJavConfig,
   prepareAssetBuffer,
   prepareAssetFile,
-} from "../src/http/gameAssets.ts";
-import type { GameAsset } from "../src/http/gameAssets.ts";
-import { parseJavConfig, rewriteJavConfig } from "../src/http/javConfig.ts";
-import { TcpGameServer } from "../src/runtime/tcpServer.ts";
-import { WorldState } from "../src/world/worldState.ts";
+  rewriteJavConfig,
+} from "@open592/assets";
+import type { GameAsset } from "@open592/assets";
+import { CoordinatorRuntime } from "@open592/coordinator";
+import { Logger, MemorySink } from "@open592/logging";
+import { RsaDecryptor, SERVICE_SELECTOR, WORLD_FLAGS } from "@open592/protocol";
+import { createSqliteStorage } from "@open592/storage";
+import { TcpGameServer, WorldState } from "@open592/world";
 
 const tempDirs: string[] = [];
 
@@ -114,11 +115,27 @@ describe("HTTP AssetServer, asset re-deflation, jav_config rewriting, and JAGGRA
       port: 0,
       logger: createTestLogger(),
     });
+    const coordinator = new CoordinatorRuntime({
+      storage: createSqliteStorage({ filename: ":memory:" }),
+      sweepIntervalMs: 0,
+      logger: createTestLogger(),
+    });
+    await coordinator.start();
+    const coordConn = coordinator.createInProcessClient();
     const tcpServer = new TcpGameServer({
       host: "127.0.0.1",
       port: 0,
-      worldId: 14,
-      publicHost: "127.0.0.1",
+      metadata: {
+        worldId: 14,
+        instanceId: "test-w14",
+        publicHost: "127.0.0.1",
+        location: { flagId: 77, name: "United States" },
+        flags: WORLD_FLAGS.MEMBERS,
+        activity: "Test",
+        maxPlayers: 2000,
+      },
+      coordinator: coordConn.client,
+      releaseSession: () => Promise.resolve(),
       clientFilesDir: dir,
       world: new WorldState({ xteaKeys: new Map() }),
       rsaDecryptor: new RsaDecryptor(),
@@ -163,6 +180,8 @@ describe("HTTP AssetServer, asset re-deflation, jav_config rewriting, and JAGGRA
       expect([...jaggrabData]).toEqual([1, 2, 3, 4, 5]);
     } finally {
       await tcpServer.stop();
+      await coordConn.client.close();
+      await coordinator.stop();
       await httpServer.stop();
     }
   });

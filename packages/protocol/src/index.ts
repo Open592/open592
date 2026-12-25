@@ -50,5 +50,11 @@ export type { AppearanceSnapshot, PlayerSnapshot, SkillStat } from "./playerSnap
 export { DEV_RSA_KEYPAIR, RsaDecryptor, rsaEncrypt } from "./rsaDecryptor.ts";
 export type { RsaKeyPair } from "./rsaDecryptor.ts";
 export { GAME_TICK_MS, TickClock } from "./tickClock.ts";
-export { isZeroXteaKey, xteaDecryptContainer, ZERO_XTEA_KEY } from "./xtea.ts";
+export {
+  isZeroXteaKey,
+  xteaDecryptContainer,
+  xteaDecryptRaw,
+  xteaEncryptRaw,
+  ZERO_XTEA_KEY,
+} from "./xtea.ts";
 export type { XteaKey } from "./xtea.ts";

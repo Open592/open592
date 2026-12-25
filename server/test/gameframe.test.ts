@@ -8,17 +8,16 @@ import {
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
 } from "@open592/protocol";
-
 import {
-  frameStyleFromDisplayMode,
   GAMEFRAME_INTERFACES,
+  GameSession,
+  WorldState,
+  createDefaultProfile,
+  frameStyleFromDisplayMode,
   panelHideRulesForStyle,
+  resolveGameframeButtonAction,
   subInterfacesForStyle,
-} from "../src/world/gameframe.ts";
-import { GameSession } from "../src/world/gameSession.ts";
-import { resolveGameframeButtonAction } from "../src/world/gameSessionHelpers.ts";
-import { createDefaultProfile } from "../src/world/playerProfile.ts";
-import { WorldState } from "../src/world/worldState.ts";
+} from "@open592/world";
 
 function decodeServerPackets(
   raw: Uint8Array,

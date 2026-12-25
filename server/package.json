@@ -5,10 +5,16 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node src/main.ts"
+    "start": "node src/main.ts",
+    "start:multi": "node src/multiWorldMain.ts"
   },
   "dependencies": {
+    "@open592/assets": "workspace:*",
+    "@open592/coordinator": "workspace:*",
+    "@open592/coordinator-api": "workspace:*",
     "@open592/logging": "workspace:*",
-    "@open592/protocol": "workspace:*"
+    "@open592/protocol": "workspace:*",
+    "@open592/storage": "workspace:*",
+    "@open592/world": "workspace:*"
   }
 }

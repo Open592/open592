@@ -1,16 +1,23 @@
 import net from "node:net";
 import type { Server, Socket } from "node:net";
 
+import type { CoordinatorClient } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
 import { SERVICE_SELECTOR } from "@open592/protocol";
-import type { RsaDecryptor } from "@open592/protocol";
+import type { RsaDecryptor, WorldMetadata } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { serveJaggrabConnection } from "../js5/jaggrabSession.ts";
 import { serveJs5Connection } from "../js5/js5Session.ts";
+import {
+  serveCheckDobConnection,
+  serveCheckNameConnection,
+  serveCreateAccountConnection,
+} from "../login/accountCreationHandler.ts";
 import { serveLobbyLoginConnection } from "../login/lobbyLogin.ts";
 import { serveWorldListConnection } from "../login/worldList.ts";
 import { serveWorldLoginConnection } from "../login/worldLogin.ts";
+import type { SessionReleaseHandler } from "../login/worldLogin.ts";
 import type { WorldState } from "../world/worldState.ts";
 import { ConnectionClosedError, SocketByteStream } from "./byteStream.ts";
 
@@ -22,10 +29,10 @@ export interface TcpGameServerOptions {
   readonly host: string;
   /** TCP port to listen on (default 43594; 0 selects an ephemeral port). */
   readonly port: number;
-  /** World id advertised on lobby login and world-list responses. */
-  readonly worldId: number;
-  /** Public host advertised in world-list responses. */
-  readonly publicHost: string;
+  /** Metadata identifying this world server. */
+  readonly metadata: WorldMetadata;
+  /** Authoritative Coordinator client for auth, leases, world list, and account creation. */
+  readonly coordinator: CoordinatorClient;
   /** Optional revision-592 cache store powering service 15 (JS5). */
   readonly cacheStore?: CacheStore;
   /** Optional {@code ClientFiles/} directory powering service 17 (JAGGRAB). */
@@ -34,11 +41,13 @@ export interface TcpGameServerOptions {
   readonly world: WorldState;
   /** RSA decryptor matching the 592 client's login public key. */
   readonly rsaDecryptor: RsaDecryptor;
+  /** Flushes and releases a player session lease on logout or disconnect. */
+  readonly releaseSession: SessionReleaseHandler;
   /** Structured logger for TCP connection routing and diagnostics. */
   readonly logger: Logger;
 }
 
-/** Multiplexed TCP server dispatching JS5 (15), world login (14), lobby (24), world list (23), and JAGGRAB (17). */
+/** Multiplexed TCP server dispatching services 14, 15, 17, 20, 21, 22, 23, and 24. */
 export class TcpGameServer {
   readonly #options: TcpGameServerOptions;
   readonly #logger: Logger;
@@ -89,7 +98,7 @@ export class TcpGameServer {
     this.#logger.info("tcp.listening", "Multiplexed TCP game server listening.", {
       host: this.#options.host,
       port: this.#boundPort,
-      world_id: this.#options.worldId,
+      world_id: this.#options.metadata.worldId,
     });
     return this.#boundPort;
   }
@@ -162,7 +171,13 @@ export class TcpGameServer {
         await serveWorldLoginConnection(
           stream,
           socket,
-          { world: this.#options.world, rsaDecryptor: this.#options.rsaDecryptor },
+          {
+            metadata: this.#options.metadata,
+            world: this.#options.world,
+            coordinator: this.#options.coordinator,
+            rsaDecryptor: this.#options.rsaDecryptor,
+            releaseSession: this.#options.releaseSession,
+          },
           this.#logger.child("login"),
         );
         return;
@@ -172,7 +187,10 @@ export class TcpGameServer {
         await serveLobbyLoginConnection(
           stream,
           socket,
-          { worldId: this.#options.worldId, rsaDecryptor: this.#options.rsaDecryptor },
+          {
+            coordinator: this.#options.coordinator,
+            rsaDecryptor: this.#options.rsaDecryptor,
+          },
           this.#logger.child("lobby"),
         );
         return;
@@ -182,13 +200,41 @@ export class TcpGameServer {
         await serveWorldListConnection(
           stream,
           socket,
-          {
-            worldId: this.#options.worldId,
-            host: this.#options.publicHost,
-            playerCount: this.#options.world.playerCount,
-            member: true,
-          },
+          this.#options.coordinator,
           this.#logger.child("worldlist"),
+        );
+        return;
+      }
+
+      if (service === SERVICE_SELECTOR.CHECK_DOB) {
+        await serveCheckDobConnection(
+          stream,
+          socket,
+          this.#options.coordinator,
+          this.#logger.child("account"),
+        );
+        return;
+      }
+
+      if (service === SERVICE_SELECTOR.NAME_CHECK) {
+        await serveCheckNameConnection(
+          stream,
+          socket,
+          this.#options.coordinator,
+          this.#logger.child("account"),
+        );
+        return;
+      }
+
+      if (service === SERVICE_SELECTOR.CREATE_ACCOUNT) {
+        await serveCreateAccountConnection(
+          stream,
+          socket,
+          {
+            coordinator: this.#options.coordinator,
+            rsaDecryptor: this.#options.rsaDecryptor,
+          },
+          this.#logger.child("account"),
         );
         return;
       }

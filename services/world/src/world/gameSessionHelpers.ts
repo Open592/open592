@@ -42,7 +42,7 @@ export type PacketWriter = (data: Uint8Array) => void;
 export interface GameSessionOptions {
   /** Assigned GPI player slot (1..2047). */
   readonly playerIndex: number;
-  /** Loaded player account state and Lumbridge spawn coordinates. */
+  /** Loaded player account state and spawn coordinates. */
   readonly profile: PlayerProfile;
   /** Scene build-area tracker and collision source. */
   readonly scene: Scene;
@@ -58,6 +58,14 @@ export interface GameSessionOptions {
   readonly close: () => void;
   /** Structured session logger. */
   readonly logger: Logger;
+  /** Optional Coordinator fencing lease epoch for checkpointing and release. */
+  readonly leaseEpoch?: number;
+  /** Optional initial save sequence counter loaded from storage. */
+  readonly initialSaveSeq?: number;
+  /** Whether the hosting world is a members world (loginok byte 9). */
+  readonly isMembersWorld?: boolean;
+  /** Optional async logout hook flushed before transmitting {@code LOGOUT (33)}. */
+  readonly onRequestLogout?: () => void;
 }
 
 /** Parsed coordinates and run flag from a client-to-server scenery interaction packet. */

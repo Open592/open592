@@ -2,8 +2,13 @@ package org.open592.pipeline;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -167,7 +172,7 @@ public final class PipelineMain {
             Logger logger) throws IOException {
         Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
         Path outDir = Path.of(flags.getOrDefault("--out", "build/open592-recompiled"));
-        ClientLaunchConfig config = buildLaunchConfig(flags);
+        ClientLaunchConfig config = buildLaunchConfig(flags, false);
         MappingRepository mappings = loadOptionalMappings(flags);
         RecompileReport report = runner.recompile(nonfreeRoot, outDir, config, mappings);
         logger.info("cli.recompile.ok",
@@ -209,7 +214,7 @@ public final class PipelineMain {
         Path nonfreeRoot = requirePathFlag(flags, "--nonfree");
         Path outDir = Path.of(flags.getOrDefault("--out", "build/open592-client"));
         boolean emitSources = flags.containsKey("--decompile");
-        ClientLaunchConfig config = buildLaunchConfig(flags);
+        ClientLaunchConfig config = buildLaunchConfig(flags, false);
         DecompileOptions.Builder decompileBuilder = DecompileOptions.builder();
         String sliceRaw = flags.get("--slice");
         if (sliceRaw != null && !sliceRaw.isBlank()) {
@@ -230,7 +235,7 @@ public final class PipelineMain {
         boolean skipBuild = flags.containsKey("--skip-build");
         Path outDir = Path.of(flags.getOrDefault("--out",
                 useRecompiled ? "build/open592-recompiled" : "build/open592-client"));
-        ClientLaunchConfig config = buildLaunchConfig(flags);
+        ClientLaunchConfig config = buildLaunchConfig(flags, true);
         Path expectedJar = outDir.toAbsolutePath().normalize()
                 .resolve(useRecompiled
                         ? PipelineRunner.RECOMPILED_CLIENT_JAR
@@ -267,23 +272,40 @@ public final class PipelineMain {
         }
     }
 
-    private static ClientLaunchConfig buildLaunchConfig(Map<String, String> flags) {
+    private static ClientLaunchConfig buildLaunchConfig(Map<String, String> flags,
+            boolean probeJavConfig) {
         ClientLaunchConfig.Builder builder = ClientLaunchConfig.builder();
+        URI codebase = flags.containsKey("--codebase")
+                ? URI.create(flags.get("--codebase"))
+                : URI.create("http://127.0.0.1:8000/");
+        builder.codebase(codebase);
+        Map<String, String> javParams = probeJavConfig
+                && (!flags.containsKey("--world") || !flags.containsKey("--modewhere"))
+                        ? fetchJavConfigParams(codebase)
+                        : Map.of();
+
+        int worldId = flags.containsKey("--world")
+                ? Integer.parseInt(flags.get("--world"))
+                : parseOptionalInt(javParams.get("worldid"), 14);
+        int modeWhere = flags.containsKey("--modewhere")
+                ? Integer.parseInt(flags.get("--modewhere"))
+                : parseOptionalInt(javParams.get("modewhere"), 0);
+        builder.worldId(worldId).modeWhere(modeWhere);
+
         if (flags.containsKey("--host")) {
             builder.gameHost(flags.get("--host"));
+        } else if (codebase.getHost() != null && !codebase.getHost().isBlank()) {
+            builder.gameHost(codebase.getHost());
         }
         if (flags.containsKey("--port")) {
             int port = Integer.parseInt(flags.get("--port"));
             builder.gamePort(port).js5Port(port);
+        } else if (modeWhere != 0) {
+            int devPort = 40_000 + worldId;
+            builder.gamePort(devPort).js5Port(devPort);
         }
         if (flags.containsKey("--js5-port")) {
             builder.js5Port(Integer.parseInt(flags.get("--js5-port")));
-        }
-        if (flags.containsKey("--codebase")) {
-            builder.codebase(URI.create(flags.get("--codebase")));
-        }
-        if (flags.containsKey("--world")) {
-            builder.worldId(Integer.parseInt(flags.get("--world")));
         }
         if (flags.containsKey("--lang")) {
             builder.language(Integer.parseInt(flags.get("--lang")));
@@ -305,6 +327,45 @@ public final class PipelineMain {
             }
         }
         return builder.build();
+    }
+
+    private static Map<String, String> fetchJavConfigParams(URI codebase) {
+        try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(500))
+                .build()) {
+            HttpRequest request = HttpRequest.newBuilder(codebase.resolve("jav_config.ws"))
+                    .timeout(Duration.ofMillis(500)).GET().build();
+            HttpResponse<String> response = client.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.ISO_8859_1));
+            if (response.statusCode() != 200) {
+                return Map.of();
+            }
+            Map<String, String> params = new LinkedHashMap<>();
+            response.body().lines().forEach(line -> {
+                if (line.startsWith("param=")) {
+                    int eq = line.indexOf('=', 6);
+                    if (eq > 6) {
+                        params.put(line.substring(6, eq).trim(), line.substring(eq + 1).trim());
+                    }
+                }
+            });
+            return Map.copyOf(params);
+        } catch (IOException | IllegalArgumentException exception) {
+            return Map.of();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return Map.of();
+        }
+    }
+
+    private static int parseOptionalInt(String raw, int fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
     }
 
     private static Path requirePathFlag(Map<String, String> flags, String key) {
@@ -377,7 +438,7 @@ public final class PipelineMain {
                 + " [--decompile] [--slice a,b]");
         System.err.println("  run               --nonfree <dir> [--out <buildDir>] [--recompiled]"
                 + " [--mappings <dir>] [--host 127.0.0.1] [--port 43594]"
-                + " [--codebase http://127.0.0.1:8000/] [--world 14] [--lang 0]"
+                + " [--codebase http://127.0.0.1:8000/] [--world 14] [--modewhere 0] [--lang 0]"
                 + " [--renderer safe|sw3d|opengl] [--natives <dir>]"
                 + " [--rsa-exponent <dec> --rsa-modulus <dec> | --preserve-rsa]");
     }

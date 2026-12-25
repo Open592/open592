@@ -1,14 +1,22 @@
 import { randomBytes } from "node:crypto";
 import type { Socket } from "node:net";
 
+import type { CoordinatorClient, SessionReleaseReason } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import { IsaacCipher, PacketBuffer, REVISION_BUILD, decodeBase37 } from "@open592/protocol";
-import type { RsaDecryptor } from "@open592/protocol";
+import {
+  IsaacCipher,
+  LOGIN_STATUS,
+  PacketBuffer,
+  REVISION_BUILD,
+  WORLD_FLAGS,
+  decodeBase37,
+} from "@open592/protocol";
+import type { RsaDecryptor, WorldMetadata } from "@open592/protocol";
 
 import type { SocketByteStream } from "../runtime/byteStream.ts";
 import { frameStyleFromDisplayMode } from "../world/gameframe.ts";
 import { GameSession } from "../world/gameSession.ts";
-import { createDefaultProfile } from "../world/playerProfile.ts";
+import { profileFromCoordinatorSession } from "../world/playerProfile.ts";
 import type { WorldState } from "../world/worldState.ts";
 
 /** Revision-592 world login body opcodes. */
@@ -22,15 +30,20 @@ export const WORLD_LOGIN_STATUS = {
   CONTINUE: 0,
   OK: 2,
   BAD_CREDENTIALS: 3,
+  ALREADY_LOGGED_IN: 5,
   OUT_OF_DATE: 6,
   WORLD_FULL: 7,
-  COULD_NOT_COMPLETE: 10,
+  COULD_NOT_COMPLETE: 13,
+  SERVER_UPDATING: 14,
+  TRANSFER_WAIT: 21,
 } as const;
 
 /** Decrypted and seed-verified world login payload from service 14. */
 export interface ParsedWorldLogin {
   /** Decoded Base37 login username. */
   readonly username: string;
+  /** Decrypted plaintext password. */
+  readonly password: string;
   /** Four 32-bit ISAAC seed words {@code [clientKey0, clientKey1, seedHi, seedLo]}. */
   readonly isaacSeed: readonly [number, number, number, number];
   /** Client display mode byte (1 fixed, 2 resizable, 3 fullscreen). */
@@ -83,7 +96,7 @@ export function parseWorldLoginBody(
   const seedHi = plain.g4();
   const seedLo = plain.g4();
   const username = decodeBase37(plain.g8());
-  plain.gjstr();
+  const password = plain.gjstr();
 
   const echoedSeed = (BigInt(seedHi) << 32n) | BigInt(seedLo);
   if (echoedSeed !== expectedSeed) {
@@ -92,6 +105,7 @@ export function parseWorldLoginBody(
 
   return {
     username,
+    password,
     isaacSeed: [clientKey0, clientKey1, seedHi, seedLo],
     displayMode,
     width,
@@ -99,15 +113,27 @@ export function parseWorldLoginBody(
   };
 }
 
+/** Lifecycle callback invoked when a world releases an active player session cleanly or on disconnect. */
+export type SessionReleaseHandler = (
+  session: GameSession,
+  reason: SessionReleaseReason,
+) => Promise<void>;
+
 /** Configuration for serving a revision-592 service-14 world login connection. */
 export interface WorldLoginOptions {
+  /** Metadata identifying this world server. */
+  readonly metadata: WorldMetadata;
   /** Shared world state managing collision, player slots, and ticks. */
   readonly world: WorldState;
+  /** Authoritative Coordinator client for auth, lease acquisition, and saves. */
+  readonly coordinator: CoordinatorClient;
   /** RSA decryptor matching the client's login public key. */
   readonly rsaDecryptor: RsaDecryptor;
+  /** Flushes and releases a session lease via Coordinator. */
+  readonly releaseSession: SessionReleaseHandler;
 }
 
-/** Completes the service-14 handshake, keys ISAAC ciphers, and hands the socket to {@link GameSession}. */
+/** Completes the service-14 handshake, acquires a Coordinator lease, and runs {@link GameSession}. */
 export async function serveWorldLoginConnection(
   stream: SocketByteStream,
   socket: Socket,
@@ -168,15 +194,50 @@ export async function serveWorldLoginConnection(
     return;
   }
 
+  const acquired = await options.coordinator.acquirePlayerSession({
+    worldId: options.metadata.worldId,
+    instanceId: options.metadata.instanceId,
+    username: parsed.username,
+    password: parsed.password,
+    isReconnect: loginType === WORLD_LOGIN_OPCODE.RECONNECT,
+    clientIp: socket.remoteAddress ?? "unknown",
+  });
+
+  if (!acquired.ok) {
+    if (acquired.status === LOGIN_STATUS.TRANSFER_WAIT) {
+      socket.end(new Uint8Array([acquired.status, Math.min(255, acquired.hopBlockSeconds ?? 1)]));
+    } else if (acquired.status === LOGIN_STATUS.DISALLOWED) {
+      socket.end(new Uint8Array([acquired.status, acquired.disallowReason ?? 0]));
+    } else {
+      socket.end(new Uint8Array([acquired.status]));
+    }
+    logger.info("login.coordinator_rejected", "Coordinator rejected world login.", {
+      username: parsed.username,
+      status: acquired.status,
+    });
+    return;
+  }
+
   const decodeCipher = new IsaacCipher(parsed.isaacSeed);
   const encodeCipher = new IsaacCipher(parsed.isaacSeed.map((word) => (word + 50) >>> 0));
   const frameStyle = frameStyleFromDisplayMode(parsed.displayMode);
-  const profile = createDefaultProfile(parsed.username);
+  const profile = profileFromCoordinatorSession(acquired.account, acquired.snapshot);
 
   socket.setTimeout(0);
   socket.write(new Uint8Array([WORLD_LOGIN_STATUS.OK]));
 
   const sessionLogger = logger.child("session", { sessionId: `p${slot}` });
+  let releaseStarted = false;
+  const triggerRelease = (reason: SessionReleaseReason, sendLogout: boolean): void => {
+    if (releaseStarted) {
+      return;
+    }
+    releaseStarted = true;
+    void options.releaseSession(session, reason).finally(() => {
+      session.forceDisconnect(sendLogout);
+    });
+  };
+
   const session = new GameSession({
     playerIndex: slot,
     profile,
@@ -184,6 +245,12 @@ export async function serveWorldLoginConnection(
     encodeCipher,
     decodeCipher,
     frameStyle,
+    leaseEpoch: acquired.leaseEpoch,
+    initialSaveSeq: acquired.saveSeq,
+    isMembersWorld: (options.metadata.flags & WORLD_FLAGS.MEMBERS) !== 0,
+    onRequestLogout: (): void => {
+      triggerRelease("logout", true);
+    },
     write: (data: Uint8Array): void => {
       if (!socket.destroyed) {
         socket.write(data);
@@ -209,6 +276,10 @@ export async function serveWorldLoginConnection(
       socket.off("close", cleanup);
       socket.off("error", cleanup);
       options.world.unregisterSession(slot, session);
+      if (!releaseStarted) {
+        releaseStarted = true;
+        void options.releaseSession(session, "disconnect");
+      }
       sessionLogger.info("session.disconnected", "Player disconnected from world.", {
         username: profile.username,
         player_index: slot,

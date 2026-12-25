@@ -9,11 +9,13 @@ import {
   SERVER_PACKET_SIZES,
   concatBytes,
 } from "@open592/protocol";
-
-import { GAMEFRAME_INTERFACES } from "../src/world/gameframe.ts";
-import { GameSession } from "../src/world/gameSession.ts";
-import { createDefaultProfile, LUMBRIDGE_SPAWN } from "../src/world/playerProfile.ts";
-import { Scene } from "../src/world/scene.ts";
+import {
+  GAMEFRAME_INTERFACES,
+  GameSession,
+  LUMBRIDGE_SPAWN,
+  Scene,
+  createDefaultProfile,
+} from "@open592/world";
 
 interface DecodedPacket {
   readonly opcode: number;

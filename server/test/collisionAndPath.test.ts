@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LOC_CLIP } from "../src/cache/locDefinitions.ts";
-import { ClipMap } from "../src/world/collisionMap.ts";
-import { MovementQueue } from "../src/world/movementQueue.ts";
-import { canStep, findPath } from "../src/world/pathfinder.ts";
 import {
-  createDefaultMaleAppearance,
+  ClipMap,
+  DEFAULT_LOC_CLIP,
   MOVE_TYPE,
+  MovementQueue,
   PlayerEntity,
-} from "../src/world/playerAppearance.ts";
+  canStep,
+  createDefaultMaleAppearance,
+  findPath,
+} from "@open592/world";
 
 describe("ClipMap, pathfinder, and MovementQueue", () => {
   it("routes around walls, forbids diagonal corner cutting, and enforces perimeter bounds", () => {

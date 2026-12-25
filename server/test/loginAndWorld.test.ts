@@ -16,13 +16,16 @@ import {
   encodeBase37,
   rsaEncrypt,
 } from "@open592/protocol";
+import {
+  GAMEFRAME_INTERFACES,
+  GPI_LOGIN_BLOCK_BYTES,
+  LOBBY_LOGIN_STATUS,
+  SocketByteStream,
+  WORLD_LOGIN_OPCODE,
+  WORLD_LOGIN_STATUS,
+} from "@open592/world";
 
-import { LOBBY_LOGIN_STATUS } from "../src/login/lobbyLogin.ts";
-import { WORLD_LOGIN_OPCODE, WORLD_LOGIN_STATUS } from "../src/login/worldLogin.ts";
-import { SocketByteStream } from "../src/runtime/byteStream.ts";
 import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
-import { GAMEFRAME_INTERFACES } from "../src/world/gameframe.ts";
-import { GPI_LOGIN_BLOCK_BYTES } from "../src/world/gpi.ts";
 
 function createTestLogger(): Logger {
   return new Logger("server-test", "test", "fatal", {}, [new MemorySink()]);
@@ -254,7 +257,7 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
       expect(seenOpcodes.has(SERVER_OPCODES.UPDATE_STAT)).toBe(true);
       expect(seenOpcodes.has(SERVER_OPCODES.UPDATE_RUNENERGY)).toBe(true);
       expect(seenOpcodes.has(SERVER_OPCODES.MESSAGE)).toBe(true);
-      expect(Buffer.from(firstGpiBody).toString("latin1")).toContain("tester");
+      expect(Buffer.from(firstGpiBody).toString("latin1")).toContain("Tester");
 
       const keepalive17 = clientEncode.encodeOpcode(17);
       const keepalive74 = clientEncode.encodeOpcode(74);

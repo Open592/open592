@@ -2,9 +2,9 @@ import fs from "node:fs";
 import type { Socket } from "node:net";
 import path from "node:path";
 
+import { prepareAssetFile } from "@open592/assets";
 import type { Logger } from "@open592/logging";
 
-import { prepareAssetFile } from "../http/gameAssets.ts";
 import type { SocketByteStream } from "../runtime/byteStream.ts";
 
 const JAGGRAB_DELIMITER = new Uint8Array([0x0a, 0x0a]);
