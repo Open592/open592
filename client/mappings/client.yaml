@@ -80,6 +80,10 @@ classes:
     name: GlPostProcessFilter
     provenance: 592:crossref/toolkit-opengl
     doc: Abstract OpenGL post-processing filter node extending Linkable and executed by GlPostProcessor.
+  cj:
+    name: PlayerAppearance
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Player character appearance descriptor storing body kits, equipment slots, recolour palette indices, BAS ID, and cached model hash.
   ck:
     name: HintArrow
     provenance: nxt:jag::HintArrow
@@ -200,6 +204,14 @@ classes:
     name: GlBloomFilter
     provenance: 592:crossref/toolkit-opengl
     doc: Multi-pass HDR bloom GlPostProcessFilter performing bright-pass extraction, 256x256 Gaussian blur, and composite.
+  fi:
+    name: Entity
+    provenance: nxt:libs/game/runetek5/scene/entities/Entity
+    doc: Abstract renderable and pickable 3D scene entity base class.
+  fk:
+    name: EntityBounds
+    provenance: 592:crossref/picking
+    doc: Pickable rendered entity wrapper pairing a scene Entity with its projected PickingBounds capsules.
   fm:
     name: GlFont
     provenance: 592:crossref/toolkit-opengl
@@ -537,6 +549,10 @@ classes:
     name: IdkType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
     doc: Identikit character-customisation part definition decoded from JS5 archive 2 group 3.
+  pe:
+    name: PrimaryEntity
+    provenance: 592:crossref/scene-entities
+    doc: Positioned multi-tile scene entity extending Entity with world coordinates and tile footprint bounds.
   pk:
     name: LinkedList
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
@@ -733,6 +749,10 @@ classes:
     name: GlMaterialManager
     provenance: 592:crossref/toolkit-opengl
     doc: Active OpenGL material effect dispatcher managing the nine GlMaterialRenderer slots.
+  v:
+    name: BasTypeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Cache loader and LRU table for BasType base animation set definitions decoded from JS5 archive 2 group 32.
   va:
     name: PingRequest
     provenance: 592:crossref/network
@@ -832,6 +852,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(45, 2) standalone wrapper dispatching ZoneProt.LOC_DEL.
+  a.h Llh;:
+    name: localPlayer
+    move_to: PlayerEntity
+    provenance: nxt:jag::LoggedInPlayer::GetPlayerEntity
+    doc: Active local PlayerEntity controlled by this client.
   ab.k Lbg;:
     name: IF_SETGRAPHIC
     move_to: ServerProt
@@ -1077,6 +1102,10 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(69, -1) echoing an outgoing quickchat private message.
+  bv.Q Z:
+    name: resizableMode
+    provenance: nxt:jag::game::option::WindowMode
+    doc: True when the non-fullscreen window uses resizable canvas sizing instead of Fixed 765x503 mode.
   bw.k Lgk;:
     name: LOADED_TEXTURES
     move_to: LocalizedText
@@ -1155,6 +1184,38 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for defaults archive.
+  cj.a [I:
+    name: bodyParts
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Twelve body/equipment slot entries (0 empty, bit 31 = IdkType ID, bit 30 = ObjType ID).
+  cj.b I:
+    name: npcId
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: NPC transmog definition ID, or -1 for standard player appearance.
+  cj.e Z:
+    name: female
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: True for female character appearance kits, false for male.
+  cj.j J:
+    name: modelHash
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: CRC-64 cache key computed over BAS ID, body slots, recolour indices, and gender.
+  cj.m [I:
+    name: colours
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Five character recolour palette indices (hair, torso, legs, feet, skin).
+  cj.o I:
+    name: basId
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Active Base Animation Set ID used for per-slot equipment transforms.
+  cj.q [[I:
+    name: equipmentMatrices
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Lazily built 15-element fixed-point per-slot animation matrices derived from BasType.equipmentTransforms.
+  cj.r J:
+    name: fallbackModelHash
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Last fully cached body model hash used as a fallback while updated kit models stream in.
   ck.b I:
     name: entityIndex
     provenance: nxt:jag::HintArrow
@@ -1250,6 +1311,10 @@ fields:
     move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(2) work-in-progress cache channel (.jagex_cache_34).
+  de.e [Z:
+    name: dirtyRectDebug
+    provenance: 592:crossref/toolkit-api
+    doc: Debug overlay flags marking which Fixed-mode dirty rectangles redrew on the previous frame.
   df.o Lfs;:
     name: JS5_QUICKCHAT
     provenance: nxt:jag::Js5Archive
@@ -1765,6 +1830,14 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(73, 2) requesting examine text for a scenery loc.
+  fk.r Lfi;:
+    name: entity
+    provenance: 592:crossref/picking
+    doc: Rendered scene Entity associated with these screen-space picking bounds.
+  fk.s [Lmi;:
+    name: bounds
+    provenance: 592:crossref/picking
+    doc: Screen-space 2D PickingBounds capsules populated during entity rendering.
   fk.t Lsl;:
     name: OPPLAYER1
     move_to: ClientProt
@@ -1917,6 +1990,11 @@ fields:
     move_to: ServerProt
     provenance: 592:crossref/protocol
     doc: Inbound ServerProt(91, -1) delivering a quick-chat message with sender name, crown, and phrase payload.
+  he.m [Lrs;:
+    name: npcs
+    move_to: NpcEntity
+    provenance: nxt:libs/game/runetek5/scene/entities/NPCEntity
+    doc: Active world NpcEntity pool indexed by server NPC index (32768 slots).
   hg.f Lsl;:
     name: IF_BUTTON3
     move_to: ClientProt
@@ -2077,6 +2155,10 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix scroll.
+  hu.n I:
+    name: fixedCanvasHeight
+    provenance: nxt:jag::game::option::WindowMode
+    doc: Fixed-mode canvas height in logical pixels (503).
   ib.i Lgk;:
     name: LOADING_CORE_FONTS
     move_to: LocalizedText
@@ -2146,11 +2228,87 @@ fields:
     name: rboId
     provenance: 592:crossref/toolkit-opengl
     doc: OpenGL renderbuffer object handle allocated by glGenRenderbuffersEXT.
+  ip.B [I:
+    name: vertexX
+    provenance: 592:crossref/toolkit-opengl
+    doc: Local vertex X coordinates.
+  ip.C Lpc;:
+    name: positionPointer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL vertex position attribute pointer.
+  ip.Db I:
+    name: totalVertexCount
+    provenance: 592:crossref/toolkit-opengl
+    doc: Total source vertex count including texture-mapping reference vertices.
+  ip.Gb [B:
+    name: faceAlphas
+    provenance: 592:crossref/toolkit-opengl
+    doc: Per-face transparency bytes.
+  ip.Hb I:
+    name: functionMask
+    provenance: 592:crossref/toolkit-opengl
+    doc: Requested mutation/capability bitmask governing buffer sharing and skinning.
+  ip.J Lto;:
+    name: indexBufferRef
+    provenance: 592:crossref/toolkit-opengl
+    doc: Element index buffer wrapper holding triangle draw indices.
+  ip.L Lpc;:
+    name: colourPointer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL vertex RGBA colour attribute pointer.
+  ip.Mb Lpc;:
+    name: texCoordPointer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL vertex UV texture coordinate attribute pointer.
+  ip.Ob S:
+    name: contrast
+    provenance: 592:crossref/toolkit-opengl
+    doc: Diffuse lighting contrast divisor (default 768).
+  ip.V Z:
+    name: boundsValid
+    provenance: 592:crossref/toolkit-opengl
+    doc: True when cached axis-aligned bounds and XZ radius are up to date.
+  ip.Wb Lfd;:
+    name: toolkit
+    provenance: 592:crossref/toolkit-opengl
+    doc: Owning OpenGLToolkit.
+  ip.Y [I:
+    name: vertexZ
+    provenance: 592:crossref/toolkit-opengl
+    doc: Local vertex Z coordinates.
+  ip.Zb I:
+    name: realVertexCount
+    provenance: 592:crossref/toolkit-opengl
+    doc: Geometry vertex count excluding texture-mapping reference vertices.
+  ip.cc Lpc;:
+    name: normalPointer
+    provenance: 592:crossref/toolkit-opengl
+    doc: OpenGL vertex normal attribute pointer when hardware lighting is active.
+  ip.kc I:
+    name: faceCount
+    provenance: 592:crossref/toolkit-opengl
+    doc: Number of rendered triangle faces sorted into material batches.
   ip.lc Lgk;:
     name: LOADING_TEXTURES
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for textures.
+  ip.pc [I:
+    name: vertexY
+    provenance: 592:crossref/toolkit-opengl
+    doc: Local vertex Y coordinates.
+  ip.tb [S:
+    name: faceTextures
+    provenance: 592:crossref/toolkit-opengl
+    doc: Per-face material/texture IDs sorted into draw batches, or -1.
+  ip.tc S:
+    name: ambient
+    provenance: 592:crossref/toolkit-opengl
+    doc: Model ambient lighting level (default 64).
+  ip.w [S:
+    name: faceColours
+    provenance: 592:crossref/toolkit-opengl
+    doc: Per-face packed HSL base colours.
   iq.b Lbg;:
     name: MESSAGE_PRIVATE
     move_to: ServerProt
@@ -2292,11 +2450,127 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix glow1.
+  jq.B [S:
+    name: faceColours
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Per-face packed 16-bit HSL colours.
+  jq.C I:
+    name: realVertexCount
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Count of mesh geometry vertices excluding trailing texture-mapping reference vertices.
+  jq.G I:
+    name: version
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Decoded model binary format version (12 default, >= 13 for high-precision models).
+  jq.K [I:
+    name: vertexSkins
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-vertex skeletal animation skin group IDs.
+  jq.L [S:
+    name: texMappingN
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Texture mapping V-axis reference vertex indices.
+  jq.N [Lbu;:
+    name: emitters
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional attached particle emitter anchor descriptors.
+  jq.S I:
+    name: faceCount
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Number of triangle faces in this unlit model.
   jq.T Lbg;:
     name: IF_SETPOSITION
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(67, 10) repositioning an interface component via DelayedStateChange type 11.
+  jq.V [B:
+    name: faceAlphas
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face transparency bytes (0 opaque, 255 invisible, -1 hidden, -2 flat black).
+  jq.Z [I:
+    name: vertexZ
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Local-space vertex Z coordinates.
+  jq.a [S:
+    name: texMappingM
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Texture mapping U-axis reference vertex indices.
+  jq.bb [B:
+    name: faceTextureCoords
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face index into the texture mapping table, or -1.
+  jq.c [I:
+    name: vertexY
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Local-space vertex Y coordinates.
+  jq.cb [S:
+    name: faceTextures
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face material/texture IDs, or -1 for untextured faces.
+  jq.d [S:
+    name: faceC
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Third vertex index of each triangle face.
+  jq.db I:
+    name: textureMappingCount
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Number of planar/cylindrical/spherical texture mapping entries.
+  jq.eb [B:
+    name: textureMappingTypes
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Per-mapping projection type bytes (0 planar, 1..3 cylindrical/cubic/spherical).
+  jq.f I:
+    name: vertexCount
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Total vertex count including texture-mapping reference vertices.
+  jq.g [B:
+    name: facePriorities
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face painter priority bytes (0..11; 10/11 depth-interleaved in SafeMode).
+  jq.h [S:
+    name: texMappingP
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Texture mapping origin vertex indices.
+  jq.i [S:
+    name: faceB
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Second vertex index of each triangle face.
+  jq.l [S:
+    name: faceA
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: First vertex index of each triangle face.
+  jq.m [S:
+    name: faceSkinFlags
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Per-face bitmask identifying which merged sub-model contributed each face.
+  jq.p B:
+    name: defaultPriority
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Uniform painter priority applied to all faces when facePriorities is null.
+  jq.r [I:
+    name: vertexX
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Local-space vertex X coordinates.
+  jq.t [B:
+    name: faceRenderTypes
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face render type bytes (0 Gouraud, 1 flat, 2 hidden, 3 black).
+  jq.u [Lpf;:
+    name: effectors
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional attached particle effector anchor descriptors.
+  jq.v [I:
+    name: faceSkins
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional per-face animation skin group IDs for alpha/colour animation.
+  jq.w [Lme;:
+    name: billboards
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Optional face-anchored 3D billboard descriptors.
+  jq.z [S:
+    name: vertexSkinFlags
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Per-vertex bitmask identifying which merged sub-model(s) reference each vertex.
   jr.I Lbg;:
     name: REBUILD_NORMAL
     move_to: ServerProt
@@ -2420,6 +2694,10 @@ fields:
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(2) QA staging environment.
+  kv.K I:
+    name: renderCoreCount
+    provenance: 592:crossref/toolkit-api
+    doc: Active software rasterizer worker thread count (1..4) for multi-core toolkits.
   kv.P Lgk;:
     name: FACEHERE
     move_to: LocalizedText
@@ -2447,16 +2725,68 @@ fields:
     name: type
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Disk operation type (1 synchronous read, 2 async write, 3 async read).
+  lh.Gc Ljava/lang/String;:
+    name: displayName
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Formatted player display name decoded from the GPI appearance block.
+  lh.Hc B:
+    name: gender
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Player gender flag (0 male, 1 female) decoded from appearance flags bit 0.
   lh.Ic Lgk;:
     name: SELF
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Self-target label.
+  lh.Oc Lcj;:
+    name: appearance
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Decoded PlayerAppearance state managing body kits, colours, and cached models.
+  lh.Rc I:
+    name: basId
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Base Animation Set ID (e.g. 1426 for unarmed biped) decoded from appearance.
+  lh.Vc I:
+    name: team
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Active team cape ID used for minimap team dot colouring.
+  lh.Xc Ljava/lang/String;:
+    name: username
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Base/unfiltered player name decoded from the GPI appearance block.
+  lh.Yc I:
+    name: combatRange
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Wilderness/PvP combat range bracket, or -1 when unused.
+  lh.bd I:
+    name: combatLevelWithSummoning
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Combat level including Summoning decoded from the GPI appearance block.
+  lh.fd I:
+    name: skillLevel
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Skill total shown in place of combat level when appearance flags bit 2 is set.
+  lh.jd I:
+    name: pkIcon
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Overhead PK skull icon index, or -1 when unskulled.
+  lh.ld Z:
+    name: hidden
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Whether the player model and spotanims are suppressed from rendering.
+  lh.qd I:
+    name: combatLevel
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Base combat level shown in right-click options.
   lh.sd Lbg;:
     name: RUNCLIENTSCRIPT
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(27, -2) invoking a CS2 ClientScript with typed integer and string arguments.
+  lh.td I:
+    name: prayerIcon
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Overhead prayer icon index, or -1 when none is active.
   lj.c Lsl;:
     name: EVENT_KEYBOARD
     move_to: ClientProt
@@ -2509,6 +2839,10 @@ fields:
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(5) internal staging environment.
+  lp.o I:
+    name: dirtyRectCount
+    provenance: 592:crossref/toolkit-api
+    doc: Number of active Fixed-mode interface dirty rectangles tracked in dirtyRects.
   lq.a J:
     name: position
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -2711,6 +3045,30 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(72, -1) submitting a free-form string input dialogue.
+  mi.j I:
+    name: bottomY
+    provenance: 592:crossref/picking
+    doc: Projected screen Y coordinate of the lower capsule endpoint.
+  mi.k I:
+    name: topY
+    provenance: 592:crossref/picking
+    doc: Projected screen Y coordinate of the upper capsule endpoint.
+  mi.l I:
+    name: bottomX
+    provenance: 592:crossref/picking
+    doc: Projected screen X coordinate of the lower capsule endpoint.
+  mi.m Z:
+    name: valid
+    provenance: 592:crossref/picking
+    doc: True when the model projected in front of the near plane and populated valid bounds.
+  mi.n I:
+    name: topX
+    provenance: 592:crossref/picking
+    doc: Projected screen X coordinate of the upper capsule endpoint.
+  mi.o I:
+    name: radius
+    provenance: 592:crossref/picking
+    doc: Projected horizontal screen-space radius of the picking capsule.
   mj.P Lbg;:
     name: MAP_ANIM
     move_to: ServerProt
@@ -2748,11 +3106,95 @@ fields:
     move_to: DelayedStateChange
     provenance: nxt:jag::DelayedStateChange
     doc: 500ms client-prediction delay queue holding pending DelayedStateChange nodes awaiting expiry.
+  mp.A Z:
+    name: hasShadow
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Whether entities using this BAS cast a ground character shadow (cleared by opcode 53).
+  mp.C I:
+    name: crawlBackAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Backward crawl animation sequence ID (opcode 3).
+  mp.E [I:
+    name: idleAnimIds
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Weighted alternate idle animation sequence IDs (opcode 52).
+  mp.I I:
+    name: runLeftAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Strafe-left run animation sequence ID (opcode 8).
+  mp.K [I:
+    name: idleAnimWeights
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Selection weights paired with idleAnimIds (opcode 52).
+  mp.L I:
+    name: crawlRightAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Strafe-right crawl animation sequence ID (opcode 5).
+  mp.N [I:
+    name: equipmentSlots
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Twelve-slot equipment transform mapping table (opcode 28).
+  mp.P I:
+    name: totalIdleAnimWeight
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Cumulative sum of idleAnimWeights for weighted random idle selection.
+  mp.R I:
+    name: hillMaxRoll
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Maximum terrain-contouring roll angle in 14-bit units (opcode 54).
+  mp.V I:
+    name: walkAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Primary walk animation sequence ID (opcode 1).
+  mp.a I:
+    name: runBackAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Backward run animation sequence ID (opcode 7).
+  mp.f I:
+    name: readyAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Primary standing/ready animation sequence ID (opcode 1).
+  mp.g I:
+    name: hillWidth
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Terrain-contouring sample width along X in world units (opcode 26).
   mp.i Lsl;:
     name: REFLECTION_CHECK_REPLY
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(4, -1) returning completed ReflectionCheck results.
+  mp.k I:
+    name: runRightAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Strafe-right run animation sequence ID (opcode 9).
+  mp.m I:
+    name: crawlAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Forward crawl animation sequence ID (opcode 2).
+  mp.o I:
+    name: runAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Forward run animation sequence ID (opcode 6).
+  mp.p I:
+    name: hillLength
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Terrain-contouring sample length along Z in world units (opcode 26).
+  mp.q I:
+    name: hillMaxPitch
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Maximum terrain-contouring pitch angle in 14-bit units (opcode 54).
+  mp.u I:
+    name: crawlLeftAnimId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Strafe-left crawl animation sequence ID (opcode 4).
+  mp.z [[I:
+    name: equipmentTransforms
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Optional per-slot 6-component translation/rotation offsets applied to equipment models (opcode 27).
+  mr.H [Ljava/awt/Rectangle;:
+    name: dirtyRects
+    provenance: 592:crossref/toolkit-api
+    doc: Tracked Fixed-mode dirty rectangles eligible for partial-surface presentation.
   mr.K Lsl;:
     name: EVENT_CAMERA_POSITION
     move_to: ClientProt
@@ -2811,6 +3253,10 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(38, 1) toggling minimap visibility and clickability state.
+  nh.D [Z:
+    name: dirtyRectPending
+    provenance: 592:crossref/toolkit-api
+    doc: Per-rectangle dirty flags scheduling partial presentation via swapBuffersDirtyRects.
   nj.d Lvl;:
     name: diskCache
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -2851,6 +3297,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(42, -1) reporting compressed mouse cursor movement samples.
+  nl.e [Llh;:
+    name: players
+    move_to: PlayerEntity
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Active world PlayerEntity pool indexed by server player index (2048 slots).
   nm.s Lgk;:
     name: RUNESCAPE_LOADING
     move_to: LocalizedText
@@ -3003,10 +3454,70 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat effect prefix slide.
+  pd.c [S:
+    name: retexDst
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Replacement material/texture IDs paired with retexSrc (opcode 41).
+  pd.e Lin;:
+    name: typeList
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Owning IdkTypeList providing JS5 archive 7 model lookup.
+  pd.h [I:
+    name: headModelIds
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Up to five chathead model IDs in JS5 archive 7 (opcodes 60..69).
+  pd.i [S:
+    name: recolSrc
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Original packed HSL colours to replace on kit models (opcode 40).
   pd.j Lbg;:
     name: currentServerProt
     provenance: nxt:protocol/ServerProt
     doc: Active inbound ServerProt currently being parsed by the packet dispatcher.
+  pd.l [S:
+    name: retexSrc
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Original material/texture IDs to replace on kit models (opcode 41).
+  pd.m [S:
+    name: recolDst
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Replacement packed HSL colours paired with recolSrc (opcode 40).
+  pd.o [I:
+    name: bodyModelIds
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Archive 7 model IDs assembled for this identikit body part (opcode 2).
+  pe.i I:
+    name: worldY
+    provenance: 592:crossref/scene-entities
+    doc: Fine vertical world coordinate (negative is upward in RuneTek 5).
+  pe.j B:
+    name: plane
+    provenance: 592:crossref/scene-entities
+    doc: Logical scene elevation plane (0..3).
+  pe.n S:
+    name: minTileX
+    provenance: 592:crossref/scene-entities
+    doc: Minimum occupied local tile X coordinate.
+  pe.p I:
+    name: worldZ
+    provenance: 592:crossref/scene-entities
+    doc: Fine world Z coordinate (128 units per tile).
+  pe.q I:
+    name: worldX
+    provenance: 592:crossref/scene-entities
+    doc: Fine world X coordinate (128 units per tile).
+  pe.s S:
+    name: maxTileZ
+    provenance: 592:crossref/scene-entities
+    doc: Maximum occupied local tile Z coordinate.
+  pe.u S:
+    name: minTileZ
+    provenance: 592:crossref/scene-entities
+    doc: Minimum occupied local tile Z coordinate.
+  pe.v S:
+    name: maxTileX
+    provenance: 592:crossref/scene-entities
+    doc: Maximum occupied local tile X coordinate.
   pf.i Lbg;:
     name: IF_OPENSUB
     move_to: ServerProt
@@ -3205,6 +3716,82 @@ fields:
     name: mapFlagSprites
     provenance: 592:crossref/minimap
     doc: Two-frame mapflag Sprite array (predicted [0] vs server-confirmed [1]).
+  qv.a I:
+    name: clipWidth
+    provenance: 592:crossref/toolkit-safemode
+    doc: Horizontal scanline right-edge clip limit in pixels.
+  qv.b Lbc;:
+    name: toolkit
+    provenance: 592:crossref/toolkit-safemode
+    doc: Owning SafeModeToolkit providing framebuffer and palette state.
+  qv.c Z:
+    name: steppedGouraud
+    provenance: 592:crossref/toolkit-safemode
+    doc: When true ((flags & 1) == 0), uses 4-pixel-stepped horizontal Gouraud spans; false enables smooth per-pixel shading for local player and UI models.
+  qv.d Z:
+    name: clipHorizontal
+    provenance: 592:crossref/toolkit-safemode
+    doc: Whether the current triangle requires per-scanline horizontal bounds clipping.
+  qv.f I:
+    name: centerX
+    provenance: 592:crossref/toolkit-safemode
+    doc: Horizontal viewport projection centre X in pixels.
+  qv.i I:
+    name: alpha
+    provenance: 592:crossref/toolkit-safemode
+    doc: Current triangle blend transparency (0 opaque..255 transparent).
+  qv.l I:
+    name: centerY
+    provenance: 592:crossref/toolkit-safemode
+    doc: Vertical viewport projection centre Y in pixels.
+  r.J I:
+    name: activeSeqId
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Active action animation sequence ID, or -1.
+  r.U I:
+    name: spotAnim1Id
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Primary attached SpotAnimType ID, or -1.
+  r.V I:
+    name: modelHeight
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Cached minimum-Y model height used for overhead text, bars, and icons.
+  r.Yb I:
+    name: moveSeqId
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Active locomotion animation sequence ID selected from BasType, or -1.
+  r.db I:
+    name: entityIndex
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Server-assigned slot index in PlayerEntity.players or NpcEntity.npcs.
+  r.fb Lch;:
+    name: yaw
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Interpolated 14-bit entity yaw orientation state.
+  r.mc [I:
+    name: routeX
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Queued path waypoint local X coordinates (index 0 is current/target step).
+  r.nc [I:
+    name: routeZ
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Queued path waypoint local Z coordinates (index 0 is current/target step).
+  r.oc I:
+    name: routeLength
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Number of queued movement waypoints in routeX/routeZ.
+  r.pb I:
+    name: spotAnim2Id
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Secondary attached SpotAnimType ID, or -1.
+  r.qc [Lt;:
+    name: models
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Four-slot render batch array ([0] body, [1] spotanim1, [2] custom/exact-move, [3] spotanim2).
+  r.rc [B:
+    name: routeMoveTypes
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Per-waypoint GPI movement speed codes (0 crawl, 1 walk, 2 run).
   rb.i Lgk;:
     name: LOADED_UPDATE_LIST
     move_to: LocalizedText
@@ -3345,6 +3932,10 @@ fields:
     name: programHandle
     provenance: 592:crossref/toolkit-opengl
     doc: Native GLhandleARB shader program handle.
+  ru.i I:
+    name: fixedCanvasWidth
+    provenance: nxt:jag::game::option::WindowMode
+    doc: Fixed-mode canvas width in logical pixels (765).
   rv.l Lsl;:
     name: OPNPC1
     move_to: ClientProt
@@ -3369,6 +3960,82 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix for title screen.
+  sk.B [S:
+    name: faceA
+    provenance: 592:crossref/toolkit-safemode
+    doc: First vertex index per face.
+  sk.Db I:
+    name: realVertexCount
+    provenance: 592:crossref/toolkit-safemode
+    doc: Geometry vertex count excluding texture-mapping reference vertices.
+  sk.S [S:
+    name: faceC
+    provenance: 592:crossref/toolkit-safemode
+    doc: Third vertex index per face.
+  sk.Tb [B:
+    name: faceAlphas
+    provenance: 592:crossref/toolkit-safemode
+    doc: Per-face transparency bytes.
+  sk.V [I:
+    name: litB
+    provenance: 592:crossref/toolkit-safemode
+    doc: Lit HSL/intensity value for the second vertex of each face.
+  sk.Zb I:
+    name: faceCount
+    provenance: 592:crossref/toolkit-safemode
+    doc: Number of triangle faces in this SafeModeModel.
+  sk.bb [I:
+    name: litA
+    provenance: 592:crossref/toolkit-safemode
+    doc: Lit HSL/intensity value for the first vertex (or flat face) of each face.
+  sk.cb [S:
+    name: faceB
+    provenance: 592:crossref/toolkit-safemode
+    doc: Second vertex index per face.
+  sk.dc [S:
+    name: faceTextures
+    provenance: 592:crossref/toolkit-safemode
+    doc: Per-face material/texture IDs, or -1.
+  sk.fb [I:
+    name: vertexX
+    provenance: 592:crossref/toolkit-safemode
+    doc: Local vertex X coordinates.
+  sk.gb [I:
+    name: vertexY
+    provenance: 592:crossref/toolkit-safemode
+    doc: Local vertex Y coordinates.
+  sk.gc Z:
+    name: boundsValid
+    provenance: 592:crossref/toolkit-safemode
+    doc: True when cached axis-aligned bounds and XZ radius are up to date.
+  sk.hc [I:
+    name: litC
+    provenance: 592:crossref/toolkit-safemode
+    doc: Lit HSL/intensity value for the third vertex (-1 flat, -2 hidden).
+  sk.sb [B:
+    name: facePriorities
+    provenance: 592:crossref/toolkit-safemode
+    doc: Per-face painter priorities (0..11) used by SafeModeModel depth-bucket sorting.
+  sk.u I:
+    name: functionMask
+    provenance: 592:crossref/toolkit-safemode
+    doc: Requested mutation/capability bitmask governing shared vs copied buffers.
+  sk.ub Lbc;:
+    name: toolkit
+    provenance: 592:crossref/toolkit-safemode
+    doc: Owning SafeModeToolkit.
+  sk.v I:
+    name: totalVertexCount
+    provenance: 592:crossref/toolkit-safemode
+    doc: Total vertex count including texture-mapping reference vertices.
+  sk.z Lqv;:
+    name: rasterizer
+    provenance: 592:crossref/toolkit-safemode
+    doc: Bound per-thread SafeModeRasterizer used during model draw.
+  sk.zb [I:
+    name: vertexZ
+    provenance: 592:crossref/toolkit-safemode
+    doc: Local vertex Z coordinates.
   sl.c I:
     name: opcode
     provenance: nxt:protocol/ClientProt
@@ -3386,6 +4053,10 @@ fields:
     name: JS5_CONFIG_BILLBOARD
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 29: particle billboard definitions.'
+  sn.j [Ljava/awt/Rectangle;:
+    name: presentDirtyRects
+    provenance: 592:crossref/toolkit-api
+    doc: Scratch array of dirty Rectangles passed to swapBuffersDirtyRects each Fixed-mode frame.
   so.a Lgk;:
     name: REMOVEIGNORE1
     move_to: LocalizedText
@@ -3665,6 +4336,14 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix white.
+  v.g Lfs;:
+    name: js5Config
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: JS5 config archive storing BasType definitions in group 32.
+  v.h Lfa;:
+    name: cache
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Soft LRU cache of decoded BasType instances.
   va.l Lsl;:
     name: FRIEND_SETRANK
     move_to: ClientProt
@@ -3947,6 +4626,34 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Chat color prefix flash1.
+  wv.C I:
+    name: worldY
+    provenance: 592:crossref/particles
+    doc: Fixed-point (<< 12) particle world Y coordinate.
+  wv.D I:
+    name: textureId
+    provenance: 592:crossref/particles
+    doc: Material/texture ID for this particle billboard, or -1 for untextured.
+  wv.r I:
+    name: worldX
+    provenance: 592:crossref/particles
+    doc: Fixed-point (<< 12) particle world X coordinate.
+  wv.s I:
+    name: size
+    provenance: 592:crossref/particles
+    doc: World-space particle diameter scaled by view depth when projected.
+  wv.v B:
+    name: priority
+    provenance: 592:crossref/particles
+    doc: Painter render priority bucket (0..11, default 5).
+  wv.x I:
+    name: colour
+    provenance: 592:crossref/particles
+    doc: Packed 32-bit ARGB particle tint colour.
+  wv.y I:
+    name: worldZ
+    provenance: 592:crossref/particles
+    doc: Fixed-point (<< 12) particle world Z coordinate.
   ya.p Lsl;:
     name: OPOBJ1
     move_to: ClientProt
@@ -4023,6 +4730,53 @@ methods:
     name: getOpcode
     provenance: nxt:protocol/ServerProt
     doc: Returns this ServerProt's revision 592 opcode ID.
+  cc.a (Z)V:
+    name: updateCanvasBounds
+    provenance: nxt:jag::game::option::WindowMode
+    doc: Recomputes Fixed (765x503) or Resizable canvas dimensions, resizes gameCanvas, notifies toolkit surfaceResized, and paints black letterbox margins.
+  cj.a (B)V:
+    name: computeHash
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Recomputes CRC-64 modelHash from basId, bodyParts, colours, and female flag.
+  cj.a (IIB)V:
+    name: setColour
+    arguments:
+      0: slot
+      1: colourIndex
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Updates one of the five appearance recolour palette slots and recomputes modelHash.
+  cj.a (IIZLuk;Lro;Lvs;ILlp;Lin;Lya;Ldu;I)Lt;:
+    name: getHeadModel
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Builds or retrieves the cached animated chathead model for this player appearance.
+  cj.a (ILin;II)V:
+    name: setBodyPart
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Updates a character-customisation identikit body slot and recomputes modelHash.
+  cj.a (Llp;ILdu;IILin;IIILya;II)Lt;:
+    name: getCustomHeadModel
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Builds or retrieves a cached chathead model from three explicit IdkType kit IDs.
+  cj.a (Lv;Lin;Llp;I[Lnv;Luk;IILlp;BLdu;IILya;Lro;ILvs;IZ)Lt;:
+    name: getBodyModel
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Merges all 12 body kit and equipment RawModels, applies BasType slot transforms and recolours, caches the base model, and applies active animations.
+  cj.a (ZBII[I[I)V:
+    name: set
+    arguments:
+      0: female
+      2: npcId
+      3: basId
+      4: bodyParts
+      5: colours
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder::ApplyAppearanceAsPlayer
+    doc: Applies decoded appearance slots, colours, BAS ID, gender, and optional NPC transmog ID.
+  cj.a (ZI)V:
+    name: setFemale
+    arguments:
+      0: female
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder
+    doc: Updates the female gender flag and recomputes modelHash.
   cp.a (B)V:
     name: bindFramebuffer
     provenance: 592:crossref/toolkit-opengl
@@ -4183,6 +4937,34 @@ methods:
     name: applyDepthMask
     provenance: 592:crossref/toolkit-opengl
     doc: Synchronizes glDepthMask with cached depth-write state flags.
+  fi.a (IILya;I)Z:
+    name: hitTest
+    arguments:
+      0: screenY
+      2: toolkit
+      3: screenX
+    provenance: nxt:libs/game/runetek5/scene/entities/Entity
+    doc: Performs exact model hit-testing for this scene entity at screen coordinate (screenX, screenY).
+  fi.b (Lya;I)V:
+    name: updateParticles
+    arguments:
+      0: toolkit
+    provenance: nxt:libs/game/runetek5/scene/entities/Entity
+    doc: Updates attached particle emitters for this entity without submitting draw calls.
+  fi.c (Lya;I)Lfk;:
+    name: render
+    arguments:
+      0: toolkit
+    provenance: nxt:libs/game/runetek5/scene/entities/Entity
+    doc: Renders this scene entity through toolkit and returns its populated EntityBounds for mouse picking.
+  fk.a (IIILya;)Z:
+    name: hitTest
+    arguments:
+      0: screenX
+      2: screenY
+      3: toolkit
+    provenance: 592:crossref/picking
+    doc: Tests screen point (screenX, screenY) against each PickingBounds capsule before delegating exact model hit-testing to entity.
   fs.<init> (Loi;ZI)V:
     arguments:
       0: provider
@@ -4884,6 +5666,58 @@ methods:
       2: packetSize
     provenance: 592:crossref/gpi
     doc: Decodes an inbound PLAYER_INFO (opcode 97) GPI packet frame.
+  jq.a (B)[[I:
+    name: buildBillboardSkinGroups
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Groups billboard indices by their skeletal animation skin group ID.
+  jq.a (B[B)V:
+    name: decodeOldFormat
+    arguments:
+      1: data
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Decodes a legacy revision model binary without the 0xFFFF new-format trailer.
+  jq.a (IB)V:
+    name: scaleShift
+    arguments:
+      0: shift
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Left-shifts all vertex and texture-mapping coordinates by shift bits.
+  jq.a (I[B)V:
+    name: decodeNewFormat
+    arguments:
+      1: data
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Decodes a new-format model binary ending in the 0xFFFF trailer.
+  jq.a (SIS)V:
+    name: retexture
+    arguments:
+      0: dst
+      2: src
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Replaces every face texture matching src with dst.
+  jq.a (SSZ)V:
+    name: recolour
+    arguments:
+      0: src
+      1: dst
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Replaces every packed HSL face colour matching src with dst.
+  jq.a (Z)[[I:
+    name: buildFaceSkinGroups
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Groups face indices by their faceSkins animation group ID.
+  jq.b (B)[[I:
+    name: buildVertexSkinGroups
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Groups real vertex indices by their vertexSkins skeletal animation group ID.
+  jq.b (IIII)V:
+    name: translate
+    arguments:
+      0: dy
+      1: dx
+      2: dz
+    provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
+    doc: Translates all vertices by (dx, dy, dz).
   kf.c (I)Lak;:
     name: getLocation
     provenance: nxt:jag::game::GWCWorld
@@ -4896,6 +5730,58 @@ methods:
     name: processMapLoading
     provenance: 592:crossref/scene-rebuild
     doc: Drives state-25/28 map-square downloads, terrain/loc scene assembly, and transition back to state 30.
+  lh.a (BIII)V:
+    name: move
+    arguments:
+      0: moveType
+      1: z
+      2: x
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Advances the player toward local tile (x, z) using the specified GPI movement speed code.
+  lh.a (IIBB)V:
+    name: queueStep
+    arguments:
+      0: z
+      1: x
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Prepends a movement step to local tile (x, z) onto the player's route queue.
+  lh.a (Liv;I)V:
+    name: decodeAppearance
+    arguments:
+      0: packet
+    provenance: nxt:jag::PlayerEntityAppearanceDecoder::DecodeAppearanceAsPlayer
+    doc: Decodes the GPI extended mask 0x20 player appearance block (gender, headicons, 12 kit/item slots, 5 colours, BAS, name, combat level).
+  lh.a (ZI)Ljava/lang/String;:
+    name: getName
+    arguments:
+      0: useDisplayName
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Returns displayName when useDisplayName is true, otherwise username.
+  lh.a (ZLya;I)Z:
+    name: buildModels
+    arguments:
+      1: toolkit
+      2: functionMask
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Assembles and animates the player's body, spotanim, and exact-move models into PathingEntity.models.
+  lh.b (III)V:
+    name: teleport
+    arguments:
+      0: z
+      1: routeLength
+      2: x
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Teleports the player directly to local tile (x, z) and resets pending route interpolation.
+  lh.b (IZ)Ljava/lang/String;:
+    name: getDisplayName
+    arguments:
+      1: useDisplayName
+    provenance: nxt:jag::PathingEntity::GetDisplayNameWithExtras
+    doc: Formats the player's name with any active prefix/suffix titles.
+  lh.h (I)Z:
+    name: hasAppearance
+    provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
+    doc: Returns true once a GPI appearance block has been decoded for this player.
   lq.a (B)V:
     name: flushWriteBuffer
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -4966,6 +5852,19 @@ methods:
     name: getVerifiedGroupCount
     provenance: nxt:libs/oldscape/jagex3/js5/Js5ResourceProvider
     doc: Returns the number of groups verified present on disk.
+  mc.a (IB)V:
+    name: switchToolkit
+    arguments:
+      0: toolkitMode
+    provenance: 592:crossref/toolkit-api
+    doc: Tears down active graphics state, initializes the requested toolkit mode (0 SafeMode, 1 OpenGL, 2 sw3d), and reloads sprites/fonts/scene.
+  mi.a (II)Z:
+    name: contains
+    arguments:
+      0: screenX
+      1: screenY
+    provenance: 592:crossref/picking
+    doc: Returns true when (screenX, screenY) lies within radius pixels of the 2D capsule segment from (bottomX, bottomY) to (topX, topY).
   ml.a (BLaf;I)V:
     name: attachTexture2D
     provenance: 592:crossref/toolkit-opengl
@@ -4994,6 +5893,29 @@ methods:
     name: isComplete
     provenance: 592:crossref/toolkit-opengl
     doc: Checks glCheckFramebufferStatusEXT for GL_FRAMEBUFFER_COMPLETE_EXT.
+  mp.a (BI)Z:
+    name: isReadyAnim
+    arguments:
+      1: seqId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Returns true when seqId matches readyAnimId or any alternate entry in idleAnimIds.
+  mp.a (IILiv;)V:
+    name: decodeOpcode
+    arguments:
+      0: opcode
+      2: packet
+    provenance: nxt:jag::game::BASType::DecodeType
+    doc: Decodes a single BasType configuration opcode (walk/run/crawl/turn/idle sequences, terrain contouring, shadow flag, equipment transforms).
+  mp.a (ILiv;)V:
+    name: decode
+    arguments:
+      1: packet
+    provenance: nxt:jag::game::BASType::DecodeType
+    doc: Reads all opcodes of a BasType definition from packet until terminator 0.
+  mp.a (Z)I:
+    name: pickReadyAnim
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Returns readyAnimId or performs a weighted random pick from idleAnimIds.
   nj.a (Lst;Lst;II)Llv;:
     name: createProvider
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -5055,6 +5977,35 @@ methods:
     name: detachFromFramebuffer
     provenance: 592:crossref/toolkit-opengl
     doc: Detaches this texture or renderbuffer from its currently bound FBO slot.
+  pd.a (B)Z:
+    name: isHeadReady
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Returns true when all chathead models referenced by headModelIds are cached in JS5 archive 7.
+  pd.a (IBLiv;)V:
+    name: decodeOpcode
+    arguments:
+      0: opcode
+      2: packet
+    provenance: nxt:jag::game::IDKType::DecodeType
+    doc: Decodes a single IdkType configuration opcode (2 body models, 40 recol, 41 retex, 60..69 head models).
+  pd.a (ILiv;)V:
+    name: decode
+    arguments:
+      1: packet
+    provenance: nxt:jag::game::IDKType::DecodeType
+    doc: Reads all opcodes of an IdkType definition from packet until terminator 0.
+  pd.b (B)Z:
+    name: isModelReady
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Returns true when all body models referenced by bodyModelIds are cached in JS5 archive 7.
+  pd.b (I)Ljq;:
+    name: getHeadModel
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Loads, merges, and recolours/retextures the chathead RawModel for this identikit.
+  pd.c (B)Ljq;:
+    name: getModel
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
+    doc: Loads, merges, and recolours/retextures the body RawModel for this identikit.
   pn.<init> (Ljava/lang/String;I)V:
     arguments:
       0: name
@@ -5081,6 +6032,26 @@ methods:
       0: id
     provenance: nxt:libs/constants/ModeWhere
     doc: Resolves a ModeWhere constant by its numeric environment ID.
+  r.a (B)I:
+    name: getBasId
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Returns this entity's active Base Animation Set ID.
+  r.c (I)Lmp;:
+    name: getBasType
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Resolves this entity's active BasType definition from BasTypeList.
+  r.e (B)I:
+    name: getSize
+    provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
+    doc: Returns this entity's occupied tile footprint size (1..5).
+  rn.c (B)V:
+    name: fillCanvasMargins
+    provenance: nxt:jag::game::option::WindowMode
+    doc: Paints black letterbox margins around the centered Fixed-mode canvas inside the host frame.
+  ro.c (I)V:
+    name: rebindCanvas
+    provenance: 592:crossref/toolkit-api
+    doc: Reattaches the native surface to gameCanvas when canRebindCanvas() is true, or falls back to switchToolkit.
   rq.<init> (Ljk;ILfs;)V:
     arguments:
       0: modeGame
@@ -5126,6 +6097,71 @@ methods:
     name: writeGroup
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Writes a group container into dataFile sectors (overwriting in place if valid, else appending) and updates indexFile.
+  t.a ()[Lbu;:
+    name: getEmitters
+    provenance: 592:crossref/particles
+    doc: Returns attached particle emitter descriptors for this model, or null.
+  t.a (BIZ)Lt;:
+    name: copy
+    arguments:
+      0: slot
+      1: functionMask
+      2: computeNormals
+    provenance: 592:crossref/toolkit-api
+    doc: Creates a shared or mutable scratch copy of this model according to functionMask.
+  t.a (IIII)V:
+    name: tintHsl
+    arguments:
+      0: hue
+      1: saturation
+      2: lightness
+      3: alpha
+    provenance: 592:crossref/toolkit-api
+    doc: Blends all face HSL colours toward the target tint by alpha/128 (e.g. hit/poison flash).
+  t.a (IILc;Z)Z:
+    name: hitTest
+    arguments:
+      0: screenX
+      1: screenY
+      2: matrix
+      3: bboxOnly
+    provenance: 592:crossref/picking
+    doc: Tests whether screen coordinate (screenX, screenY) hits this model's projected bounds or triangles.
+  t.a (Lc;Lmi;I)V:
+    name: render
+    arguments:
+      0: matrix
+      1: pickingBounds
+      2: flags
+    provenance: 592:crossref/toolkit-api
+    doc: Renders this model using perspective projection; flags bit 0 requests smooth per-pixel Gouraud shading.
+  t.a (Lc;Lmi;II)V:
+    name: renderFixedDepth
+    arguments:
+      0: matrix
+      1: pickingBounds
+      2: fixedZ
+      3: flags
+    provenance: 592:crossref/toolkit-api
+    doc: Renders this model with an orthographic fixed projection denominator fixedZ (used for UI models); flags bit 0 requests smooth per-pixel shading.
+  t.a (Lt;IIIZ)V:
+    name: mergeNormals
+    arguments:
+      0: other
+      1: dx
+      2: dy
+      3: dz
+      4: hideSharedFaces
+    provenance: 592:crossref/toolkit-api
+    doc: Averages shared boundary vertex normals with an adjacent model offset by (dx, dy, dz).
+  t.b ()[Lpf;:
+    name: getEffectors
+    provenance: 592:crossref/particles
+    doc: Returns attached particle effector descriptors for this model, or null.
+  t.d ()Z:
+    name: areTexturesReady
+    provenance: 592:crossref/toolkit-api
+    doc: Returns true when all textures referenced by this model are loaded and ready to render.
   tg.b (Z)[Leh;:
     name: values
     move_to: LoginProt
@@ -5143,6 +6179,26 @@ methods:
       2: type
     provenance: nxt:jag::DelayedStateChange::FindAdd
     doc: Looks up or inserts a DelayedStateChange entry in changesByKey for (type, targetId).
+  v.a (BI)V:
+    name: sweepCache
+    arguments:
+      1: maxAge
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Evicts soft-cached BasType entries older than maxAge.
+  v.a (I)V:
+    name: clearSoftReferences
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Clears soft references held by the BasType LRU cache.
+  v.a (ZI)Lmp;:
+    name: get
+    arguments:
+      1: id
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Looks up or decodes the BasType definition for id from JS5 archive 2 group 32.
+  v.c (I)V:
+    name: clearCache
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
+    doc: Clears all cached BasType entries.
   ve.a (IIII)V:
     name: sendWalkClick
     arguments:
@@ -5268,6 +6324,13 @@ methods:
     name: isSupported
     provenance: 592:crossref/toolkit-opengl
     doc: Returns whether FBO post-processing resources were initialized.
+  wf.a (IZI)V:
+    name: initToolkit
+    arguments:
+      1: showLoading
+      2: toolkitMode
+    provenance: 592:crossref/toolkit-api
+    doc: Instantiates gd.activeToolkit for the requested mode, allocates its off-heap MemoryHeap when required, and initializes render worker contexts.
   wh.a (III)V:
     name: setMapFlag
     move_to: DelayedStateChange
@@ -5293,6 +6356,10 @@ methods:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: Returns all 15 ZoneProt sub-protocol constants.
+  wq.a (B)I:
+    name: getWindowMode
+    provenance: nxt:jag::game::option::WindowMode
+    doc: Returns the active display mode (1 Fixed 765x503, 2 Resizable, or 3 Fullscreen).
   wq.a (Luu;IIILya;)V:
     name: drawMinimap
     arguments:
@@ -5306,6 +6373,10 @@ methods:
     name: decompressJs5Container
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
     doc: Unpacks a raw (type 0), BZip2 (type 1), or GZIP (type 2) JS5 container byte array.
+  ya.B ()Z:
+    name: requiresHeap
+    provenance: 592:crossref/toolkit-api
+    doc: Returns true when this toolkit requires an off-heap memory buffer via createHeap/setHeap.
   ya.C ()Z:
     name: isBloomEnabled
     provenance: 592:crossref/toolkit-api
@@ -5314,6 +6385,18 @@ methods:
     name: createPointLight
     provenance: 592:crossref/toolkit-api
     doc: Creates a toolkit-specific 3D PointLight instance.
+  ya.a (IIIIIII)V:
+    name: drawThickLine
+    arguments:
+      0: x1
+      1: y1
+      2: x2
+      3: y2
+      4: colour
+      5: thickness
+      6: blendMode
+    provenance: 592:crossref/toolkit-api
+    doc: Draws a 2D line segment with configurable pixel thickness and blend mode.
   ya.a (IIIIZ)Ll;:
     name: captureSprite
     provenance: 592:crossref/toolkit-api
@@ -5350,6 +6433,22 @@ methods:
     name: createModel
     provenance: 592:crossref/toolkit-api
     doc: Uploads and lights a RawModel into a toolkit-specific 3D model.
+  ya.a (Lmc;)V:
+    name: renderParticles
+    arguments:
+      0: particles
+    provenance: 592:crossref/toolkit-api
+    doc: Renders a standalone batch of 3D billboard particles.
+  ya.a (Lt;Lmc;Lc;Lmi;I)V:
+    name: renderModelWithParticles
+    arguments:
+      0: model
+      1: particles
+      2: matrix
+      3: pickingBounds
+      4: flags
+    provenance: 592:crossref/toolkit-api
+    doc: Renders a single 3D model alongside attached particles; flags bit 0 requests smooth per-pixel Gouraud shading.
   ya.a (Lu;)V:
     name: setHeap
     provenance: 592:crossref/toolkit-api
@@ -5358,6 +6457,32 @@ methods:
     name: createSpriteFromPixels
     provenance: 592:crossref/toolkit-api
     doc: Creates a toolkit 2D Sprite from a raw ARGB pixel array.
+  ya.a ([Ljava/awt/Rectangle;I)V:
+    name: swapBuffersDirtyRects
+    arguments:
+      0: rects
+      1: count
+    provenance: 592:crossref/toolkit-api
+    doc: Presents only the dirty sub-rectangles of the backbuffer to the AWT canvas in Fixed mode.
+  ya.a ([Lt;Lc;[Lmi;I)V:
+    name: renderModels
+    arguments:
+      0: models
+      1: matrix
+      2: pickingBounds
+      3: flags
+    provenance: 592:crossref/toolkit-api
+    doc: Renders a batched array of entity models under a shared transform; flags bit 0 requests smooth per-pixel Gouraud shading.
+  ya.a ([Lt;Lmc;Lc;[Lmi;I)V:
+    name: renderModelsWithParticles
+    arguments:
+      0: models
+      1: particles
+      2: matrix
+      3: pickingBounds
+      4: flags
+    provenance: 592:crossref/toolkit-api
+    doc: Renders a batched array of entity models with attached particles; flags bit 0 requests smooth per-pixel Gouraud shading.
   ya.b ()V:
     name: disableBloom
     provenance: 592:crossref/toolkit-api
@@ -5374,14 +6499,60 @@ methods:
     name: releaseCanvas
     provenance: 592:crossref/toolkit-api
     doc: Releases native drawable surface resources associated with an AWT Canvas.
+  ya.d (I)V:
+    name: bindRenderContext
+    arguments:
+      0: index
+    provenance: 592:crossref/toolkit-api
+    doc: Binds per-thread software rasterizer worker context index to the current thread.
+  ya.d (IIIIII)V:
+    name: drawLine
+    arguments:
+      0: x1
+      1: y1
+      2: x2
+      3: y2
+      4: colour
+      5: blendMode
+    provenance: 592:crossref/toolkit-api
+    doc: Draws a 1-pixel 2D line segment with the specified ARGB colour and blend mode.
   ya.d (Ljava/awt/Canvas;)V:
     name: surfaceResized
     provenance: 592:crossref/toolkit-api
     doc: Notifies the toolkit that the active AWT Canvas dimensions changed.
+  ya.d (Z)V:
+    name: setDepthWriteEnabled
+    arguments:
+      0: enabled
+    provenance: 592:crossref/toolkit-api
+    doc: Toggles hardware depth-buffer writes (e.g. disabled while drawing ground character shadows in OpenGL; no-op in software toolkits).
+  ya.e (I)V:
+    name: initRenderContexts
+    arguments:
+      0: count
+    provenance: 592:crossref/toolkit-api
+    doc: Allocates count per-thread rasterizer worker contexts for multi-core rendering.
+  ya.e (IIIIII)V:
+    name: drawRect
+    arguments:
+      0: x
+      1: y
+      2: width
+      3: height
+      4: colour
+      5: blendMode
+    provenance: 592:crossref/toolkit-api
+    doc: Draws a 1-pixel 2D rectangle outline with the specified ARGB colour and blend mode.
   ya.f (I)Lu;:
     name: createHeap
     provenance: 592:crossref/toolkit-api
     doc: Allocates a toolkit-managed off-heap memory buffer of the requested capacity.
+  ya.g (I)V:
+    name: unbindRenderContext
+    arguments:
+      0: index
+    provenance: 592:crossref/toolkit-api
+    doc: Unbinds per-thread rasterizer worker context index from the current thread.
   ya.h ()V:
     name: swapBuffers
     provenance: 592:crossref/toolkit-api
@@ -5390,6 +6561,10 @@ methods:
     name: enableBloom
     provenance: 592:crossref/toolkit-api
     doc: Enables HDR bloom post-processing if supported by the active toolkit.
+  ya.j ()Z:
+    name: supportsTextures
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether 3D model surface textures are supported by this toolkit.
   ya.k ()Z:
     name: isBloomSupported
     provenance: 592:crossref/toolkit-api
@@ -5398,6 +6573,10 @@ methods:
     name: isMultisampleSupported
     provenance: 592:crossref/toolkit-api
     doc: Returns whether multisample antialiasing is supported by this toolkit.
+  ya.q ()Z:
+    name: supportsMultiCore
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether this toolkit supports multi-core software rendering worker contexts.
   ya.r ()V:
     name: clearDepthBuffer
     provenance: 592:crossref/toolkit-api
@@ -5410,3 +6589,11 @@ methods:
     name: copyFrontToBack
     provenance: 592:crossref/toolkit-api
     doc: Copies the previous front color buffer into the active backbuffer.
+  ya.y ()Lc;:
+    name: getScratchMatrix
+    provenance: 592:crossref/toolkit-api
+    doc: Returns the toolkit's reusable scratch 3D transformation matrix.
+  ya.z ()Z:
+    name: canRebindCanvas
+    provenance: 592:crossref/toolkit-api
+    doc: Returns whether this toolkit can rebind to a recreated AWT Canvas without a full toolkit restart.

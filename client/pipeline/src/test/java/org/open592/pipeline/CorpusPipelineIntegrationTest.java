@@ -375,9 +375,30 @@ public final class CorpusPipelineIntegrationTest {
 
         String basTypeSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/BasType.java"), StandardCharsets.UTF_8);
-        assertTrue(basTypeSource.contains("switch(var1)"));
+        assertTrue(basTypeSource.contains("switch(opcode)"));
         assertTrue(basTypeSource.contains("case 1 ->"));
-        assertFalse(basTypeSource.contains("var1 != 4"));
+        assertFalse(basTypeSource.contains("opcode != 4"));
+        assertTrue(basTypeSource.contains("boolean hasShadow;"));
+
+        String playerEntitySource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PlayerEntity.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(playerEntitySource.contains("static PlayerEntity localPlayer;"));
+        assertTrue(playerEntitySource
+                .contains("static final PlayerEntity[] players = new PlayerEntity[2048];"));
+        assertTrue(playerEntitySource.contains("PlayerAppearance appearance;"));
+        assertTrue(playerEntitySource.contains("final void decodeAppearance(Packet packet,"));
+
+        String safeModeRasterizerSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/SafeModeRasterizer.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(safeModeRasterizerSource.contains("boolean steppedGouraud = true;"));
+
+        String pickingBoundsSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PickingBounds.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(
+                pickingBoundsSource.contains("final boolean contains(int screenX, int screenY)"));
 
         String glWaterSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/GlShaderWaterMaterial.java"),
@@ -413,6 +434,15 @@ public final class CorpusPipelineIntegrationTest {
             assertEquals("OpenGLToolkit",
                     Class.forName("OpenGLToolkit", false, clientLoader).getName());
             assertEquals("PlayerInfo", Class.forName("PlayerInfo", false, clientLoader).getName());
+            assertEquals("PlayerAppearance",
+                    Class.forName("PlayerAppearance", false, clientLoader).getName());
+            assertEquals("BasTypeList",
+                    Class.forName("BasTypeList", false, clientLoader).getName());
+            assertEquals("Entity", Class.forName("Entity", false, clientLoader).getName());
+            assertEquals("PrimaryEntity",
+                    Class.forName("PrimaryEntity", false, clientLoader).getName());
+            assertEquals("EntityBounds",
+                    Class.forName("EntityBounds", false, clientLoader).getName());
             Field cancelField = Class.forName("LocalizedText", false, clientLoader)
                     .getDeclaredField("CANCEL");
             assertTrue(Modifier.isStatic(cancelField.getModifiers()));
