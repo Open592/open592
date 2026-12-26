@@ -1528,6 +1528,11 @@ fields:
     name: dirtyRectDebug
     provenance: 592:crossref/toolkit-api
     doc: Debug overlay flags marking which Fixed-mode dirty rectangles redrew on the previous frame.
+  df.l Z:
+    name: hideNpcs
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Debug flag toggled by nonpcs to omit NPCs from scene entity rendering.
   df.o Lfs;:
     name: JS5_QUICKCHAT
     provenance: nxt:jag::Js5Archive
@@ -1576,6 +1581,11 @@ fields:
     name: stereoAudio
     provenance: 592:crossref/client-options
     doc: Whether 22050 Hz stereo audio output is enabled.
+  dj.f Z:
+    name: consoleOpen
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Whether the drop-down developer console overlay is currently open.
   dj.h Z:
     name: highDetailWater
     provenance: 592:crossref/client-options
@@ -1805,6 +1815,11 @@ fields:
     name: list
     provenance: nxt:libs/oldscape/jagex3/datastruct/LinkedList
     doc: Underlying LinkedList traversed by this iterator.
+  en.R I:
+    name: lineCount
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Number of populated lines currently stored in the 500-entry console ring buffer.
   eo.j Lgk;:
     name: LOADING_INTERFACE_SCRIPTS
     move_to: LocalizedText
@@ -1879,6 +1894,11 @@ fields:
     move_to: RouteFinding
     provenance: nxt:jag::oldscape::movement::RouteFinding
     doc: Local Z coordinate of the terminal tile reached by the most recent BFS pass.
+  fb.f [Ljava/lang/String;:
+    name: lines
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: 500-entry ring buffer of developer console output lines with index 0 holding the newest line.
   fd.Bf Z:
     name: hasTextureCubeMap
     provenance: 592:crossref/toolkit-opengl
@@ -2113,6 +2133,11 @@ fields:
     move_to: LoginManager
     provenance: 592:crossref/login
     doc: True when account chat is quickchat-restricted unless overridden (login info byte 2).
+  fi.g I:
+    name: historyIndex
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: 1-based PageUp/PageDown recall cursor scanning submitted command lines prefixed with --> .
   fj.u Lsl;:
     name: OPLOC6
     move_to: ClientProt
@@ -2156,6 +2181,11 @@ fields:
     move_to: PlayerInfo
     provenance: 592:crossref/gpi
     doc: Per-slot GPI two-pass skip flags tracking whether each player was active on the previous tick.
+  fr.o Ljava/lang/String;:
+    name: inputBuffer
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Current editable command line text in the developer console prompt.
   fs.F Loi;:
     name: provider
     provenance: nxt:libs/oldscape/jagex3/js5/Js5
@@ -2235,6 +2265,11 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Player skill tooltip prefix.
+  gj.a Z:
+    name: forceTween
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Debug flag toggled by tween to force frame interpolation across all sequence animations.
   gk.b [Ljava/lang/String;:
     name: translations
     provenance: nxt:jag::game::LocalisedText
@@ -2541,6 +2576,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(92, 2) setting the server-shutdown countdown timer.
+  il.f I:
+    name: scrollOffset
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Bottom-up scroll offset into the developer console line ring buffer.
   im.B Lgk;:
     name: ATTEMPT_TO_REESTABLISH
     move_to: LocalizedText
@@ -2662,6 +2702,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(46, -1) delivering an inbound Huffman-compressed private message.
+  iq.e Z:
+    name: forceWallOcclusion
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Debug flag toggled by wallocc to force wall occlusion volumes during map rebuilds.
   ir.b Lsl;:
     name: FACE_SQUARE
     move_to: ClientProt
@@ -2727,6 +2772,11 @@ fields:
     name: id
     provenance: nxt:libs/constants/ModeWhat
     doc: Numeric ModeWhat channel ID added to 32 for cache directory naming.
+  jc.e I:
+    name: lineHeight
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Pixel row height of developer console output lines derived from font metrics.
   je.H Ljc;:
     name: LIVE
     move_to: ModeWhat
@@ -3063,6 +3113,11 @@ fields:
     move_to: LoginManager
     provenance: nxt:jag::LoginManager
     doc: Retry counter toggling between primaryGamePort and secondaryGamePort on connect failure or code 23.
+  kp.J I:
+    name: currentFps
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Latest measured frames-per-second value displayed by the fpson debug HUD.
   kq.b Lbg;:
     name: IF_SETTARGETPARAM
     move_to: ServerProt
@@ -3412,6 +3467,11 @@ fields:
     move_to: LoginManager
     provenance: nxt:jag::LoginManager
     doc: World login handshake state machine step (0 idle, 1..12 active handshake and world-packet stages).
+  mb.G I:
+    name: caretPos
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Character insertion caret index within inputBuffer.
   mb.y Lsl;:
     name: MESSAGE_QUICKCHAT_PUBLIC
     move_to: ClientProt
@@ -3660,6 +3720,11 @@ fields:
     move_to: ClientTriggerType
     provenance: nxt:jag::game::ClientTriggerType
     doc: ClientTriggerType(10) fired when world-map element option 1 is clicked.
+  nd.R I:
+    name: openAlpha
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Fade-in alpha opacity (0..102) for the translucent developer console backdrop.
   nf.B Ljava/lang/String;:
     name: actionTarget
     provenance: nxt:jag::game::MapElementType
@@ -4064,6 +4129,11 @@ fields:
     name: JS5_SPRITES
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 8: indexed 2D sprites and bitmap glyph sheets.'
+  oq.V I:
+    name: rectDebug
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Dirty-rectangle debug mode set by rect_debug (0 normal, 1 full swap, 2 full redraw, 3 visual overlay).
   os.n Lgk;:
     name: FRIENDLISTDUPE
     move_to: LocalizedText
@@ -4416,6 +4486,11 @@ fields:
     move_to: SubInterface
     provenance: nxt:jag::SubInterface
     doc: Active HashTable mapping parent componentHash to mounted SubInterface entries.
+  qh.F Z:
+    name: displayFps
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Toggles the on-screen FPS, memory, network, offheap, cache, and particle HUD (auto-enabled outside LIVE).
   qi.J Lsl;:
     name: OPLOC5
     move_to: ClientProt
@@ -4782,6 +4857,11 @@ fields:
     move_to: AccountCreationManager
     provenance: nxt:jag::AccountCreationManager
     doc: Client-tick timeout counter aborting a stalled account creation request after 2000 ticks.
+  rn.Q Ljava/awt/datatransfer/Clipboard;:
+    name: clipboard
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: AWT system clipboard handle acquired when the console opens for Ctrl+C export and Ctrl+V paste.
   rq.b Z:
     name: mapFlagServerConfirmed
     move_to: MiniMap
@@ -4932,6 +5012,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded title screen.
+  sj.c I:
+    name: promptHeight
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Pixel height of the bottom command prompt strip derived from font metrics.
   sj.e Lgk;:
     name: LOADING_TITLE_SCREEN
     move_to: LocalizedText
@@ -5412,6 +5497,10 @@ fields:
     name: opKeyModifiers
     provenance: nxt:libs/ui/Component
     doc: Per-op modifier bitmask array paired with opKeys (bit 0 ctrl, bit 1 alt, bit 2 shift, bit 3 none).
+  uu.Mb I:
+    name: serverTriggers
+    provenance: nxt:jag::ServerProt::DEBUG_SERVER_TRIGGERS
+    doc: 24-bit server-trigger debug bitmask populated by ServerProt.DEBUG_SERVER_TRIGGERS and read by CS2 op 6705.
   uu.Nc I:
     name: parentId
     provenance: nxt:libs/ui/Component
@@ -5654,6 +5743,11 @@ fields:
     name: cache
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
     doc: Soft LRU cache of decoded BasType instances.
+  v.j Z:
+    name: qaOpTest
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: One-way QA inspection flag enabled by qa_op_test to expose hidden interface components and Hidden-* ops.
   va.l Lsl;:
     name: FRIEND_SETRANK
     move_to: ClientProt
@@ -5676,6 +5770,11 @@ fields:
     name: JS5_CONFIG_PARTICLE
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 27: particle emitter and effector definitions.'
+  vf.A Z:
+    name: showOcclusion
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Debug flag toggled by showocc to visualize scene occlusion volumes.
   vf.l Lbf;:
     name: OBJ_DEL
     move_to: ZoneProt
@@ -5888,6 +5987,11 @@ fields:
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(103, 6) displaying the local player full body model on an interface component.
+  vu.e Z:
+    name: shiftClickEnabled
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Toggles Shift+Click shortcut invoking the second menu entry (enabled by shiftclick or Stellar Dawn).
   vu.i Lbg;:
     name: CHAT_FILTER_SETTINGS
     move_to: ServerProt
@@ -5918,6 +6022,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(55, 16) using a targeted spell or item on another interface Component.
+  wa.e Z:
+    name: renderProfile
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Toggles toolkit profiling counters and polygon/model/entity counts in the debug HUD (renderprofile/rp).
   wb.G Lsl;:
     name: CLAN_KICKUSER
     move_to: ClientProt
@@ -6018,6 +6127,11 @@ fields:
     name: shaderHandle
     provenance: 592:crossref/toolkit-opengl
     doc: Native GLhandleARB compiled shader object handle.
+  wo.a Z:
+    name: clipComponents
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Debug flag toggled by clipcomponents to apply strict per-component scissor clipping to UI text and models.
   wt.n Lgk;:
     name: MILLION
     move_to: LocalizedText
@@ -6120,6 +6234,13 @@ methods:
     name: breakConnection
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
     doc: Replaces socket streams with BreakInputStream and BreakOutputStream.
+  al.a (IB)V:
+    name: setTargetFps
+    move_to: ClientConsole
+    arguments:
+      0: fps
+    provenance: 592:crossref/dev-console
+    doc: Overrides the main-loop target frame interval (1000 / fps) for the non-LIVE fps command.
   al.a (IBI[B)V:
     name: read
     provenance: nxt:libs/oldscape/jagex3/BufferedSocket
@@ -6149,6 +6270,11 @@ methods:
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: Returns all ModeWhere deployment environment constants.
+  ar.f (I)V:
+    name: init
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Computes console font metrics and initializes the 500-line ring buffer to empty strings.
   av.a (IILya;ILuu;ILma;II)V:
     name: drawMapElement
     move_to: MiniMap
@@ -6363,6 +6489,11 @@ methods:
     move_to: QuickChatDynamicCommand
     provenance: nxt:jag::QuickChatDynamicCommand
     doc: Returns all QuickChatDynamicCommand enum constants.
+  cv.b (I)V:
+    name: submitInput
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Echoes the active inputBuffer with the --> prefix, executes it, and resets prompt state.
   cw.a (III[B)V:
     name: gArrayBufferEncrypted
     provenance: nxt:libs/oldscape/jagex3/Packet
@@ -6802,6 +6933,11 @@ methods:
       1: languageId
     provenance: nxt:jag::game::LocalisedText
     doc: Returns the localized message string for the requested language ID.
+  gl.d (B)V:
+    name: selectAutoWorld
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Clears LoginManager.selectedWorldId to -1 for the autoworld command outside unsigned applet mode.
   go.a (B)[Lid;:
     name: values
     move_to: PrivateChatMode
@@ -7396,6 +7532,16 @@ methods:
       2: dz
     provenance: nxt:libs/oldscape/jagex3/dash3d/ModelUnlit
     doc: Translates all vertices by (dx, dy, dz).
+  kc.a (IIII)V:
+    name: sendTeleport
+    move_to: ClientConsole
+    arguments:
+      0: plane
+      1: localZMask
+      2: worldZ
+      3: worldX
+    provenance: 592:crossref/dev-console
+    doc: Formats a JMod shortcut teleport as tele plane,mx,mz,lx,lz and dispatches it via executeCommand with fromShortcut=true.
   kf.c (I)Lak;:
     name: getLocation
     provenance: nxt:jag::game::GWCWorld
@@ -7418,6 +7564,11 @@ methods:
       0: scriptId
     provenance: nxt:jag::ClientScriptHelpers::GetByID
     doc: Looks up or fetches and decodes a compiled ClientScript from JS5_CLIENTSCRIPTS by script ID.
+  kp.c (B)V:
+    name: processInput
+    move_to: ClientConsole
+    provenance: nxt:jag::MainLogicManager::ConsoleKeyHandler
+    doc: Advances console fade-in, wheel scrolling, Enter submit, Ctrl+C/V clipboard, PageUp/PageDown history, and typing.
   kt.a (BIII)Z:
     name: isTileMsiReady
     move_to: MiniMap
@@ -7695,6 +7846,11 @@ methods:
     name: postDecode
     provenance: nxt:jag::game::MapElementType::PostDecode
     doc: Computes the min/max relative bounding box across polygonVertices.
+  nh.f (I)V:
+    name: open
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole::ToggleConsole
+    doc: Opens the developer console overlay when permitted, resets fade-in alpha, and acquires the system clipboard.
   nj.a (Lst;Lst;II)Llv;:
     name: createProvider
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -7767,6 +7923,16 @@ methods:
       2: categoryId
     provenance: nxt:jag::ScriptRunner::ExecuteTrigger
     doc: Resolves and executes a ClientTriggerType world-map element script.
+  nr.b ()V:
+    name: csProfileClear
+    provenance: 592:crossref/dev-console
+    doc: Stripped release stub invoked by the csprofileclear console command.
+  nr.b (IZ)V:
+    name: csProfileOutput
+    arguments:
+      1: byTime
+    provenance: 592:crossref/dev-console
+    doc: Stripped release stub invoked by the csprofileoutputc (byTime=false) and csprofileoutputt (byTime=true) commands.
   nr.c (IZ)V:
     name: executeCommandHigh
     arguments:
@@ -8315,6 +8481,11 @@ methods:
       1: id
     provenance: nxt:libs/constants/ModeWhere
     doc: Creates a ModeWhere server environment descriptor.
+  sr.b (I)I:
+    name: benchmarkCpu
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Measures milliseconds required to rasterize 10,000 flat triangles in SafeMode for the profilecpu command.
   st.a (II)[B:
     name: readGroup
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -8453,6 +8624,14 @@ methods:
     name: get
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Index
     doc: Looks up an integer key (name hash) in the open-addressing table, returning its ordinal or -1.
+  ue.a (Ljava/lang/String;ZI)V:
+    name: executeCommand
+    move_to: ClientConsole
+    arguments:
+      0: command
+      1: fromShortcut
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Dispatches built-in client console commands or forwards unrecognized commands via ClientProt.CLIENT_CHEAT.
   uk.a (IBI)Lhp;:
     name: findAdd
     move_to: DelayedStateChange
@@ -8585,11 +8764,23 @@ methods:
       3: localZ
     provenance: nxt:protocol/ClientProt
     doc: Emits MOVE_GAMECLICK or MOVE_MINIMAPCLICK and schedules a client-predicted minimap flag update.
+  vi.b (Z)Z:
+    name: isAllowed
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Returns whether developer console access is allowed (non-LIVE ModeWhere or LoginManager.playerRights >= 2).
   vi.g (I)V:
     name: clearAll
     move_to: DelayedStateChange
     provenance: nxt:jag::DelayedStateChange::ChangeMainState
     doc: Clears changesByKey, clientQueue, and serverQueue during game-state resets.
+  vj.a (Let;II)I:
+    name: runPerformanceTest
+    move_to: ClientConsole
+    arguments:
+      0: signLink
+    provenance: 592:crossref/dev-console
+    doc: Stripped release stub returning -1 for the performancetest console command.
   vk.f (I)V:
     name: processLogin
     move_to: LoginManager
@@ -8615,6 +8806,11 @@ methods:
     name: readSync
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Synchronously reads a group from pending writes or directly from Js5LocalCache.
+  vl.c (I)Z:
+    name: isOpen
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Returns whether the developer console overlay is currently open.
   vn.a (B)I:
     name: getPrefetchQueueSize
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
@@ -8709,6 +8905,18 @@ methods:
     name: detach
     provenance: nxt:jag::game::Keyboard
     doc: Unregisters AWT listeners from targetComponent and clears pressedKeys and queues.
+  vt.a (Lya;I)V:
+    name: draw
+    move_to: ClientConsole
+    arguments:
+      0: toolkit
+    provenance: nxt:jag::RS2ClientConsole::MainDraw
+    doc: Renders the 350px translucent console backdrop, scrollbar, backspace-delimited columns, prompt, and blinking caret.
+  vt.b (I)V:
+    name: close
+    move_to: ClientConsole
+    provenance: nxt:jag::RS2ClientConsole::ToggleConsole
+    doc: Closes the developer console overlay, releases the clipboard handle, and marks dirty rects for redraw.
   wa.a (I)V:
     name: processGameTick
     provenance: nxt:jag::MainLogicManager::ChangeMainState
@@ -8779,6 +8987,13 @@ methods:
       1: capacity
     provenance: nxt:jag::game::LocTypeList
     doc: Reallocates the LocType definition LRU cache with a new capacity.
+  wg.a (ILjava/lang/String;)V:
+    name: print
+    move_to: ClientConsole
+    arguments:
+      1: text
+    provenance: nxt:jag::RS2ClientConsole
+    doc: Splits text on newlines and inserts lines at index 0 of the 500-entry console ring buffer.
   wh.a (III)V:
     name: setMapFlag
     move_to: DelayedStateChange
@@ -9044,6 +9259,11 @@ methods:
     name: disableBloom
     provenance: 592:crossref/toolkit-api
     doc: Disables HDR bloom post-processing.
+  ya.b (I)V:
+    name: recallHistory
+    move_to: ClientConsole
+    provenance: 592:crossref/dev-console
+    doc: Populates inputBuffer with the Nth previously submitted --> command matching historyIndex.
   ya.b (Ljava/awt/Canvas;)V:
     name: setCanvas
     provenance: 592:crossref/toolkit-api

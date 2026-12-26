@@ -225,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(542, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(543, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -287,6 +287,24 @@ public final class CorpusPipelineIntegrationTest {
         assertTrue(routeFindingSource.contains("static final int findRoute("));
         assertTrue(routeFindingSource.contains("static final boolean routeFindSize1("));
         assertTrue(routeFindingSource.contains("static final boolean predictLocalRoute("));
+
+        String clientConsoleSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ClientConsole.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(clientConsoleSource.contains("static boolean consoleOpen = false;"));
+        assertTrue(clientConsoleSource.contains("static boolean displayFps = false;"));
+        assertTrue(clientConsoleSource.contains("static final boolean isAllowed()"));
+        assertTrue(clientConsoleSource.contains("static final void draw(ya toolkit)"));
+        assertTrue(clientConsoleSource.contains("static final void print(String text)"));
+        assertTrue(clientConsoleSource
+                .contains("static final void executeCommand(String command, boolean fromShortcut"));
+        assertTrue(clientConsoleSource.contains(
+                "static final void sendTeleport(int plane, int localZMask, int worldZ, int worldX)"));
+
+        String componentSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/Component.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(componentSource.contains("int serverTriggers;"));
 
         String huffmanSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/Huffman.java"), StandardCharsets.UTF_8);
