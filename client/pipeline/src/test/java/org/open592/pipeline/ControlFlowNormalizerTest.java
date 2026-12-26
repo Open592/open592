@@ -330,6 +330,61 @@ public final class ControlFlowNormalizerTest {
         assertCompiles(tempDir, "DeMorganSample.java", output);
     }
 
+    /**
+     * Normalizes inverted boolean ternaries (preserving NaN semantics for floating-point
+     * comparisons), reversed {@code for}-loop bounds, dead pure boolean {@code if/else} branches,
+     * and duplicated constant-boolean ternary returns.
+     *
+     * @param tempDir temporary compilation directory
+     * @throws Exception if file I/O or compilation fails
+     */
+    @Test
+    public void normalizesTernariesLoopBoundsDeadBoolBranchesAndConstantReturns(
+            @TempDir Path tempDir) throws Exception {
+        String source = """
+                final class ReadabilityCleanupSample {
+                    static float scale(float v, boolean fast) {
+                        int limit = 4;
+                        for (int i = 0; limit > i; i++) {
+                            v += 1.0F;
+                        }
+                        if (v > 0.0F) {
+                            boolean unusedA = true;
+                        } else {
+                            boolean unusedB = false;
+                        }
+                        float factor = !(v > 0.0F) ? 2.0F : 3.0F;
+                        return !fast ? factor : factor * 2.0F;
+                    }
+
+                    static String checkOpaque(int[] pixels) {
+                        boolean hasAlpha = false;
+                        for (int i = 0; i < pixels.length; i++) {
+                            int alpha = pixels[i] >>> 24;
+                            if (alpha != 0 && alpha != 255) {
+                                hasAlpha = true;
+                                return hasAlpha ? "alpha" : "opaque";
+                            }
+                        }
+                        return hasAlpha ? "alpha" : "opaque";
+                    }
+                }
+                """;
+
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource(source, null);
+
+        assertTrue(output.contains("i < limit"), () -> output);
+        assertFalse(output.contains("unusedA"), () -> output);
+        assertFalse(output.contains("unusedB"), () -> output);
+        assertTrue(output.contains("v > 0.0F ? 3.0F : 2.0F"), () -> output);
+        assertTrue(output.contains("fast ? factor * 2.0F : factor"), () -> output);
+        assertFalse(output.contains("hasAlpha"), () -> output);
+        assertTrue(output.contains("return \"alpha\";"), () -> output);
+        assertTrue(output.contains("return \"opaque\";"), () -> output);
+        assertCompiles(tempDir, "ReadabilityCleanupSample.java", output);
+    }
+
     private static void assertCompiles(Path tempDir, String fileName, String source)
             throws Exception {
         Path srcDir = Files.createDirectories(tempDir.resolve("src"));

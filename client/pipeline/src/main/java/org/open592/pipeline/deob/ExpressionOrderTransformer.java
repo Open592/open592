@@ -10,6 +10,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
@@ -23,6 +24,7 @@ import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.open592.pipeline.mapping.ParameterRewriter;
 import org.open592.pipeline.model.BytecodeModel;
 import org.open592.pipeline.model.ClassEntry;
 import org.open592.pipeline.model.Library;
@@ -82,6 +84,7 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         List<String> modified = new ArrayList<>();
 
         for (Library library : model.libraries()) {
+            totalSites += ParameterRewriter.collapsePureSpillSwaps(library, modified);
             for (ClassEntry entry : library.entries()) {
                 visited++;
                 ClassNode classNode = entry.classNode();
@@ -90,12 +93,14 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
                     if (!DeobInsnUtils.hasCode(method)) {
                         continue;
                     }
-                    classHits += normalizeMethod(method);
+                    classHits += normalizeMethod(classNode.name, method);
                 }
                 classHits += normalizeMemberOrder(classNode);
                 if (classHits > 0) {
                     totalSites += classHits;
-                    modified.add(entry.qualifiedId());
+                    if (!modified.contains(entry.qualifiedId())) {
+                        modified.add(entry.qualifiedId());
+                    }
                 }
             }
         }
@@ -103,14 +108,16 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         return new TransformResult(ID, visited, modified.size(), totalSites, modified);
     }
 
-    private static int normalizeMethod(MethodNode method) {
+    private static int normalizeMethod(String ownerName, MethodNode method) {
         RedundantGotoTransformer.removeUnreferencedLabels(method);
         int total = 0;
         for (int pass = 0; pass < MAX_METHOD_PASSES; pass++) {
             int passHits = 0;
             passHits += normalizeCommutativeConstLhs(method);
             passHits += normalizeNegationAndNegativeConsts(method);
-            passHits += normalizeNegatedLhsAddition(method);
+            passHits += normalizeNegatedMulInAddSub(method);
+            passHits += normalizeNestedNegatedAddSub(method);
+            passHits += normalizeNegatedLhsAddition(ownerName, method);
             passHits += normalizeComparisons(method);
             passHits += normalizeInvertedTernaries(method);
             total += passHits;
@@ -119,6 +126,198 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             }
         }
         return total;
+    }
+
+    private static int normalizeNegatedMulInAddSub(MethodNode method) {
+        int hits = 0;
+        List<AbstractInsnNode> snapshot = snapshot(method);
+        for (AbstractInsnNode insn : snapshot) {
+            if (!DeobInsnUtils.isAttached(method, insn)) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            if (op == Opcodes.IMUL || op == Opcodes.LMUL || op == Opcodes.FMUL
+                    || op == Opcodes.DMUL) {
+                int negOp = negOpcodeForMul(op);
+                AbstractInsnNode prev = DeobInsnUtils.previousReal(insn);
+                if (prev != null && prev.getOpcode() == negOp
+                        && !DeobInsnUtils.hasLabelBetween(prev, insn)) {
+                    List<AbstractInsnNode> rhsInner = sliceSingleValueBackwards(prev.getPrevious());
+                    if (rhsInner != null && !rhsInner.isEmpty()) {
+                        AbstractInsnNode lhsNeg = DeobInsnUtils.previousReal(rhsInner.get(0));
+                        if (lhsNeg != null && lhsNeg.getOpcode() == negOp
+                                && !DeobInsnUtils.hasLabelBetween(lhsNeg, insn)) {
+                            method.instructions.remove(lhsNeg);
+                            method.instructions.remove(prev);
+                            hits++;
+                        }
+                    }
+                }
+                continue;
+            }
+            int mulOp = mulOpcodeForAddSub(op);
+            if (mulOp < 0) {
+                continue;
+            }
+            AbstractInsnNode mul = DeobInsnUtils.previousReal(insn);
+            if (mul == null || mul.getOpcode() != mulOp
+                    || DeobInsnUtils.hasLabelBetween(mul, insn)) {
+                continue;
+            }
+            int negOp = negOpcodeFor(op);
+            AbstractInsnNode prevMul = DeobInsnUtils.previousReal(mul);
+            if (prevMul != null && prevMul.getOpcode() == negOp
+                    && !DeobInsnUtils.hasLabelBetween(prevMul, insn)) {
+                method.instructions.remove(prevMul);
+                method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+                hits++;
+                continue;
+            }
+            List<AbstractInsnNode> mulRhs = sliceSingleValueBackwards(mul.getPrevious());
+            if (mulRhs != null && !mulRhs.isEmpty()) {
+                AbstractInsnNode beforeRhs = DeobInsnUtils.previousReal(mulRhs.get(0));
+                if (beforeRhs != null && beforeRhs.getOpcode() == negOp
+                        && !DeobInsnUtils.hasLabelBetween(beforeRhs, insn)) {
+                    method.instructions.remove(beforeRhs);
+                    method.instructions.set(insn, new InsnNode(flipAddSubOpcode(op)));
+                    hits++;
+                }
+            }
+        }
+        return hits;
+    }
+
+    private static int normalizeNestedNegatedAddSub(MethodNode method) {
+        int hits = 0;
+        List<AbstractInsnNode> snapshot = snapshot(method);
+        for (AbstractInsnNode insn : snapshot) {
+            if (!DeobInsnUtils.isAttached(method, insn)) {
+                continue;
+            }
+            int outerOp = insn.getOpcode();
+            boolean isInt = outerOp == Opcodes.IADD || outerOp == Opcodes.ISUB;
+            boolean isLong = outerOp == Opcodes.LADD || outerOp == Opcodes.LSUB;
+            if (!isInt && !isLong) {
+                continue;
+            }
+            int addOp = isInt ? Opcodes.IADD : Opcodes.LADD;
+            int subOp = isInt ? Opcodes.ISUB : Opcodes.LSUB;
+            int negOp = isInt ? Opcodes.INEG : Opcodes.LNEG;
+
+            AbstractInsnNode innerOpNode = DeobInsnUtils.previousReal(insn);
+            if (innerOpNode == null || DeobInsnUtils.hasLabelBetween(innerOpNode, insn)) {
+                continue;
+            }
+            int innerOp = innerOpNode.getOpcode();
+            if (innerOp != addOp && innerOp != subOp) {
+                continue;
+            }
+            List<AbstractInsnNode> innerRhs = sliceSingleValueBackwards(innerOpNode.getPrevious());
+            if (innerRhs == null || innerRhs.isEmpty()
+                    || DeobInsnUtils.hasLabelBetween(innerRhs.get(0), insn)) {
+                continue;
+            }
+            AbstractInsnNode innerLhsEnd = DeobInsnUtils.previousReal(innerRhs.get(0));
+            if (innerLhsEnd == null || DeobInsnUtils.hasLabelBetween(innerLhsEnd, insn)) {
+                continue;
+            }
+
+            int finalOp = outerOp == innerOp ? addOp : subOp;
+            if (innerLhsEnd.getOpcode() == negOp) {
+                int midOp = outerOp == subOp ? addOp : subOp;
+                method.instructions.set(innerLhsEnd, new InsnNode(midOp));
+                method.instructions.remove(innerOpNode);
+                method.instructions.set(insn, new InsnNode(finalOp));
+                hits++;
+                continue;
+            }
+            if (isInt) {
+                OptionalInt valOpt = DeobInsnUtils.intConstantValue(innerLhsEnd);
+                if (valOpt.isPresent() && valOpt.getAsInt() < 0
+                        && valOpt.getAsInt() != Integer.MIN_VALUE) {
+                    int midOp = outerOp == subOp ? addOp : subOp;
+                    AbstractInsnNode posConst = DeobInsnUtils.pushIntInsn(-valOpt.getAsInt());
+                    method.instructions.set(innerLhsEnd, posConst);
+                    method.instructions.insert(posConst, new InsnNode(midOp));
+                    method.instructions.remove(innerOpNode);
+                    method.instructions.set(insn, new InsnNode(finalOp));
+                    hits++;
+                    continue;
+                }
+            } else {
+                OptionalLong valOpt = DeobInsnUtils.longConstantValue(innerLhsEnd);
+                if (valOpt.isPresent() && valOpt.getAsLong() < 0L
+                        && valOpt.getAsLong() != Long.MIN_VALUE) {
+                    int midOp = outerOp == subOp ? addOp : subOp;
+                    AbstractInsnNode posConst = DeobInsnUtils.pushLongInsn(-valOpt.getAsLong());
+                    method.instructions.set(innerLhsEnd, posConst);
+                    method.instructions.insert(posConst, new InsnNode(midOp));
+                    method.instructions.remove(innerOpNode);
+                    method.instructions.set(insn, new InsnNode(finalOp));
+                    hits++;
+                    continue;
+                }
+            }
+            if ((innerLhsEnd.getOpcode() == addOp || innerLhsEnd.getOpcode() == subOp)
+                    && startsWithNegatedAddSubLeaf(innerLhsEnd, addOp, subOp, negOp, isInt)) {
+                method.instructions.insert(innerLhsEnd, new InsnNode(outerOp));
+                method.instructions.remove(innerOpNode);
+                method.instructions.set(insn, new InsnNode(finalOp));
+                hits++;
+            }
+        }
+        return hits;
+    }
+
+    private static boolean startsWithNegatedAddSubLeaf(AbstractInsnNode node, int addOp, int subOp,
+            int negOp, boolean isInt) {
+        AbstractInsnNode cursor = node;
+        for (int depth = 0; depth < 8 && cursor != null; depth++) {
+            int op = cursor.getOpcode();
+            if (op == negOp) {
+                return true;
+            }
+            if (isInt) {
+                OptionalInt val = DeobInsnUtils.intConstantValue(cursor);
+                if (val.isPresent()) {
+                    return val.getAsInt() < 0 && val.getAsInt() != Integer.MIN_VALUE;
+                }
+            } else {
+                OptionalLong val = DeobInsnUtils.longConstantValue(cursor);
+                if (val.isPresent()) {
+                    return val.getAsLong() < 0L && val.getAsLong() != Long.MIN_VALUE;
+                }
+            }
+            if (op != addOp && op != subOp) {
+                return false;
+            }
+            List<AbstractInsnNode> rhs = sliceSingleValueBackwards(cursor.getPrevious());
+            if (rhs == null || rhs.isEmpty() || DeobInsnUtils.hasLabelBetween(rhs.get(0), cursor)) {
+                return false;
+            }
+            cursor = DeobInsnUtils.previousReal(rhs.get(0));
+        }
+        return false;
+    }
+
+    private static int negOpcodeForMul(int op) {
+        return switch (op) {
+            case Opcodes.IMUL -> Opcodes.INEG;
+            case Opcodes.LMUL -> Opcodes.LNEG;
+            case Opcodes.FMUL -> Opcodes.FNEG;
+            case Opcodes.DMUL -> Opcodes.DNEG;
+            default -> -1;
+        };
+    }
+
+    private static int mulOpcodeForAddSub(int op) {
+        return switch (op) {
+            case Opcodes.IADD, Opcodes.ISUB -> Opcodes.IMUL;
+            case Opcodes.LADD, Opcodes.LSUB -> Opcodes.LMUL;
+            case Opcodes.FADD, Opcodes.FSUB -> Opcodes.FMUL;
+            case Opcodes.DADD, Opcodes.DSUB -> Opcodes.DMUL;
+            default -> -1;
+        };
     }
 
     private static int normalizeNegationAndNegativeConsts(MethodNode method) {
@@ -192,7 +391,7 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         return hits;
     }
 
-    private static int normalizeNegatedLhsAddition(MethodNode method) {
+    private static int normalizeNegatedLhsAddition(String ownerName, MethodNode method) {
         int hits = 0;
         boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
         List<AbstractInsnNode> snapshot = snapshot(method);
@@ -228,8 +427,8 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
                 continue;
             }
             boolean rhsStrictlyPure = isStrictlyPureSlice(rhs);
-            boolean lhsNonThrowingAndRhsReadOnly = isNonThrowingReadOnlySlice(lhsInner, isStatic)
-                    && isPureReadOnlySlice(rhs);
+            boolean lhsNonThrowingAndRhsReadOnly = isNonThrowingReadOnlySlice(ownerName, lhsInner,
+                    isStatic) && isPureReadOnlySlice(rhs);
             if (!rhsStrictlyPure && !lhsNonThrowingAndRhsReadOnly) {
                 continue;
             }
@@ -506,8 +705,8 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
         return true;
     }
 
-    private static boolean isNonThrowingReadOnlySlice(List<AbstractInsnNode> slice,
-            boolean isStatic) {
+    private static boolean isNonThrowingReadOnlySlice(String ownerName,
+            List<AbstractInsnNode> slice, boolean isStatic) {
         for (int i = 0; i < slice.size(); i++) {
             AbstractInsnNode insn = slice.get(i);
             if (isStrictlyPureInsn(insn.getOpcode())) {
@@ -516,6 +715,10 @@ public final class ExpressionOrderTransformer implements BytecodeTransformer {
             if (!isStatic && insn.getOpcode() == Opcodes.GETFIELD && i > 0
                     && slice.get(i - 1) instanceof VarInsnNode load
                     && load.getOpcode() == Opcodes.ALOAD && load.var == 0) {
+                continue;
+            }
+            if (insn.getOpcode() == Opcodes.GETSTATIC && insn instanceof FieldInsnNode fi
+                    && ownerName.equals(fi.owner)) {
                 continue;
             }
             if ((insn.getOpcode() == Opcodes.IDIV || insn.getOpcode() == Opcodes.IREM) && i > 0) {

@@ -1374,6 +1374,213 @@ public final class ZkmDeobfuscationTest {
         assertEquals(0, loaded.getMethod("boolToBit", boolean.class).invoke(null, false));
     }
 
+    /**
+     * Verifies flow-sensitive backward liveness in {@link DummyParameterTransformer} removes dead
+     * {@code IDIV}/{@code IREM} dummy traps that reuse an earlier-read local slot and drops the
+     * now-unused dummy parameter, while preserving stores whose local slot remains live afterward.
+     *
+     * @throws Exception if bytecode loading or invocation fails
+     */
+    @Test
+    public void eliminatesDeadDivTrapOnReusedSlotUsingBackwardLiveness() throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "LivenessTrapSample", null,
+                "java/lang/Object", null);
+
+        MethodVisitor entry = cw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+        entry.visitCode();
+        entry.visitIntInsn(Opcodes.BIPUSH, 112);
+        entry.visitIntInsn(Opcodes.BIPUSH, 5);
+        entry.visitMethodInsn(Opcodes.INVOKESTATIC, "LivenessTrapSample", "compute", "(BI)I",
+                false);
+        entry.visitInsn(Opcodes.POP);
+        entry.visitInsn(Opcodes.RETURN);
+        entry.visitMaxs(0, 0);
+        entry.visitEnd();
+
+        MethodVisitor compute = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "compute",
+                "(BI)I", null, null);
+        compute.visitCode();
+        compute.visitVarInsn(Opcodes.ILOAD, 1);
+        compute.visitInsn(Opcodes.ICONST_2);
+        compute.visitInsn(Opcodes.IMUL);
+        compute.visitVarInsn(Opcodes.ISTORE, 2);
+        compute.visitVarInsn(Opcodes.ILOAD, 2);
+        compute.visitInsn(Opcodes.ICONST_1);
+        compute.visitInsn(Opcodes.IADD);
+        compute.visitVarInsn(Opcodes.ISTORE, 3);
+        compute.visitIntInsn(Opcodes.BIPUSH, 78);
+        compute.visitIntInsn(Opcodes.BIPUSH, 62);
+        compute.visitVarInsn(Opcodes.ILOAD, 0);
+        compute.visitInsn(Opcodes.ISUB);
+        compute.visitIntInsn(Opcodes.BIPUSH, 44);
+        compute.visitInsn(Opcodes.IDIV);
+        compute.visitInsn(Opcodes.IDIV);
+        compute.visitVarInsn(Opcodes.ISTORE, 2);
+        compute.visitVarInsn(Opcodes.ILOAD, 3);
+        compute.visitInsn(Opcodes.IRETURN);
+        compute.visitMaxs(0, 0);
+        compute.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformPipeline pipeline = new TransformPipeline(List.of(new DummyParameterTransformer()),
+                new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        ClassEntry classEntry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("LivenessTrapSample");
+        Class<?> loaded = loadSingleClass("LivenessTrapSample",
+                classEntry.toBytecode(model.classPath()));
+        assertEquals(11, loaded.getMethod("compute", int.class).invoke(null, 5));
+    }
+
+    /**
+     * Verifies {@link ExpressionOrderTransformer} flattens nested ZKM negated-subtraction chains
+     * ({@code a - (-b - c)}, {@code a - ((-238 - c) + 10)}), simplifies negated products inside
+     * additions ({@code a + (-b * c)}, {@code (-a) * (-b)}), flips same-class {@code GETSTATIC}
+     * negated additions, and collapses pure scratch-local call-site spills.
+     *
+     * @param tempDir temporary decompilation directory
+     * @throws Exception if decompilation or reflection invocation fails
+     */
+    @Test
+    public void normalizesNestedNegatedAddSubNegatedMulAndSpillSwaps(@TempDir Path tempDir)
+            throws Exception {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "NestedExprSample", null,
+                "java/lang/Object", null);
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "baseX", "I", null, 10).visitEnd();
+        cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "limitX", "I", null, 42).visitEnd();
+
+        MethodVisitor hi = cw.visitMethod(Opcodes.ACC_STATIC, "hi", "(I)I", null, null);
+        hi.visitCode();
+        hi.visitVarInsn(Opcodes.ILOAD, 0);
+        hi.visitIntInsn(Opcodes.BIPUSH, 8);
+        hi.visitInsn(Opcodes.IUSHR);
+        hi.visitInsn(Opcodes.IRETURN);
+        hi.visitMaxs(0, 0);
+        hi.visitEnd();
+
+        MethodVisitor lo = cw.visitMethod(Opcodes.ACC_STATIC, "lo", "(I)I", null, null);
+        lo.visitCode();
+        lo.visitVarInsn(Opcodes.ILOAD, 0);
+        lo.visitIntInsn(Opcodes.SIPUSH, 255);
+        lo.visitInsn(Opcodes.IAND);
+        lo.visitInsn(Opcodes.IRETURN);
+        lo.visitMaxs(0, 0);
+        lo.visitEnd();
+
+        MethodVisitor combine = cw.visitMethod(Opcodes.ACC_STATIC, "combine", "(II)I", null, null);
+        combine.visitCode();
+        combine.visitVarInsn(Opcodes.ILOAD, 0);
+        combine.visitIntInsn(Opcodes.BIPUSH, 10);
+        combine.visitInsn(Opcodes.IMUL);
+        combine.visitVarInsn(Opcodes.ILOAD, 1);
+        combine.visitInsn(Opcodes.IADD);
+        combine.visitInsn(Opcodes.IRETURN);
+        combine.visitMaxs(0, 0);
+        combine.visitEnd();
+
+        MethodVisitor nestedSub = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "nestedSub", "(III)I", null, null);
+        nestedSub.visitCode();
+        nestedSub.visitVarInsn(Opcodes.ILOAD, 0);
+        nestedSub.visitVarInsn(Opcodes.ILOAD, 1);
+        nestedSub.visitInsn(Opcodes.INEG);
+        nestedSub.visitVarInsn(Opcodes.ILOAD, 2);
+        nestedSub.visitInsn(Opcodes.ISUB);
+        nestedSub.visitInsn(Opcodes.ISUB);
+        nestedSub.visitInsn(Opcodes.IRETURN);
+        nestedSub.visitMaxs(0, 0);
+        nestedSub.visitEnd();
+
+        MethodVisitor constChain = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "constChain", "(II)I", null, null);
+        constChain.visitCode();
+        constChain.visitVarInsn(Opcodes.ILOAD, 0);
+        constChain.visitIntInsn(Opcodes.SIPUSH, -238);
+        constChain.visitVarInsn(Opcodes.ILOAD, 1);
+        constChain.visitInsn(Opcodes.ISUB);
+        constChain.visitIntInsn(Opcodes.BIPUSH, 10);
+        constChain.visitInsn(Opcodes.IADD);
+        constChain.visitInsn(Opcodes.ISUB);
+        constChain.visitInsn(Opcodes.IRETURN);
+        constChain.visitMaxs(0, 0);
+        constChain.visitEnd();
+
+        MethodVisitor negMul = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "negMul",
+                "(III)I", null, null);
+        negMul.visitCode();
+        negMul.visitVarInsn(Opcodes.ILOAD, 0);
+        negMul.visitVarInsn(Opcodes.ILOAD, 1);
+        negMul.visitInsn(Opcodes.INEG);
+        negMul.visitVarInsn(Opcodes.ILOAD, 2);
+        negMul.visitInsn(Opcodes.IMUL);
+        negMul.visitInsn(Opcodes.IADD);
+        negMul.visitInsn(Opcodes.IRETURN);
+        negMul.visitMaxs(0, 0);
+        negMul.visitEnd();
+
+        MethodVisitor staticDiff = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "staticDiff", "()I", null, null);
+        staticDiff.visitCode();
+        staticDiff.visitFieldInsn(Opcodes.GETSTATIC, "NestedExprSample", "baseX", "I");
+        staticDiff.visitInsn(Opcodes.INEG);
+        staticDiff.visitFieldInsn(Opcodes.GETSTATIC, "NestedExprSample", "limitX", "I");
+        staticDiff.visitInsn(Opcodes.IADD);
+        staticDiff.visitInsn(Opcodes.IRETURN);
+        staticDiff.visitMaxs(0, 0);
+        staticDiff.visitEnd();
+
+        MethodVisitor spilledCall = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "spilledCall", "(I)I", null, null);
+        spilledCall.visitCode();
+        spilledCall.visitVarInsn(Opcodes.ILOAD, 0);
+        spilledCall.visitMethodInsn(Opcodes.INVOKESTATIC, "NestedExprSample", "lo", "(I)I", false);
+        spilledCall.visitVarInsn(Opcodes.ILOAD, 0);
+        spilledCall.visitMethodInsn(Opcodes.INVOKESTATIC, "NestedExprSample", "hi", "(I)I", false);
+        spilledCall.visitVarInsn(Opcodes.ISTORE, 2);
+        spilledCall.visitVarInsn(Opcodes.ISTORE, 1);
+        spilledCall.visitVarInsn(Opcodes.ILOAD, 2);
+        spilledCall.visitVarInsn(Opcodes.ILOAD, 1);
+        spilledCall.visitMethodInsn(Opcodes.INVOKESTATIC, "NestedExprSample", "combine", "(II)I",
+                false);
+        spilledCall.visitInsn(Opcodes.IRETURN);
+        spilledCall.visitMaxs(0, 0);
+        spilledCall.visitEnd();
+        cw.visitEnd();
+
+        BytecodeModel model = modelOf(cw.toByteArray());
+        TransformPipeline pipeline = new TransformPipeline(
+                List.of(new ExpressionOrderTransformer()), new NativeAbiGuard());
+        pipeline.run(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+
+        Path srcDir = tempDir.resolve("src");
+        new VineflowerDecompiler(null).decompile(model, BytecodeModel.LIB_CLIENT, srcDir,
+                DecompileOptions.defaults());
+        String src = java.nio.file.Files.readString(srcDir.resolve("NestedExprSample.java"));
+        assertTrue(src.contains("var0 + var1 + var2"), () -> src);
+        assertTrue(src.contains("var0 + 238 + var1 - 10"), () -> src);
+        assertTrue(src.contains("var0 - var1 * var2"), () -> src);
+        assertTrue(src.contains("limitX - baseX"), () -> src);
+        assertTrue(src.contains("combine(hi(var0), lo(var0))"), () -> src);
+
+        ClassEntry classEntry = model.requireLibrary(BytecodeModel.LIB_CLIENT)
+                .require("NestedExprSample");
+        Class<?> loaded = loadSingleClass("NestedExprSample",
+                classEntry.toBytecode(model.classPath()));
+        assertEquals(35, loaded.getMethod("nestedSub", int.class, int.class, int.class).invoke(null,
+                5, 10, 20));
+        assertEquals(243, loaded.getMethod("constChain", int.class, int.class).invoke(null, 10, 5));
+        assertEquals(-7,
+                loaded.getMethod("negMul", int.class, int.class, int.class).invoke(null, 5, 3, 4));
+        assertEquals(32, loaded.getMethod("staticDiff").invoke(null));
+        assertEquals(25, loaded.getMethod("spilledCall", int.class).invoke(null, 0x0205));
+    }
+
     private static void emitLongBinaryComplementMethod(ClassWriter cw, String name, int jumpOp) {
         MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "(JJ)Z",
                 null, null);

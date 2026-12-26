@@ -3,6 +3,7 @@ package org.open592.pipeline.deob;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -210,15 +211,46 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
 
         final AbstractInsnNode[] insns;
         final List<BasicBlock> blocks;
+        final int[] insnToBlock;
         final Map<LabelNode, Integer> labelToBlock;
-        final Set<Integer> everReadLocals;
+        final List<List<Integer>> excSuccs;
+        final BitSet[] liveIn;
+        final BitSet[] liveOut;
 
-        private MethodCfg(AbstractInsnNode[] insns, List<BasicBlock> blocks,
-                Map<LabelNode, Integer> labelToBlock, Set<Integer> everReadLocals) {
+        private MethodCfg(AbstractInsnNode[] insns, List<BasicBlock> blocks, int[] insnToBlock,
+                Map<LabelNode, Integer> labelToBlock, List<List<Integer>> excSuccs, BitSet[] liveIn,
+                BitSet[] liveOut) {
             this.insns = insns;
             this.blocks = blocks;
+            this.insnToBlock = insnToBlock;
             this.labelToBlock = labelToBlock;
-            this.everReadLocals = everReadLocals;
+            this.excSuccs = excSuccs;
+            this.liveIn = liveIn;
+            this.liveOut = liveOut;
+        }
+
+        int nextRealIndex(int idx) {
+            for (int i = idx + 1; i < this.insns.length; i++) {
+                if (!DeobInsnUtils.isMetadata(this.insns[i])) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        boolean isLocalLiveAfter(int insnIdx, int localSlot) {
+            if (insnIdx < 0 || insnIdx >= this.insns.length || localSlot < 0) {
+                return true;
+            }
+            int blockId = this.insnToBlock[insnIdx];
+            BasicBlock block = this.blocks.get(blockId);
+            BitSet excLive = new BitSet();
+            for (int handlerBlock : this.excSuccs.get(blockId)) {
+                excLive.or(this.liveIn[handlerBlock]);
+            }
+            BitSet liveAfter = computeLivenessBackwards(this.insns, insnIdx + 1,
+                    block.endInsnExclusive(), this.liveOut[blockId], excLive);
+            return liveAfter.get(localSlot);
         }
     }
 
@@ -611,13 +643,14 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
             if (!isAttached(method, divInsn)) {
                 continue;
             }
-            AbstractInsnNode sink = DeobInsnUtils.nextReal(divInsn);
+            int sinkIdx = cfg.nextRealIndex(divIdx);
+            AbstractInsnNode sink = sinkIdx >= 0 ? cfg.insns[sinkIdx] : null;
             if (sink == null || !isAttached(method, sink)) {
                 continue;
             }
             boolean validSink = sink.getOpcode() == Opcodes.POP
                     || (sink instanceof VarInsnNode store && store.getOpcode() == Opcodes.ISTORE
-                            && !cfg.everReadLocals.contains(store.var));
+                            && !cfg.isLocalLiveAfter(sinkIdx, store.var));
             if (!validSink || DeobInsnUtils.hasLabelBetween(divInsn, sink)) {
                 continue;
             }
@@ -1148,20 +1181,137 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
             labelToBlock.put(entry.getKey(), insnToBlock[entry.getValue()]);
         }
 
-        Set<Integer> everReadLocals = new HashSet<>();
-        for (AbstractInsnNode insn : insns) {
-            if (insn instanceof VarInsnNode v) {
-                int op = v.getOpcode();
-                if (op == Opcodes.ILOAD || op == Opcodes.LLOAD || op == Opcodes.FLOAD
-                        || op == Opcodes.DLOAD || op == Opcodes.ALOAD) {
-                    everReadLocals.add(v.var);
+        int blockCount = blocks.size();
+        List<List<Integer>> normalSuccs = new ArrayList<>(blockCount);
+        List<List<Integer>> excSuccs = new ArrayList<>(blockCount);
+        for (int b = 0; b < blockCount; b++) {
+            normalSuccs.add(new ArrayList<>(2));
+            excSuccs.add(new ArrayList<>(1));
+        }
+
+        for (int b = 0; b < blockCount; b++) {
+            BasicBlock block = blocks.get(b);
+            List<Integer> succs = normalSuccs.get(b);
+            AbstractInsnNode lastReal = null;
+            for (int i = block.endInsnExclusive() - 1; i >= block.startInsn(); i--) {
+                if (!DeobInsnUtils.isMetadata(insns[i])) {
+                    lastReal = insns[i];
+                    break;
                 }
-            } else if (insn instanceof IincInsnNode ii) {
-                everReadLocals.add(ii.var);
+            }
+            if (lastReal == null) {
+                if (b + 1 < blockCount) {
+                    succs.add(b + 1);
+                }
+            } else if (lastReal instanceof JumpInsnNode jump) {
+                Integer target = labelToBlock.get(jump.label);
+                if (target != null) {
+                    succs.add(target);
+                }
+                if (jump.getOpcode() != Opcodes.GOTO && b + 1 < blockCount) {
+                    succs.add(b + 1);
+                }
+            } else if (lastReal instanceof TableSwitchInsnNode ts) {
+                addLabelBlock(labelToBlock, ts.dflt, succs);
+                for (LabelNode label : ts.labels) {
+                    addLabelBlock(labelToBlock, label, succs);
+                }
+            } else if (lastReal instanceof LookupSwitchInsnNode ls) {
+                addLabelBlock(labelToBlock, ls.dflt, succs);
+                for (LabelNode label : ls.labels) {
+                    addLabelBlock(labelToBlock, label, succs);
+                }
+            } else if (!DeobInsnUtils.isUnconditionalTerminator(lastReal.getOpcode())
+                    && b + 1 < blockCount) {
+                succs.add(b + 1);
+            }
+
+            for (TryCatchBlockNode tc : method.tryCatchBlocks) {
+                Integer startIdx = labelToInsn.get(tc.start);
+                Integer endIdx = labelToInsn.get(tc.end);
+                Integer handlerBlock = labelToBlock.get(tc.handler);
+                if (startIdx != null && endIdx != null && handlerBlock != null
+                        && block.startInsn() >= startIdx && block.startInsn() < endIdx
+                        && !excSuccs.get(b).contains(handlerBlock)) {
+                    excSuccs.get(b).add(handlerBlock);
+                }
             }
         }
 
-        return new MethodCfg(insns, blocks, labelToBlock, everReadLocals);
+        BitSet[] liveIn = new BitSet[blockCount];
+        BitSet[] liveOut = new BitSet[blockCount];
+        for (int b = 0; b < blockCount; b++) {
+            liveIn[b] = new BitSet();
+            liveOut[b] = new BitSet();
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (int b = blockCount - 1; b >= 0; b--) {
+                BasicBlock block = blocks.get(b);
+                BitSet out = new BitSet();
+                for (int succ : normalSuccs.get(b)) {
+                    out.or(liveIn[succ]);
+                }
+                BitSet excLive = new BitSet();
+                for (int handler : excSuccs.get(b)) {
+                    excLive.or(liveIn[handler]);
+                }
+                out.or(excLive);
+                BitSet in = computeLivenessBackwards(insns, block.startInsn(),
+                        block.endInsnExclusive(), out, excLive);
+                if (!out.equals(liveOut[b]) || !in.equals(liveIn[b])) {
+                    liveOut[b] = out;
+                    liveIn[b] = in;
+                    changed = true;
+                }
+            }
+        }
+
+        return new MethodCfg(insns, blocks, insnToBlock, labelToBlock, excSuccs, liveIn, liveOut);
+    }
+
+    private static void addLabelBlock(Map<LabelNode, Integer> labelToBlock, LabelNode label,
+            List<Integer> targetList) {
+        Integer blockId = labelToBlock.get(label);
+        if (blockId != null && !targetList.contains(blockId)) {
+            targetList.add(blockId);
+        }
+    }
+
+    private static BitSet computeLivenessBackwards(AbstractInsnNode[] insns, int startInclusive,
+            int endExclusive, BitSet initialLive, BitSet excLive) {
+        BitSet live = (BitSet) initialLive.clone();
+        boolean hasExc = !excLive.isEmpty();
+        for (int i = endExclusive - 1; i >= startInclusive; i--) {
+            AbstractInsnNode insn = insns[i];
+            int op = insn.getOpcode();
+            if (op < 0) {
+                continue;
+            }
+            if (hasExc) {
+                live.or(excLive);
+            }
+            if (insn instanceof VarInsnNode v) {
+                switch (op) {
+                    case Opcodes.ISTORE, Opcodes.FSTORE, Opcodes.ASTORE -> live.clear(v.var);
+                    case Opcodes.LSTORE, Opcodes.DSTORE -> {
+                        live.clear(v.var);
+                        live.clear(v.var + 1);
+                    }
+                    case Opcodes.ILOAD, Opcodes.FLOAD, Opcodes.ALOAD -> live.set(v.var);
+                    case Opcodes.LLOAD, Opcodes.DLOAD -> {
+                        live.set(v.var);
+                        live.set(v.var + 1);
+                    }
+                    default -> {
+                    }
+                }
+            } else if (insn instanceof IincInsnNode ii) {
+                live.set(ii.var);
+            }
+        }
+        return live;
     }
 
     private static void markLabelLeader(Map<LabelNode, Integer> labelToInsn, LabelNode label,
@@ -1434,11 +1584,12 @@ public final class DummyParameterTransformer implements BytecodeTransformer {
                         StackSlot s2 = popOne(stack);
                         StackSlot s1 = popOne(stack);
                         if (op == Opcodes.IDIV || op == Opcodes.IREM) {
-                            AbstractInsnNode next = DeobInsnUtils.nextReal(insn);
+                            int nextIdx = cfg.nextRealIndex(idx);
+                            AbstractInsnNode next = nextIdx >= 0 ? cfg.insns[nextIdx] : null;
                             boolean unusedResult = next != null && (next.getOpcode() == Opcodes.POP
                                     || (next instanceof VarInsnNode sv
                                             && sv.getOpcode() == Opcodes.ISTORE
-                                            && !cfg.everReadLocals.contains(sv.var)));
+                                            && !cfg.isLocalLiveAfter(nextIdx, sv.var)));
                             if (unusedResult && s2.value().isFiniteNonEmpty()
                                     && !s2.value().containsZero()) {
                                 safeDivRems.add(idx);

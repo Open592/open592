@@ -11,14 +11,19 @@ import com.github.javaparser.ast.body.InitializerDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.VariableDeclarator;
+import com.github.javaparser.ast.expr.ArrayAccessExpr;
+import com.github.javaparser.ast.expr.AssignExpr;
 import com.github.javaparser.ast.expr.BinaryExpr;
+import com.github.javaparser.ast.expr.BooleanLiteralExpr;
 import com.github.javaparser.ast.expr.CharLiteralExpr;
 import com.github.javaparser.ast.expr.ConditionalExpr;
 import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.IntegerLiteralExpr;
+import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
 import com.github.javaparser.ast.expr.UnaryExpr;
 import com.github.javaparser.ast.expr.VariableDeclarationExpr;
@@ -84,6 +89,10 @@ final class ControlFlowNormalizer {
             changes += unwrapInvertedEarlyReturnGuards(scopeRoot, body);
             changes += dropRedundantVoidTailReturns(scopeRoot, body);
             changes += foldSequentialEqualityReturns(scopeRoot, body);
+            changes += normalizeInvertedTernaries(body);
+            changes += normalizeReversedForLoopBounds(body);
+            changes += removeDeadPureBooleanBranches(scopeRoot, body);
+            changes += simplifyConstantReturnTernaries(scopeRoot, body);
             total += changes;
             if (changes == 0) {
                 break;
@@ -95,6 +104,347 @@ final class ControlFlowNormalizer {
             total += inlineSyntheticSwitchCopies(scopeRoot, body);
         }
         return total;
+    }
+
+    private static int normalizeInvertedTernaries(BlockStmt root) {
+        int changes = 0;
+        List<ConditionalExpr> ternaries = root.findAll(ConditionalExpr.class);
+        for (int i = ternaries.size() - 1; i >= 0; i--) {
+            ConditionalExpr ternary = ternaries.get(i);
+            if (!isAttached(ternary, root)) {
+                continue;
+            }
+            Expression cond = unwrapParens(ternary.getCondition());
+            if (!(cond instanceof UnaryExpr unary)
+                    || unary.getOperator() != UnaryExpr.Operator.LOGICAL_COMPLEMENT) {
+                continue;
+            }
+            Expression positive = unwrapParens(unary.getExpression());
+            if (positive instanceof UnaryExpr nested
+                    && nested.getOperator() == UnaryExpr.Operator.LOGICAL_COMPLEMENT) {
+                continue;
+            }
+            Expression newCond = (positive instanceof AssignExpr
+                    || positive instanceof ConditionalExpr)
+                            ? new EnclosedExpr(positive.clone())
+                            : positive.clone();
+            Expression oldThen = ternary.getThenExpr().clone();
+            Expression oldElse = ternary.getElseExpr().clone();
+            ternary.setCondition(newCond);
+            ternary.setThenExpr(oldElse);
+            ternary.setElseExpr(oldThen);
+            changes++;
+        }
+        return changes;
+    }
+
+    private static int normalizeReversedForLoopBounds(BlockStmt root) {
+        int changes = 0;
+        for (ForStmt forStmt : root.findAll(ForStmt.class)) {
+            if (!isAttached(forStmt, root) || forStmt.getCompare().isEmpty()
+                    || forStmt.getInitialization().size() != 1 || forStmt.getUpdate().size() != 1) {
+                continue;
+            }
+            Expression initExpr = forStmt.getInitialization().get(0);
+            if (!(initExpr instanceof VariableDeclarationExpr varDecl)
+                    || varDecl.getVariables().size() != 1) {
+                continue;
+            }
+            String loopVar = varDecl.getVariable(0).getNameAsString();
+            if (!isSimpleStepUpdate(forStmt.getUpdate().get(0), loopVar)) {
+                continue;
+            }
+            Expression compare = unwrapParens(forStmt.getCompare().get());
+            if (!(compare instanceof BinaryExpr binary)) {
+                continue;
+            }
+            BinaryExpr.Operator flipped = flipComparisonOperator(binary.getOperator());
+            if (flipped == null) {
+                continue;
+            }
+            Expression right = unwrapParens(binary.getRight());
+            if (!(right instanceof NameExpr rightName)
+                    || !loopVar.equals(rightName.getNameAsString())) {
+                continue;
+            }
+            Expression left = binary.getLeft();
+            if (containsNameReference(left, loopVar) || !isSideEffectFreeExpr(left)) {
+                continue;
+            }
+            forStmt.setCompare(new BinaryExpr(right.clone(), left.clone(), flipped));
+            changes++;
+        }
+        return changes;
+    }
+
+    private static boolean isSimpleStepUpdate(Expression update, String varName) {
+        Expression unwrapped = unwrapParens(update);
+        if (unwrapped instanceof UnaryExpr unary) {
+            UnaryExpr.Operator op = unary.getOperator();
+            boolean isIncDec = op == UnaryExpr.Operator.PREFIX_INCREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_INCREMENT
+                    || op == UnaryExpr.Operator.PREFIX_DECREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_DECREMENT;
+            return isIncDec && unary.getExpression() instanceof NameExpr name
+                    && varName.equals(name.getNameAsString());
+        }
+        if (unwrapped instanceof AssignExpr assign
+                && (assign.getOperator() == AssignExpr.Operator.PLUS
+                        || assign.getOperator() == AssignExpr.Operator.MINUS)) {
+            return assign.getTarget() instanceof NameExpr name
+                    && varName.equals(name.getNameAsString())
+                    && isSideEffectFreeExpr(assign.getValue());
+        }
+        return false;
+    }
+
+    private static BinaryExpr.Operator flipComparisonOperator(BinaryExpr.Operator op) {
+        return switch (op) {
+            case GREATER -> BinaryExpr.Operator.LESS;
+            case GREATER_EQUALS -> BinaryExpr.Operator.LESS_EQUALS;
+            case LESS -> BinaryExpr.Operator.GREATER;
+            case LESS_EQUALS -> BinaryExpr.Operator.GREATER_EQUALS;
+            default -> null;
+        };
+    }
+
+    private static int removeDeadPureBooleanBranches(Node scopeRoot, BlockStmt root) {
+        int changes = 0;
+        List<BlockStmt> blocks = new ArrayList<>();
+        blocks.add(root);
+        blocks.addAll(root.findAll(BlockStmt.class));
+        for (int b = blocks.size() - 1; b >= 0; b--) {
+            BlockStmt block = blocks.get(b);
+            if (!isAttached(block, root)) {
+                continue;
+            }
+            NodeList<Statement> stmts = block.getStatements();
+            for (int i = stmts.size() - 1; i >= 0; i--) {
+                if (!(stmts.get(i) instanceof IfStmt ifStmt)) {
+                    continue;
+                }
+                if (!isStrictlyPureBooleanCondition(ifStmt.getCondition())) {
+                    continue;
+                }
+                if (!isSingleUnusedBooleanLiteralDecl(scopeRoot, ifStmt.getThenStmt())) {
+                    continue;
+                }
+                if (ifStmt.getElseStmt().isPresent() && !isSingleUnusedBooleanLiteralDecl(scopeRoot,
+                        ifStmt.getElseStmt().get())) {
+                    continue;
+                }
+                stmts.remove(i);
+                changes++;
+            }
+        }
+        return changes;
+    }
+
+    private static boolean isStrictlyPureBooleanCondition(Expression expr) {
+        if (!expr.findAll(MethodCallExpr.class).isEmpty()
+                || !expr.findAll(ObjectCreationExpr.class).isEmpty()
+                || !expr.findAll(AssignExpr.class).isEmpty()
+                || !expr.findAll(ArrayAccessExpr.class).isEmpty()) {
+            return false;
+        }
+        for (UnaryExpr unary : expr.findAll(UnaryExpr.class)) {
+            UnaryExpr.Operator op = unary.getOperator();
+            if (op == UnaryExpr.Operator.PREFIX_INCREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_INCREMENT
+                    || op == UnaryExpr.Operator.PREFIX_DECREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_DECREMENT) {
+                return false;
+            }
+        }
+        for (BinaryExpr binary : expr.findAll(BinaryExpr.class)) {
+            BinaryExpr.Operator op = binary.getOperator();
+            if (op == BinaryExpr.Operator.DIVIDE || op == BinaryExpr.Operator.REMAINDER) {
+                return false;
+            }
+        }
+        for (FieldAccessExpr fieldAccess : expr.findAll(FieldAccessExpr.class)) {
+            if (!(fieldAccess.getScope() instanceof ThisExpr)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSingleUnusedBooleanLiteralDecl(Node scopeRoot, Statement stmt) {
+        Statement inner = stmt;
+        if (inner instanceof BlockStmt block) {
+            if (block.getStatements().size() != 1) {
+                return false;
+            }
+            inner = block.getStatement(0);
+        }
+        if (!(inner instanceof ExpressionStmt exprStmt)
+                || !(exprStmt.getExpression() instanceof VariableDeclarationExpr decl)
+                || decl.getVariables().size() != 1) {
+            return false;
+        }
+        if (!(decl.getElementType() instanceof PrimitiveType primitive)
+                || primitive.getType() != PrimitiveType.Primitive.BOOLEAN) {
+            return false;
+        }
+        VariableDeclarator vd = decl.getVariable(0);
+        if (vd.getInitializer().isEmpty()
+                || !(unwrapParens(vd.getInitializer().get()) instanceof BooleanLiteralExpr)) {
+            return false;
+        }
+        return countNameReferences(scopeRoot, vd.getNameAsString()) == 0;
+    }
+
+    private static int simplifyConstantReturnTernaries(Node scopeRoot, BlockStmt root) {
+        int changes = 0;
+        List<BlockStmt> blocks = new ArrayList<>();
+        blocks.add(root);
+        blocks.addAll(root.findAll(BlockStmt.class));
+        for (int b = blocks.size() - 1; b >= 0; b--) {
+            BlockStmt block = blocks.get(b);
+            if (!isAttached(block, root)) {
+                continue;
+            }
+            NodeList<Statement> stmts = block.getStatements();
+            for (int i = 0; i < stmts.size() - 1; i++) {
+                if (!(stmts.get(i) instanceof ExpressionStmt assignStmt)
+                        || !(assignStmt.getExpression() instanceof AssignExpr assign)
+                        || assign.getOperator() != AssignExpr.Operator.ASSIGN
+                        || !(assign.getTarget() instanceof NameExpr target) || !(unwrapParens(
+                                assign.getValue()) instanceof BooleanLiteralExpr boolLit)) {
+                    continue;
+                }
+                if (!(stmts.get(i + 1) instanceof ReturnStmt retStmt)
+                        || retStmt.getExpression().isEmpty() || !(unwrapParens(retStmt
+                                .getExpression().get()) instanceof ConditionalExpr ternary)) {
+                    continue;
+                }
+                String varName = target.getNameAsString();
+                if (!(unwrapParens(ternary.getCondition()) instanceof NameExpr condName)
+                        || !varName.equals(condName.getNameAsString())) {
+                    continue;
+                }
+                if (containsNameReference(ternary.getThenExpr(), varName)
+                        || containsNameReference(ternary.getElseExpr(), varName)) {
+                    continue;
+                }
+                Expression chosen = boolLit.getValue()
+                        ? ternary.getThenExpr().clone()
+                        : ternary.getElseExpr().clone();
+                retStmt.setExpression(chosen);
+                stmts.remove(i);
+                changes++;
+                break;
+            }
+        }
+
+        for (VariableDeclarationExpr decl : new ArrayList<>(
+                root.findAll(VariableDeclarationExpr.class))) {
+            if (!isAttached(decl, root) || decl.getVariables().size() != 1) {
+                continue;
+            }
+            if (!(decl.getElementType() instanceof PrimitiveType primitive)
+                    || primitive.getType() != PrimitiveType.Primitive.BOOLEAN) {
+                continue;
+            }
+            VariableDeclarator vd = decl.getVariable(0);
+            if (vd.getInitializer().isEmpty() || !(unwrapParens(
+                    vd.getInitializer().get()) instanceof BooleanLiteralExpr boolLit)) {
+                continue;
+            }
+            String varName = vd.getNameAsString();
+            if (isAssignedAnywhere(scopeRoot, varName)) {
+                continue;
+            }
+            List<NameExpr> refs = findNameReferences(scopeRoot, varName);
+            if (refs.isEmpty()) {
+                if (decl.getParentNode().isPresent()
+                        && decl.getParentNode().get() instanceof ExpressionStmt stmt
+                        && stmt.getParentNode().isPresent()
+                        && stmt.getParentNode().get() instanceof BlockStmt parentBlock) {
+                    parentBlock.remove(stmt);
+                    changes++;
+                }
+                continue;
+            }
+            boolean allTernaryConds = true;
+            for (NameExpr ref : refs) {
+                if (ref.getParentNode().isEmpty()
+                        || !(ref.getParentNode().get() instanceof ConditionalExpr ternary)
+                        || !sameInstance(ternary.getCondition(), ref)
+                        || containsNameReference(ternary.getThenExpr(), varName)
+                        || containsNameReference(ternary.getElseExpr(), varName)) {
+                    allTernaryConds = false;
+                    break;
+                }
+            }
+            if (!allTernaryConds) {
+                continue;
+            }
+            for (NameExpr ref : refs) {
+                ConditionalExpr ternary = (ConditionalExpr) ref.getParentNode().orElseThrow();
+                Expression chosen = boolLit.getValue()
+                        ? ternary.getThenExpr().clone()
+                        : ternary.getElseExpr().clone();
+                ternary.replace(chosen);
+                changes++;
+            }
+            if (decl.getParentNode().isPresent()
+                    && decl.getParentNode().get() instanceof ExpressionStmt stmt
+                    && stmt.getParentNode().isPresent()
+                    && stmt.getParentNode().get() instanceof BlockStmt parentBlock) {
+                parentBlock.remove(stmt);
+                changes++;
+            }
+        }
+        return changes;
+    }
+
+    private static boolean isAssignedAnywhere(Node root, String varName) {
+        for (AssignExpr assign : root.findAll(AssignExpr.class)) {
+            if (assign.getTarget() instanceof NameExpr name
+                    && varName.equals(name.getNameAsString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<NameExpr> findNameReferences(Node root, String varName) {
+        List<NameExpr> refs = new ArrayList<>();
+        for (NameExpr name : root.findAll(NameExpr.class)) {
+            if (varName.equals(name.getNameAsString())) {
+                refs.add(name);
+            }
+        }
+        return refs;
+    }
+
+    private static boolean containsNameReference(Node root, String varName) {
+        for (NameExpr name : root.findAll(NameExpr.class)) {
+            if (varName.equals(name.getNameAsString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSideEffectFreeExpr(Expression expr) {
+        if (!expr.findAll(MethodCallExpr.class).isEmpty()
+                || !expr.findAll(ObjectCreationExpr.class).isEmpty()
+                || !expr.findAll(AssignExpr.class).isEmpty()) {
+            return false;
+        }
+        for (UnaryExpr unary : expr.findAll(UnaryExpr.class)) {
+            UnaryExpr.Operator op = unary.getOperator();
+            if (op == UnaryExpr.Operator.PREFIX_INCREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_INCREMENT
+                    || op == UnaryExpr.Operator.PREFIX_DECREMENT
+                    || op == UnaryExpr.Operator.POSTFIX_DECREMENT) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int normalizeIfElseBlocks(BlockStmt root) {

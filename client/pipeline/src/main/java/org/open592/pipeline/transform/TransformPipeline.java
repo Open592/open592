@@ -151,6 +151,7 @@ public final class TransformPipeline {
         if (mappings != null && !mappings.isEmpty()) {
             steps.add(new MappingRemapperTransformer(mappings));
         }
+        steps.add(new ShadowingDisambiguatorTransformer());
         steps.add(new DummyParameterTransformer());
         steps.add(new BitwiseComparisonTransformer());
         steps.add(new BitShiftTransformer());

@@ -17,11 +17,13 @@ import com.github.javaparser.ast.comments.Comment;
 import com.github.javaparser.ast.comments.JavadocComment;
 import com.github.javaparser.ast.expr.ArrayAccessExpr;
 import com.github.javaparser.ast.expr.AssignExpr;
+import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.CastExpr;
 import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.IntegerLiteralExpr;
+import com.github.javaparser.ast.expr.LongLiteralExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
 import com.github.javaparser.ast.expr.UnaryExpr;
@@ -201,7 +203,158 @@ public final class AstPostProcessor {
             fixes += widenCompoundMutatedNarrowLocals(initializer, findEnclosingType(initializer));
         }
         fixes += ControlFlowNormalizer.normalize(unit);
+        fixes += formatHexBitmasksAndColorLiterals(unit);
         return fixes;
+    }
+
+    private static int formatHexBitmasksAndColorLiterals(CompilationUnit unit) {
+        int changes = 0;
+
+        for (UnaryExpr unary : new ArrayList<>(unit.findAll(UnaryExpr.class))) {
+            if (unary.getOperator() != UnaryExpr.Operator.MINUS
+                    || !(unary.getExpression() instanceof IntegerLiteralExpr lit)) {
+                continue;
+            }
+            String raw = lit.getValue();
+            if (raw.startsWith("0x") || raw.startsWith("0X")) {
+                continue;
+            }
+            long parsed;
+            try {
+                parsed = Long.parseLong(raw);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            long signed = -parsed;
+            if (signed < Integer.MIN_VALUE || signed > Integer.MAX_VALUE) {
+                continue;
+            }
+            int value = (int) signed;
+            boolean inBitwise = isDirectBitwiseOperand(unary);
+            if ((inBitwise && value <= -16) || (!inBitwise && isHexNegativeColorOrMagic(value))) {
+                unary.replace(new IntegerLiteralExpr(formatIntHex(value)));
+                changes++;
+            }
+        }
+
+        for (IntegerLiteralExpr lit : new ArrayList<>(unit.findAll(IntegerLiteralExpr.class))) {
+            String raw = lit.getValue();
+            if (raw.startsWith("0x") || raw.startsWith("0X")) {
+                continue;
+            }
+            if (lit.getParentNode().isPresent()
+                    && lit.getParentNode().get() instanceof UnaryExpr parentUnary
+                    && parentUnary.getOperator() == UnaryExpr.Operator.MINUS) {
+                continue;
+            }
+            if (!isDirectBitwiseOperand(lit)) {
+                continue;
+            }
+            int value;
+            try {
+                value = Integer.parseInt(raw);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            if (isHexPositiveBitmask(value)) {
+                lit.setValue(formatIntHex(value));
+                changes++;
+            }
+        }
+
+        for (LongLiteralExpr lit : new ArrayList<>(unit.findAll(LongLiteralExpr.class))) {
+            String raw = lit.getValue();
+            if (raw.startsWith("0x") || raw.startsWith("0X")) {
+                continue;
+            }
+            if (!isDirectBitwiseOperand(lit)) {
+                continue;
+            }
+            String digits = (raw.endsWith("L") || raw.endsWith("l"))
+                    ? raw.substring(0, raw.length() - 1)
+                    : raw;
+            long value;
+            try {
+                value = Long.parseLong(digits);
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            if (value >= 0xFFL && (Long.bitCount(value + 1L) == 1 || Long.bitCount(value) == 1)) {
+                lit.setValue(
+                        "0x" + Long.toHexString(value).toUpperCase(java.util.Locale.ROOT) + "L");
+                changes++;
+            }
+        }
+
+        return changes;
+    }
+
+    private static boolean isDirectBitwiseOperand(Node node) {
+        Node cursor = node;
+        while (cursor.getParentNode().isPresent()) {
+            Node parent = cursor.getParentNode().get();
+            if (parent instanceof EnclosedExpr) {
+                cursor = parent;
+                continue;
+            }
+            if (parent instanceof BinaryExpr binary) {
+                BinaryExpr.Operator op = binary.getOperator();
+                return op == BinaryExpr.Operator.BINARY_AND || op == BinaryExpr.Operator.BINARY_OR
+                        || op == BinaryExpr.Operator.XOR;
+            }
+            if (parent instanceof AssignExpr assign) {
+                AssignExpr.Operator op = assign.getOperator();
+                return (op == AssignExpr.Operator.BINARY_AND || op == AssignExpr.Operator.BINARY_OR
+                        || op == AssignExpr.Operator.XOR)
+                        && sameInstance(assign.getValue(), cursor);
+            }
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean isHexPositiveBitmask(int value) {
+        if (value < 0xFF) {
+            return false;
+        }
+        if (value == Integer.MAX_VALUE) {
+            return true;
+        }
+        if (Integer.bitCount(value + 1) == 1) {
+            return true;
+        }
+        if (value >= 0x10000 && Integer.bitCount(value) == 1) {
+            return true;
+        }
+        return switch (value) {
+            case 0x00FF00FF, 0x00FF0000, 0x0000FF00, 0x00FFFF00, 0x00FEFEFF, 0x01000100 -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isHexNegativeColorOrMagic(int value) {
+        if (value == 0x9E3779B9 || value == 0xC6EF3720 || value == 0xEDB88320 || value == 0xABCDABCD
+                || value == 0x99DD00AA || value == 0x88FF0000) {
+            return true;
+        }
+        if (value <= -65536 && value >= -16777216) {
+            int rem = Math.abs(value % 1000);
+            if (rem == 0 || rem == 1 || rem == 999) {
+                return false;
+            }
+            return true;
+        }
+        if (value < -16777216 && value != Integer.MIN_VALUE && (value & 0x00FFFFFF) == 0) {
+            return true;
+        }
+        return false;
+    }
+
+    private static String formatIntHex(int value) {
+        if (value < 0) {
+            return String.format(java.util.Locale.ROOT, "0x%08X", value);
+        }
+        return "0x" + Integer.toHexString(value).toUpperCase(java.util.Locale.ROOT);
     }
 
     private static TypeDeclaration<?> findEnclosingType(Node node) {

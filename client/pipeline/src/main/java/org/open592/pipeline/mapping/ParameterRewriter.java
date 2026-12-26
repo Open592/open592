@@ -128,7 +128,7 @@ public final class ParameterRewriter {
         }
 
         Map<String, List<String>> supersByClass = buildSuperMap(library);
-        Set<CallKey> pureStaticHelpers = collectPureStaticBinaryIntHelpers(library);
+        Set<CallKey> pureStaticHelpers = collectPureStaticIntHelpers(library);
         Set<String> modifiedSet = new LinkedHashSet<>();
         int totalSites = 0;
 
@@ -354,9 +354,14 @@ public final class ParameterRewriter {
             fallbackIndices.add(i);
         }
 
+        Set<Integer> droppedLoadSlots = new HashSet<>();
         for (AbstractInsnNode dead : pendingDeletes) {
+            if (dead instanceof VarInsnNode load && isLoadOpcode(load.getOpcode())) {
+                droppedLoadSlots.add(load.var);
+            }
             caller.instructions.remove(dead);
         }
+        cleanupDeadPureLocalStores(caller, droppedLoadSlots);
 
         for (int idx : fallbackIndices) {
             MethodInsnNode call = targetCalls.get(idx);
@@ -365,6 +370,40 @@ public final class ParameterRewriter {
             rewritten++;
         }
         return rewritten;
+    }
+
+    /**
+     * Collapses single-use scratch local spills left behind by call-site parameter rewrites when
+     * the spilled value slices commute safely without changing observable evaluation order.
+     *
+     * @param library mutable library
+     * @param modifiedClasses collector for qualified class IDs modified by this pass
+     * @return total spill-collapse rewrites performed
+     */
+    public static int collapsePureSpillSwaps(Library library, List<String> modifiedClasses) {
+        Objects.requireNonNull(library, "library");
+        Objects.requireNonNull(modifiedClasses, "modifiedClasses");
+
+        Set<CallKey> pureStaticHelpers = collectPureStaticIntHelpers(library);
+        int totalSites = 0;
+
+        for (ClassEntry entry : library.entries()) {
+            ClassNode classNode = entry.classNode();
+            int classHits = 0;
+            for (MethodNode method : classNode.methods) {
+                if (method.instructions.size() == 0) {
+                    continue;
+                }
+                classHits += collapseSpillsInMethod(library, method, pureStaticHelpers);
+            }
+            if (classHits > 0) {
+                totalSites += classHits;
+                if (!modifiedClasses.contains(entry.qualifiedId())) {
+                    modifiedClasses.add(entry.qualifiedId());
+                }
+            }
+        }
+        return totalSites;
     }
 
     private static boolean tryPlanPureDropFromSnapshot(MethodInsnNode call, Type[] oldArgs,
@@ -424,7 +463,7 @@ public final class ParameterRewriter {
         } else if (producer instanceof MethodInsnNode helperCall
                 && helperCall.getOpcode() == Opcodes.INVOKESTATIC && pureStaticHelpers.contains(
                         new CallKey(helperCall.owner, helperCall.name, helperCall.desc))) {
-            inputs = 2;
+            inputs = Type.getArgumentTypes(helperCall.desc).length;
         } else {
             return false;
         }
@@ -523,11 +562,69 @@ public final class ParameterRewriter {
             }
         }
 
+        Set<Integer> droppedLoadSlots = new HashSet<>();
         for (AbstractInsnNode dead : toDelete) {
+            if (dead instanceof VarInsnNode load && isLoadOpcode(load.getOpcode())) {
+                droppedLoadSlots.add(load.var);
+            }
             caller.instructions.remove(dead);
         }
+        cleanupDeadPureLocalStores(caller, droppedLoadSlots);
         call.desc = newDesc;
         return true;
+    }
+
+    private static void cleanupDeadPureLocalStores(MethodNode caller, Set<Integer> candidateSlots) {
+        if (candidateSlots.isEmpty()) {
+            return;
+        }
+        Set<Integer> pending = new HashSet<>(candidateSlots);
+        while (!pending.isEmpty()) {
+            Set<Integer> readSlots = new HashSet<>();
+            for (AbstractInsnNode insn = caller.instructions.getFirst(); insn != null; insn = insn
+                    .getNext()) {
+                if (insn instanceof VarInsnNode v && isLoadOpcode(v.getOpcode())) {
+                    readSlots.add(v.var);
+                } else if (insn instanceof IincInsnNode ii) {
+                    readSlots.add(ii.var);
+                }
+            }
+            pending.removeAll(readSlots);
+            if (pending.isEmpty()) {
+                return;
+            }
+            Set<Integer> nextPending = new HashSet<>();
+            List<AbstractInsnNode> stores = new ArrayList<>();
+            for (AbstractInsnNode insn = caller.instructions.getFirst(); insn != null; insn = insn
+                    .getNext()) {
+                if (insn instanceof VarInsnNode store && isStoreOpcode(store.getOpcode())
+                        && pending.contains(store.var)) {
+                    stores.add(store);
+                }
+            }
+            for (AbstractInsnNode storeNode : stores) {
+                if (storeNode.getPrevious() == null && storeNode.getNext() == null
+                        && !storeNode.equals(caller.instructions.getFirst())) {
+                    continue;
+                }
+                List<List<AbstractInsnNode>> slices = sliceContiguousValuesBefore(storeNode, 1);
+                if (slices == null || slices.isEmpty()) {
+                    continue;
+                }
+                List<AbstractInsnNode> valueSlice = slices.get(0);
+                if (!isStrictlyPureSlice(valueSlice)) {
+                    continue;
+                }
+                for (AbstractInsnNode dead : valueSlice) {
+                    if (dead instanceof VarInsnNode load && isLoadOpcode(load.getOpcode())) {
+                        nextPending.add(load.var);
+                    }
+                    caller.instructions.remove(dead);
+                }
+                caller.instructions.remove(storeNode);
+            }
+            pending = nextPending;
+        }
     }
 
     private static boolean collectPureProducerTree(SourceValue value, InsnList insns,
@@ -551,7 +648,7 @@ public final class ParameterRewriter {
         } else if (producer instanceof MethodInsnNode helperCall
                 && helperCall.getOpcode() == Opcodes.INVOKESTATIC && pureStaticHelpers.contains(
                         new CallKey(helperCall.owner, helperCall.name, helperCall.desc))) {
-            inputs = 2;
+            inputs = Type.getArgumentTypes(helperCall.desc).length;
         } else {
             return false;
         }
@@ -581,41 +678,421 @@ public final class ParameterRewriter {
         return true;
     }
 
-    private static Set<CallKey> collectPureStaticBinaryIntHelpers(Library library) {
+    private static Set<CallKey> collectPureStaticIntHelpers(Library library) {
         Set<CallKey> helpers = new HashSet<>();
         for (ClassEntry entry : library.entries()) {
             ClassNode node = entry.classNode();
             for (MethodNode method : node.methods) {
-                if ((method.access & Opcodes.ACC_STATIC) == 0 || !"(II)I".equals(method.desc)
-                        || method.instructions.size() == 0 || !method.tryCatchBlocks.isEmpty()) {
+                if ((method.access & Opcodes.ACC_STATIC) == 0 || method.instructions.size() == 0
+                        || !method.tryCatchBlocks.isEmpty()) {
                     continue;
                 }
-                List<AbstractInsnNode> real = new ArrayList<>(5);
-                for (AbstractInsnNode insn = method.instructions
-                        .getFirst(); insn != null; insn = insn.getNext()) {
-                    int type = insn.getType();
-                    if (type != AbstractInsnNode.LABEL && type != AbstractInsnNode.LINE
-                            && type != AbstractInsnNode.FRAME) {
-                        real.add(insn);
-                        if (real.size() > 4) {
-                            break;
-                        }
+                if (Type.getReturnType(method.desc).getSort() != Type.INT) {
+                    continue;
+                }
+                Type[] args = Type.getArgumentTypes(method.desc);
+                if (args.length == 0 || args.length > 3) {
+                    continue;
+                }
+                boolean allIntFamily = true;
+                for (Type arg : args) {
+                    int sort = arg.getSort();
+                    if (sort != Type.INT && sort != Type.BYTE && sort != Type.SHORT
+                            && sort != Type.CHAR && sort != Type.BOOLEAN) {
+                        allIntFamily = false;
+                        break;
                     }
                 }
-                if (real.size() == 4 && real.get(0) instanceof VarInsnNode v0
-                        && v0.getOpcode() == Opcodes.ILOAD && real.get(1) instanceof VarInsnNode v1
-                        && v1.getOpcode() == Opcodes.ILOAD
-                        && ((v0.var == 0 && v1.var == 1) || (v0.var == 1 && v1.var == 0))
-                        && real.get(3).getOpcode() == Opcodes.IRETURN) {
-                    int op = real.get(2).getOpcode();
-                    if (op == Opcodes.IXOR || op == Opcodes.IAND || op == Opcodes.IOR
-                            || op == Opcodes.IADD || op == Opcodes.ISUB) {
-                        helpers.add(new CallKey(node.name, method.name, method.desc));
-                    }
+                if (!allIntFamily) {
+                    continue;
+                }
+                if (isPureIntArithmeticMethodBody(method)) {
+                    helpers.add(new CallKey(node.name, method.name, method.desc));
                 }
             }
         }
         return helpers;
+    }
+
+    private static boolean isPureIntArithmeticMethodBody(MethodNode method) {
+        int realCount = 0;
+        int lastOp = -1;
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                .getNext()) {
+            int type = insn.getType();
+            if (type == AbstractInsnNode.LABEL || type == AbstractInsnNode.LINE
+                    || type == AbstractInsnNode.FRAME) {
+                continue;
+            }
+            realCount++;
+            if (realCount > 24) {
+                return false;
+            }
+            int op = insn.getOpcode();
+            if (op == Opcodes.IRETURN) {
+                if (lastOp == Opcodes.IRETURN) {
+                    return false;
+                }
+                lastOp = op;
+                continue;
+            }
+            if (lastOp == Opcodes.IRETURN) {
+                return false;
+            }
+            boolean allowed = switch (op) {
+                case Opcodes.ICONST_M1, Opcodes.ICONST_0, Opcodes.ICONST_1, Opcodes.ICONST_2,
+                        Opcodes.ICONST_3, Opcodes.ICONST_4, Opcodes.ICONST_5, Opcodes.BIPUSH,
+                        Opcodes.SIPUSH, Opcodes.ILOAD, Opcodes.INEG, Opcodes.I2B, Opcodes.I2C,
+                        Opcodes.I2S, Opcodes.IADD, Opcodes.ISUB, Opcodes.IMUL, Opcodes.ISHL,
+                        Opcodes.ISHR, Opcodes.IUSHR, Opcodes.IAND, Opcodes.IOR, Opcodes.IXOR ->
+                    true;
+                case Opcodes.LDC ->
+                    ((org.objectweb.asm.tree.LdcInsnNode) insn).cst instanceof Integer;
+                default -> false;
+            };
+            if (!allowed) {
+                return false;
+            }
+            lastOp = op;
+        }
+        return realCount >= 2 && lastOp == Opcodes.IRETURN;
+    }
+
+    private static int collapseSpillsInMethod(Library library, MethodNode method,
+            Set<CallKey> pureStaticHelpers) {
+        boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
+        int paramSlotLimit = isStatic ? 0 : 1;
+        for (Type arg : Type.getArgumentTypes(method.desc)) {
+            paramSlotLimit += arg.getSize();
+        }
+        int totalHits = 0;
+        for (int pass = 0; pass < 4; pass++) {
+            Map<Integer, Integer> readCounts = new HashMap<>();
+            Map<Integer, Integer> writeCounts = new HashMap<>();
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn
+                    .getNext()) {
+                if (insn instanceof VarInsnNode v) {
+                    if (isLoadOpcode(v.getOpcode())) {
+                        readCounts.merge(v.var, 1, Integer::sum);
+                    } else if (isStoreOpcode(v.getOpcode())) {
+                        writeCounts.merge(v.var, 1, Integer::sum);
+                    }
+                } else if (insn instanceof IincInsnNode ii) {
+                    readCounts.merge(ii.var, 1, Integer::sum);
+                    writeCounts.merge(ii.var, 1, Integer::sum);
+                }
+            }
+            int passHits = 0;
+            AbstractInsnNode cursor = method.instructions.getFirst();
+            while (cursor != null) {
+                if (!(cursor instanceof VarInsnNode firstStore)
+                        || !isStoreOpcode(firstStore.getOpcode()) || firstStore.var < paramSlotLimit
+                        || readCounts.getOrDefault(firstStore.var, 0) != 1
+                        || writeCounts.getOrDefault(firstStore.var, 0) != 1) {
+                    cursor = cursor.getNext();
+                    continue;
+                }
+                List<VarInsnNode> stores = new ArrayList<>();
+                Set<Integer> storeSlots = new HashSet<>();
+                AbstractInsnNode scan = firstStore;
+                boolean hitLabel = false;
+                while (scan != null) {
+                    if (scan instanceof LabelNode) {
+                        hitLabel = true;
+                        break;
+                    }
+                    if (scan.getOpcode() < 0) {
+                        scan = scan.getNext();
+                        continue;
+                    }
+                    if (scan instanceof VarInsnNode st && isStoreOpcode(st.getOpcode())
+                            && st.var >= paramSlotLimit && readCounts.getOrDefault(st.var, 0) == 1
+                            && writeCounts.getOrDefault(st.var, 0) == 1 && storeSlots.add(st.var)) {
+                        stores.add(st);
+                        scan = scan.getNext();
+                        continue;
+                    }
+                    break;
+                }
+                if (hitLabel || stores.isEmpty()) {
+                    cursor = firstStore.getNext();
+                    continue;
+                }
+
+                int k = stores.size();
+                List<VarInsnNode> loads = new ArrayList<>(k);
+                Set<Integer> loadedSlots = new HashSet<>();
+                while (scan != null && loads.size() < k) {
+                    if (scan instanceof LabelNode) {
+                        break;
+                    }
+                    if (scan.getOpcode() < 0) {
+                        scan = scan.getNext();
+                        continue;
+                    }
+                    if (scan instanceof VarInsnNode ld && isLoadOpcode(ld.getOpcode())
+                            && storeSlots.contains(ld.var) && loadedSlots.add(ld.var)) {
+                        loads.add(ld);
+                        scan = scan.getNext();
+                        continue;
+                    }
+                    break;
+                }
+                if (loads.size() != k) {
+                    cursor = firstStore.getNext();
+                    continue;
+                }
+
+                Map<Integer, Integer> oldIndexBySlot = new HashMap<>();
+                Map<Integer, Integer> storeOpBySlot = new HashMap<>();
+                for (int i = 0; i < k; i++) {
+                    VarInsnNode st = stores.get(i);
+                    oldIndexBySlot.put(st.var, k - 1 - i);
+                    storeOpBySlot.put(st.var, st.getOpcode());
+                }
+                int[] oldIdxForNew = new int[k];
+                boolean typesMatch = true;
+                for (int j = 0; j < k; j++) {
+                    VarInsnNode ld = loads.get(j);
+                    if (!matchingLoadStore(ld.getOpcode(), storeOpBySlot.get(ld.var))) {
+                        typesMatch = false;
+                        break;
+                    }
+                    oldIdxForNew[j] = oldIndexBySlot.get(ld.var);
+                }
+                if (!typesMatch) {
+                    cursor = firstStore.getNext();
+                    continue;
+                }
+
+                AbstractInsnNode nextAfter = scan;
+                if (k == 1 || isStrictlyIncreasing(oldIdxForNew)) {
+                    for (VarInsnNode st : stores) {
+                        method.instructions.remove(st);
+                    }
+                    for (VarInsnNode ld : loads) {
+                        method.instructions.remove(ld);
+                    }
+                    passHits++;
+                    cursor = nextAfter;
+                    continue;
+                }
+
+                List<List<AbstractInsnNode>> slices = sliceContiguousValuesBefore(firstStore, k);
+                if (slices == null || !canSafelyReorderSpillSlices(library, slices, oldIdxForNew,
+                        isStatic, pureStaticHelpers)) {
+                    cursor = firstStore.getNext();
+                    continue;
+                }
+
+                for (List<AbstractInsnNode> slice : slices) {
+                    for (AbstractInsnNode node : slice) {
+                        method.instructions.remove(node);
+                    }
+                }
+                for (int oldIdx : oldIdxForNew) {
+                    for (AbstractInsnNode node : slices.get(oldIdx)) {
+                        method.instructions.insertBefore(firstStore, node);
+                    }
+                }
+                for (VarInsnNode st : stores) {
+                    method.instructions.remove(st);
+                }
+                for (VarInsnNode ld : loads) {
+                    method.instructions.remove(ld);
+                }
+                method.maxStack = Math.max(method.maxStack + 16, 32);
+                passHits++;
+                cursor = nextAfter;
+            }
+            totalHits += passHits;
+            if (passHits == 0) {
+                break;
+            }
+        }
+        return totalHits;
+    }
+
+    private static boolean canSafelyReorderSpillSlices(Library library,
+            List<List<AbstractInsnNode>> slices, int[] oldIdxForNew, boolean isStatic,
+            Set<CallKey> pureStaticHelpers) {
+        int count = slices.size();
+        boolean[] nonThrowingPure = new boolean[count];
+        boolean[] strictlyLocalPure = new boolean[count];
+        boolean[] readOnly = new boolean[count];
+        boolean[] writesHeap = new boolean[count];
+        List<Set<Integer>> readLocals = new ArrayList<>(count);
+        List<Set<Integer>> writtenLocals = new ArrayList<>(count);
+
+        for (int i = 0; i < count; i++) {
+            List<AbstractInsnNode> slice = slices.get(i);
+            nonThrowingPure[i] = isNonThrowingPureSpillSlice(library, slice, isStatic,
+                    pureStaticHelpers);
+            strictlyLocalPure[i] = isStrictlyLocalPureSpillSlice(slice, pureStaticHelpers);
+            readOnly[i] = isReadOnlySpillSlice(slice, pureStaticHelpers);
+            writesHeap[i] = sliceWritesHeapOrCallsImpure(slice, pureStaticHelpers);
+            readLocals.add(collectReadLocals(slice));
+            writtenLocals.add(collectWrittenLocals(slice));
+        }
+
+        for (int newA = 0; newA < count; newA++) {
+            for (int newB = newA + 1; newB < count; newB++) {
+                int oldA = oldIdxForNew[newA];
+                int oldB = oldIdxForNew[newB];
+                if (oldA <= oldB) {
+                    continue;
+                }
+                if (!disjoint(readLocals.get(oldA), writtenLocals.get(oldB))
+                        || !disjoint(readLocals.get(oldB), writtenLocals.get(oldA))) {
+                    return false;
+                }
+                boolean safe = (nonThrowingPure[oldA] && nonThrowingPure[oldB])
+                        || (nonThrowingPure[oldA] && readOnly[oldB])
+                        || (nonThrowingPure[oldB] && readOnly[oldA])
+                        || (strictlyLocalPure[oldA] && !writesHeap[oldB])
+                        || (strictlyLocalPure[oldB] && !writesHeap[oldA]);
+                if (!safe) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNonThrowingPureSpillSlice(Library library,
+            List<AbstractInsnNode> slice, boolean isStatic, Set<CallKey> pureStaticHelpers) {
+        for (int i = 0; i < slice.size(); i++) {
+            AbstractInsnNode insn = slice.get(i);
+            if (isStrictlyPureExpressionInsn(insn)) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            if (!isStatic && op == Opcodes.GETFIELD && i > 0
+                    && slice.get(i - 1) instanceof VarInsnNode load
+                    && load.getOpcode() == Opcodes.ALOAD && load.var == 0) {
+                continue;
+            }
+            if (op == Opcodes.GETSTATIC && insn instanceof FieldInsnNode fi
+                    && library.contains(fi.owner)) {
+                continue;
+            }
+            if (op == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode call
+                    && pureStaticHelpers.contains(new CallKey(call.owner, call.name, call.desc))) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isStrictlyLocalPureSpillSlice(List<AbstractInsnNode> slice,
+            Set<CallKey> pureStaticHelpers) {
+        for (AbstractInsnNode insn : slice) {
+            if (isStrictlyPureExpressionInsn(insn)) {
+                continue;
+            }
+            if (insn.getOpcode() == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode call
+                    && pureStaticHelpers.contains(new CallKey(call.owner, call.name, call.desc))) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isReadOnlySpillSlice(List<AbstractInsnNode> slice,
+            Set<CallKey> pureStaticHelpers) {
+        for (AbstractInsnNode insn : slice) {
+            if (isStrictlyPureExpressionInsn(insn)) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            if (op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC || op == Opcodes.ARRAYLENGTH
+                    || op == Opcodes.IALOAD || op == Opcodes.LALOAD || op == Opcodes.FALOAD
+                    || op == Opcodes.DALOAD || op == Opcodes.AALOAD || op == Opcodes.BALOAD
+                    || op == Opcodes.CALOAD || op == Opcodes.SALOAD) {
+                continue;
+            }
+            if (op == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode call
+                    && pureStaticHelpers.contains(new CallKey(call.owner, call.name, call.desc))) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean sliceWritesHeapOrCallsImpure(List<AbstractInsnNode> slice,
+            Set<CallKey> pureStaticHelpers) {
+        for (AbstractInsnNode insn : slice) {
+            if (isStrictlyPureExpressionInsn(insn) || insn instanceof IincInsnNode) {
+                continue;
+            }
+            int op = insn.getOpcode();
+            if (op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC || op == Opcodes.ARRAYLENGTH
+                    || op == Opcodes.IALOAD || op == Opcodes.LALOAD || op == Opcodes.FALOAD
+                    || op == Opcodes.DALOAD || op == Opcodes.AALOAD || op == Opcodes.BALOAD
+                    || op == Opcodes.CALOAD || op == Opcodes.SALOAD) {
+                continue;
+            }
+            if (op == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode call
+                    && pureStaticHelpers.contains(new CallKey(call.owner, call.name, call.desc))) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static Set<Integer> collectReadLocals(List<AbstractInsnNode> slice) {
+        Set<Integer> locals = new HashSet<>();
+        for (AbstractInsnNode insn : slice) {
+            if (insn instanceof VarInsnNode v && isLoadOpcode(v.getOpcode())) {
+                locals.add(v.var);
+            } else if (insn instanceof IincInsnNode ii) {
+                locals.add(ii.var);
+            }
+        }
+        return locals;
+    }
+
+    private static Set<Integer> collectWrittenLocals(List<AbstractInsnNode> slice) {
+        Set<Integer> locals = new HashSet<>();
+        for (AbstractInsnNode insn : slice) {
+            if (insn instanceof VarInsnNode v && isStoreOpcode(v.getOpcode())) {
+                locals.add(v.var);
+            } else if (insn instanceof IincInsnNode ii) {
+                locals.add(ii.var);
+            }
+        }
+        return locals;
+    }
+
+    private static boolean disjoint(Set<Integer> a, Set<Integer> b) {
+        for (Integer x : a) {
+            if (b.contains(x)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isLoadOpcode(int op) {
+        return op == Opcodes.ILOAD || op == Opcodes.LLOAD || op == Opcodes.FLOAD
+                || op == Opcodes.DLOAD || op == Opcodes.ALOAD;
+    }
+
+    private static boolean isStoreOpcode(int op) {
+        return op == Opcodes.ISTORE || op == Opcodes.LSTORE || op == Opcodes.FSTORE
+                || op == Opcodes.DSTORE || op == Opcodes.ASTORE;
+    }
+
+    private static boolean matchingLoadStore(int loadOp, int storeOp) {
+        return (loadOp == Opcodes.ILOAD && storeOp == Opcodes.ISTORE)
+                || (loadOp == Opcodes.LLOAD && storeOp == Opcodes.LSTORE)
+                || (loadOp == Opcodes.FLOAD && storeOp == Opcodes.FSTORE)
+                || (loadOp == Opcodes.DLOAD && storeOp == Opcodes.DSTORE)
+                || (loadOp == Opcodes.ALOAD && storeOp == Opcodes.ASTORE);
     }
 
     private static IdentityHashMap<AbstractInsnNode, Integer> countSourceConsumers(
@@ -747,11 +1224,16 @@ public final class ParameterRewriter {
 
     private static List<List<AbstractInsnNode>> sliceContiguousArguments(MethodInsnNode call,
             int argCount) {
+        return sliceContiguousValuesBefore(call, argCount);
+    }
+
+    private static List<List<AbstractInsnNode>> sliceContiguousValuesBefore(AbstractInsnNode anchor,
+            int argCount) {
         List<List<AbstractInsnNode>> slices = new ArrayList<>(argCount);
         for (int i = 0; i < argCount; i++) {
             slices.add(List.of());
         }
-        AbstractInsnNode cursor = call.getPrevious();
+        AbstractInsnNode cursor = anchor.getPrevious();
         for (int argIdx = argCount - 1; argIdx >= 0; argIdx--) {
             List<AbstractInsnNode> rev = new ArrayList<>();
             int needed = 1;

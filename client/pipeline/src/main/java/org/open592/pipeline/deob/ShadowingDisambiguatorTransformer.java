@@ -1,7 +1,9 @@
 package org.open592.pipeline.deob;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -199,13 +201,29 @@ public final class ShadowingDisambiguatorTransformer implements BytecodeTransfor
             Set<String> stringLiterals) {
         Map<String, Set<String>> usedMethodNamesByOwner = new HashMap<>();
         Map<MethodId, Set<MethodId>> overridePartitions = buildOverridePartitions(library);
+        Map<String, List<String>> supersByClass = new HashMap<>();
+        Map<String, List<String>> subsByClass = new HashMap<>();
 
         for (ClassEntry entry : library.entries()) {
+            ClassNode node = entry.classNode();
             Set<String> names = new HashSet<>();
-            for (MethodNode method : entry.classNode().methods) {
+            for (MethodNode method : node.methods) {
                 names.add(method.name);
             }
             usedMethodNamesByOwner.put(entry.internalName(), names);
+            List<String> supers = new ArrayList<>();
+            if (node.superName != null) {
+                supers.add(node.superName);
+                subsByClass.computeIfAbsent(node.superName, ignored -> new ArrayList<>())
+                        .add(node.name);
+            }
+            if (node.interfaces != null) {
+                for (String iface : node.interfaces) {
+                    supers.add(iface);
+                    subsByClass.computeIfAbsent(iface, ignored -> new ArrayList<>()).add(node.name);
+                }
+            }
+            supersByClass.put(node.name, supers);
         }
 
         Map<MethodId, String> renames = new HashMap<>();
@@ -251,7 +269,7 @@ public final class ShadowingDisambiguatorTransformer implements BytecodeTransfor
                         Set<MethodId> partition = overridePartitions.getOrDefault(toRename,
                                 Set.of(toRename));
                         String newName = allocateMethodName(partition, toRename.name(),
-                                usedMethodNamesByOwner);
+                                usedMethodNamesByOwner, supersByClass, subsByClass);
                         for (MethodId member : partition) {
                             renames.put(member, newName);
                             usedMethodNamesByOwner
@@ -343,13 +361,16 @@ public final class ShadowingDisambiguatorTransformer implements BytecodeTransfor
     }
 
     private static String allocateMethodName(Set<MethodId> partition, String baseName,
-            Map<String, Set<String>> usedByOwner) {
+            Map<String, Set<String>> usedByOwner, Map<String, List<String>> supersByClass,
+            Map<String, List<String>> subsByClass) {
+        Set<String> hierarchyClasses = collectHierarchyClasses(partition, supersByClass,
+                subsByClass);
         int index = 1;
         while (true) {
             String candidate = baseName + "_m" + index++;
             boolean collides = false;
-            for (MethodId member : partition) {
-                if (usedByOwner.getOrDefault(member.owner(), Set.of()).contains(candidate)) {
+            for (String owner : hierarchyClasses) {
+                if (usedByOwner.getOrDefault(owner, Set.of()).contains(candidate)) {
                     collides = true;
                     break;
                 }
@@ -358,6 +379,40 @@ public final class ShadowingDisambiguatorTransformer implements BytecodeTransfor
                 return candidate;
             }
         }
+    }
+
+    private static Set<String> collectHierarchyClasses(Set<MethodId> partition,
+            Map<String, List<String>> supersByClass, Map<String, List<String>> subsByClass) {
+        Set<String> related = new HashSet<>();
+        Deque<String> up = new ArrayDeque<>();
+        Deque<String> down = new ArrayDeque<>();
+        for (MethodId member : partition) {
+            if (related.add(member.owner())) {
+                up.add(member.owner());
+                down.add(member.owner());
+            }
+        }
+        Set<String> visitedUp = new HashSet<>(related);
+        while (!up.isEmpty()) {
+            String current = up.poll();
+            for (String sup : supersByClass.getOrDefault(current, List.of())) {
+                if (visitedUp.add(sup)) {
+                    related.add(sup);
+                    up.add(sup);
+                }
+            }
+        }
+        Set<String> visitedDown = new HashSet<>(related);
+        while (!down.isEmpty()) {
+            String current = down.poll();
+            for (String sub : subsByClass.getOrDefault(current, List.of())) {
+                if (visitedDown.add(sub)) {
+                    related.add(sub);
+                    down.add(sub);
+                }
+            }
+        }
+        return related;
     }
 
     private static List<MethodId> collectVisibleMethods(Library library, String startOwner) {

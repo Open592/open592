@@ -211,4 +211,47 @@ public final class AstPostProcessorTest {
         assertTrue(output.contains("Copies a byte slice into the packet buffer."),
                 () -> "Missing reordered+stripped pArrayBuffer Javadoc in:\n" + output);
     }
+
+    /**
+     * Formats bitwise mask literals and 32-bit ARGB color constants in uppercase hexadecimal while
+     * leaving decimal sentinels such as {@code -1000000}, {@code -999999}, and {@code -2147483647}
+     * untouched.
+     *
+     * @param tempDir temporary compilation directory
+     * @throws Exception if file I/O or compilation fails
+     */
+    @Test
+    public void formatsHexBitmasksAndArgbColorLiteralsWithoutTouchingSentinels(
+            @TempDir Path tempDir) throws Exception {
+        AstPostProcessor processor = new AstPostProcessor();
+        String output = processor.processSource("""
+                final class HexLiteralSample {
+                    static int blend(int a, int b) {
+                        int black = -16777216;
+                        int overlay = -1713569622;
+                        int sentinel = -999999;
+                        int minSentinel = -2147483647;
+                        int masked = (a & 255) | (b & 16777215);
+                        int rb = (a & 16711935) + (b & -16711936);
+                        return black ^ overlay ^ sentinel ^ minSentinel ^ masked ^ rb;
+                    }
+                }
+                """, null);
+
+        assertTrue(output.contains("int black = 0xFF000000;"), () -> output);
+        assertTrue(output.contains("int overlay = 0x99DD00AA;"), () -> output);
+        assertTrue(output.contains("int sentinel = -999999;"), () -> output);
+        assertTrue(output.contains("int minSentinel = -2147483647;"), () -> output);
+        assertTrue(output.contains("a & 0xFF"), () -> output);
+        assertTrue(output.contains("b & 0xFFFFFF"), () -> output);
+        assertTrue(output.contains("a & 0xFF00FF"), () -> output);
+        assertTrue(output.contains("b & 0xFF00FF00"), () -> output);
+
+        Path srcDir = Files.createDirectories(tempDir.resolve("src"));
+        Path classesDir = tempDir.resolve("classes");
+        Files.writeString(srcDir.resolve("HexLiteralSample.java"), output, StandardCharsets.UTF_8);
+        CompileResult compile = new SourceCompiler(null).compileDirectory(srcDir, classesDir,
+                List.of());
+        assertTrue(compile.success(), () -> "Compile errors: " + compile.diagnostics());
+    }
 }
