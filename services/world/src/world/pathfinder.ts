@@ -9,14 +9,15 @@ const UNREACHED = 99_999_999;
 const APPROACH_COST_LIMIT = 100;
 const APPROACH_RADIUS = 10;
 
-const BLOCK_WEST = 0x4224_0000;
-const BLOCK_EAST = 0x6024_0000;
-const BLOCK_SOUTH = 0x40a4_0000;
-const BLOCK_NORTH = 0x4824_0000;
-const BLOCK_SOUTH_WEST = 0x43a4_0000;
-const BLOCK_SOUTH_EAST = 0x60e4_0000;
-const BLOCK_NORTH_WEST = 0x4e24_0000;
-const BLOCK_NORTH_EAST = 0x7824_0000;
+const BLOCK_TILE = CLIP_FLAGS.BLOCKED_TILE | CLIP_FLAGS.FLOOR_DECORATION | CLIP_FLAGS.OCCUPIED;
+const BLOCK_WEST = BLOCK_TILE | CLIP_FLAGS.WALL_E;
+const BLOCK_EAST = BLOCK_TILE | CLIP_FLAGS.WALL_W;
+const BLOCK_SOUTH = BLOCK_TILE | CLIP_FLAGS.WALL_N;
+const BLOCK_NORTH = BLOCK_TILE | CLIP_FLAGS.WALL_S;
+const BLOCK_SOUTH_WEST = BLOCK_TILE | CLIP_FLAGS.WALL_NE | CLIP_FLAGS.WALL_E | CLIP_FLAGS.WALL_N;
+const BLOCK_SOUTH_EAST = BLOCK_TILE | CLIP_FLAGS.WALL_NW | CLIP_FLAGS.WALL_W | CLIP_FLAGS.WALL_N;
+const BLOCK_NORTH_WEST = BLOCK_TILE | CLIP_FLAGS.WALL_SE | CLIP_FLAGS.WALL_E | CLIP_FLAGS.WALL_S;
+const BLOCK_NORTH_EAST = BLOCK_TILE | CLIP_FLAGS.WALL_SW | CLIP_FLAGS.WALL_W | CLIP_FLAGS.WALL_S;
 
 /** Absolute world tile coordinates on the active plane. */
 export interface TilePoint {
@@ -219,7 +220,7 @@ class RouteSearch {
   }
 }
 
-/** Runs the 592 client's 128x128 BFS route finder over {@code clip} and returns corner waypoints. */
+/** Runs the 128x128 BFS route finder over Tier 1 physical collision flags on {@code clip}. */
 export function findPath(
   clip: ClipMap,
   plane: number,

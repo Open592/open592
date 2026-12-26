@@ -15,6 +15,8 @@ export interface LocClipDefinition {
   readonly clipType: number;
   /** Whether this loc blocks projectiles/line of sight. */
   readonly blockProjectile: boolean;
+  /** Whether this loc writes Tier 3 route-blocker flags (cleared by Archive 16 opcode 74, {@code breakroutefinding}). */
+  readonly blockRoute: boolean;
   /** Display name (empty string when unnamed or {@code "null"}). */
   readonly name: string;
   /** Non-empty interaction option labels. */
@@ -27,6 +29,7 @@ export const DEFAULT_LOC_CLIP: LocClipDefinition = {
   length: 1,
   clipType: 2,
   blockProjectile: true,
+  blockRoute: true,
   name: "",
   actions: [],
 };
@@ -165,7 +168,7 @@ export function decodeLocDefinition(data: Uint8Array): LocClipDefinition {
   let length = 1;
   let clipType = 2;
   let blockProjectile = true;
-  let ignoreClip = false;
+  let blockRoute = true;
   let name = "";
   const actions: string[] = [];
 
@@ -189,7 +192,7 @@ export function decodeLocDefinition(data: Uint8Array): LocClipDefinition {
     } else if (op === 27) {
       clipType = 1;
     } else if (op === 74) {
-      ignoreClip = true;
+      blockRoute = false;
     } else if ((op >= 30 && op < 35) || (op >= 150 && op < 155)) {
       actions.push(buf.gjstr());
     } else if (!skipSimpleOpcode(op, buf) && !skipComplexOpcode(op, buf)) {
@@ -197,11 +200,7 @@ export function decodeLocDefinition(data: Uint8Array): LocClipDefinition {
     }
   }
 
-  if (ignoreClip) {
-    clipType = 0;
-    blockProjectile = false;
-  }
-  return { width, length, clipType, blockProjectile, name, actions };
+  return { width, length, clipType, blockProjectile, blockRoute, name, actions };
 }
 
 /** Lazily decodes and caches Archive 16 loc clipping definitions one group at a time. */

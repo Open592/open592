@@ -25,3 +25,19 @@ The TypeScript backend targets 2,000 concurrent players per world on a determini
 - **Single-world dev (`just server`):** Composes an embedded SQLite Coordinator, `AssetServer` (`modewhere=0`), and one `WorldRuntime` over Cap'n Web `InProcessTransport`. Reads `OPEN592_HOST`, `OPEN592_PUBLIC_HOST`, `OPEN592_HTTP_PORT`, `OPEN592_GAME_PORT`, `OPEN592_WORLD_ID`, `OPEN592_AUTH_MODE` (`dev-auto-create` | `strict`), `OPEN592_SQLITE_PATH`, `OPEN592_MODEWHERE`, `OPEN592_NONFREE_DIR`, `OPEN592_CACHE_DIR`, `OPEN592_KEYS_PATH`, and optional `OPEN592_RSA_*` overrides via `server/src/config.ts`.
 - **Multi-world dev (`just server-multi`):** Boots one Coordinator, one `WTQA` (`modewhere=2`, `worldid=1`) `AssetServer` on `:8000`, World 1 (`127.0.0.1:40001`, Members), and World 2 (`127.0.0.1:40002`, Free) so macOS, Linux, and Windows can hop between worlds on loopback without extra IP aliases.
 - **Standalone distributed deployment (`just coordinator` + `just world`):** Run `just coordinator` with `OPEN592_COORDINATOR_PORT`, `OPEN592_COORDINATOR_TOKEN`, and `OPEN592_DATABASE_URL` (PostgreSQL) or `OPEN592_SQLITE_PATH`, then connect one or more `just world` processes via `OPEN592_WORLD_ID`, `OPEN592_GAME_PORT`, `OPEN592_WORLD_MEMBERS`, `OPEN592_COORDINATOR_URL`, and `OPEN592_COORDINATOR_TOKEN`.
+
+## Collision & Pathfinding
+
+`@open592/world` reconstructs each player's active 104×104 scene collision grid (`ClipMap`) from the same Archive 5 terrain/loc streams and Archive 16 `LocType` definitions as the revision-592 client, using three bit tiers per tile:
+
+| Tier   | Shift   | Bits                        | Populated When                                                                 | Purpose                                                              |
+| ------ | ------- | --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Tier 1 | `<< 0`  | `0x1..0x80`, `0x100`        | Any wall/solid loc with `clipType != 0`                                        | Authoritative physical movement (`findPath`, `canStep`, `isBlocked`) |
+| Tier 2 | `<< 9`  | `0x200..0x10000`, `0x20000` | `blockProjectile` is true (not cleared by opcode 17 or 18)                     | Projectile and line-of-sight obstruction                             |
+| Tier 3 | `<< 22` | `0x400000..0x40000000`      | `blockRoute` is true (not cleared by Archive 16 opcode 74 `breakroutefinding`) | Client-style route-blocker layer used for across-counter routing     |
+
+Tile-wide bits `0x40000` (`FLOOR_DECORATION`, written for shape-22 locs with `clipType === 1`) and `0x200000` (`BLOCKED_TILE`, terrain flag bit 0) block movement across both Tier 1 and Tier 3.
+
+### Archive 16 Opcode 74 (`breakroutefinding`)
+
+Interactable bank booths (e.g. Falador `11758`, Lumbridge `36786`, Draynor `2213`, Varrock `11402`, Al Kharid `35647`), pub bars, shop counters, closed border-guard doors/gates, and invisible chasm barriers carry Archive 16 opcode 74. On the client, `LocTypeList.get()` zeroes `clipType` for opcode-74 locs so local route prediction does not reject clicks aimed at NPCs behind a counter. On the authoritative server, `decodeLocDefinition` keeps `clipType` and `blockProjectile` intact and clears only `blockRoute` (omitting Tier 3 while preserving Tier 1 `OCCUPIED` / wall flags). Both `findPath` and `canStep` enforce Tier 1 flags, stopping players cleanly adjacent to bank booths and immediately reconciling any client-predicted minimap flag via `SET_MAP_FLAG`.

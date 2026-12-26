@@ -60,10 +60,7 @@ export class ClipMap {
 
   /** Returns true when nothing can stand on {@code (plane, x, z)}. */
   isBlocked(plane: number, x: number, z: number): boolean {
-    const mask =
-      CLIP_FLAGS.BLOCKED_TILE |
-      CLIP_FLAGS.FLOOR_DECORATION |
-      (CLIP_FLAGS.OCCUPIED << CLIP_FLAGS.ROUTE_SHIFT);
+    const mask = CLIP_FLAGS.BLOCKED_TILE | CLIP_FLAGS.FLOOR_DECORATION | CLIP_FLAGS.OCCUPIED;
     return (this.flags(plane, x, z) & mask) !== 0;
   }
 
@@ -91,8 +88,15 @@ export class ClipMap {
     }
     if (shape >= 0 && shape <= 3) {
       for (const edge of wallEdgesFor(shape, rotation)) {
-        this.#applyEdge(grid, x, z, edge.nearBits, def.blockProjectile);
-        this.#applyEdge(grid, x + edge.dx, z + edge.dz, edge.farBits, def.blockProjectile);
+        this.#applyEdge(grid, x, z, edge.nearBits, def.blockProjectile, def.blockRoute);
+        this.#applyEdge(
+          grid,
+          x + edge.dx,
+          z + edge.dz,
+          edge.farBits,
+          def.blockProjectile,
+          def.blockRoute,
+        );
       }
       return;
     }
@@ -100,7 +104,7 @@ export class ClipMap {
       const oddRotation = (rotation & 1) === 1;
       const width = oddRotation ? def.length : def.width;
       const length = oddRotation ? def.width : def.length;
-      this.#applyObject(grid, x, z, width, length, def.blockProjectile);
+      this.#applyObject(grid, x, z, width, length, def.blockProjectile, def.blockRoute);
       return;
     }
     if (shape === 22 && def.clipType === 1) {
@@ -235,14 +239,24 @@ export class ClipMap {
     }
   }
 
-  #applyEdge(grid: Int32Array, x: number, z: number, bits: number, blockProjectile: boolean): void {
+  #applyEdge(
+    grid: Int32Array,
+    x: number,
+    z: number,
+    bits: number,
+    blockProjectile: boolean,
+    blockRoute: boolean,
+  ): void {
     const index = this.#index(x, z);
     if (index === -1) {
       return;
     }
-    let mask = bits | (bits << CLIP_FLAGS.ROUTE_SHIFT);
+    let mask = bits;
     if (blockProjectile) {
       mask |= bits << CLIP_FLAGS.PROJECTILE_SHIFT;
+    }
+    if (blockRoute) {
+      mask |= bits << CLIP_FLAGS.ROUTE_SHIFT;
     }
     grid[index] = (grid[index] ?? 0) | mask;
   }
@@ -254,10 +268,14 @@ export class ClipMap {
     width: number,
     length: number,
     blockProjectile: boolean,
+    blockRoute: boolean,
   ): void {
-    let mask = CLIP_FLAGS.OCCUPIED | (CLIP_FLAGS.OCCUPIED << CLIP_FLAGS.ROUTE_SHIFT);
+    let mask = CLIP_FLAGS.OCCUPIED;
     if (blockProjectile) {
       mask |= CLIP_FLAGS.OCCUPIED << CLIP_FLAGS.PROJECTILE_SHIFT;
+    }
+    if (blockRoute) {
+      mask |= CLIP_FLAGS.OCCUPIED << CLIP_FLAGS.ROUTE_SHIFT;
     }
     for (let dx = 0; dx < width; dx += 1) {
       for (let dz = 0; dz < length; dz += 1) {
