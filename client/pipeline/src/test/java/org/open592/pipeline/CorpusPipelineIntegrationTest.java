@@ -267,6 +267,18 @@ public final class CorpusPipelineIntegrationTest {
         assertTrue(playerInfoSource.contains(
                 "static final void decodePlayerInfo(IsaacPacket packet, int packetSize)"));
         assertTrue(playerInfoSource.contains("gpi1 pos:"));
+        assertTrue(playerInfoSource.contains("PlayerEntity.playAnimation("));
+        assertTrue(playerInfoSource.contains("player.setSpotAnim("));
+
+        String seqTypeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/SeqType.java"), StandardCharsets.UTF_8);
+        assertTrue(seqTypeSource.contains("int[] frameDelays;"));
+        assertTrue(seqTypeSource.contains("int[] frameIds;"));
+
+        String spotAnimTypeSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/SpotAnimType.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(spotAnimTypeSource.contains("int seqId;"));
 
         String collisionMapSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/CollisionMap.java"),

@@ -1,6 +1,11 @@
 import { BitWriter, GPI_MASKS, GPI_MASK_ORDER, PacketBuffer, concatBytes } from "@open592/protocol";
 
-import { encodeAppearanceBlob, runDirectionCode, walkDirectionCode } from "./playerAppearance.ts";
+import {
+  MOVE_TYPE,
+  encodeAppearanceBlob,
+  runDirectionCode,
+  walkDirectionCode,
+} from "./playerAppearance.ts";
 import type { PlayerEntity } from "./playerAppearance.ts";
 
 /** Total player slots in the revision-592 GPI array (indices 1..2047 are valid players). */
@@ -49,7 +54,17 @@ export class PlayerInfoEncoder {
     this.#players.set(entity.index, entity);
   }
 
-  /** Updates the scene base origin used for teleport local-coordinate encoding. */
+  /** Last synchronized scene base X origin. */
+  get baseX(): number {
+    return this.#baseX;
+  }
+
+  /** Last synchronized scene base Z origin. */
+  get baseZ(): number {
+    return this.#baseZ;
+  }
+
+  /** Updates the scene base origin tracked alongside the client's active scene window. */
   rebase(baseX: number, baseZ: number): void {
     this.#baseX = baseX;
     this.#baseZ = baseZ;
@@ -70,6 +85,7 @@ export class PlayerInfoEncoder {
       }
     }
     this.#flags.fill(0);
+    local.markSynced();
     const block = writer.toUint8Array();
     if (block.length !== GPI_LOGIN_BLOCK_BYTES) {
       throw new Error(
@@ -106,6 +122,7 @@ export class PlayerInfoEncoder {
       this.#flags[i] = (this.#flags[i] ?? 0) >>> 1;
     }
     for (const entity of this.#players.values()) {
+      entity.markSynced();
       entity.clearTick();
     }
     return concatBytes(parts);
@@ -172,14 +189,17 @@ export class PlayerInfoEncoder {
     }
 
     if (entity.teleported) {
-      const localX = entity.x - this.#baseX;
-      const localZ = entity.z - this.#baseZ;
+      const signedDx = entity.x - entity.lastSyncedX;
+      const signedDz = entity.z - entity.lastSyncedZ;
+      const dPlane = (entity.plane - entity.lastSyncedPlane) & 0x3;
       writer.writeBits(3, 2);
-      writer.writeBits(1, 1);
-      writer.writeBits(
-        ((entity.plane & 0x3) << 28) | ((localX & 0x3fff) << 14) | (localZ & 0x3fff),
-        30,
-      );
+      if (signedDx >= -16 && signedDx <= 15 && signedDz >= -16 && signedDz <= 15) {
+        writer.writeBits(0, 1);
+        writer.writeBits((dPlane << 10) | ((signedDx & 0x1f) << 5) | (signedDz & 0x1f), 12);
+      } else {
+        writer.writeBits(1, 1);
+        writer.writeBits((dPlane << 28) | ((signedDx & 0x3fff) << 14) | (signedDz & 0x3fff), 30);
+      }
       return;
     }
 
@@ -223,12 +243,32 @@ export class PlayerInfoEncoder {
       if ((mask & bit) === 0) {
         continue;
       }
-      if (bit === GPI_MASKS.ANIM && entity.pendingAnim !== undefined) {
-        buf.p2(entity.pendingAnim & 0xffff);
+      if (bit === GPI_MASKS.FACE_DIRECTION && entity.pendingFaceDirection !== undefined) {
+        buf.p2(entity.pendingFaceDirection & 0xffff);
       } else if (bit === GPI_MASKS.SAY && entity.pendingSay !== undefined) {
         buf.pjstr(entity.pendingSay);
+      } else if (bit === GPI_MASKS.SPOTANIM_2 && entity.pendingSpotAnim2 !== undefined) {
+        const s2 = entity.pendingSpotAnim2;
+        buf
+          .p2Alt1(s2.id < 0 ? 0xffff : s2.id & 0xffff)
+          .p4Alt3(((s2.height & 0xffff) << 16) | (s2.delay & 0xffff))
+          .p1Alt2(s2.rotation & 0xff);
       } else if (bit === GPI_MASKS.MOVE_TYPE && entity.pendingMoveType !== undefined) {
         buf.p1Alt2(entity.pendingMoveType);
+      } else if (bit === GPI_MASKS.SPOTANIM_1 && entity.pendingSpotAnim1 !== undefined) {
+        const s1 = entity.pendingSpotAnim1;
+        buf
+          .p2Alt1(s1.id < 0 ? 0xffff : s1.id & 0xffff)
+          .p4(((s1.height & 0xffff) << 16) | (s1.delay & 0xffff))
+          .p1Alt3(s1.rotation & 0xff);
+      } else if (bit === GPI_MASKS.ANIM && entity.pendingAnim !== undefined) {
+        const anim = entity.pendingAnim;
+        buf.p2(anim.id < 0 ? 0xffff : anim.id & 0xffff).p1(anim.delay & 0xff);
+      } else if (
+        bit === GPI_MASKS.TEMP_MOVE_TYPE &&
+        (entity.pendingTempMoveType !== undefined || entity.teleported)
+      ) {
+        buf.p1Alt2(entity.pendingTempMoveType ?? MOVE_TYPE.TELEPORT);
       } else if (bit === GPI_MASKS.APPEARANCE) {
         const blob = encodeAppearanceBlob(entity.appearance);
         buf.p1(blob.length).pbytes(blob);

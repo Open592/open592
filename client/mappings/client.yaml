@@ -3179,6 +3179,10 @@ fields:
     name: type
     provenance: nxt:libs/js5/Js5DiskCache
     doc: Disk operation type (1 synchronous read, 2 async write, 3 async read).
+  lh.Fc I:
+    name: deferredMoveZ
+    provenance: 592:crossref/gpi
+    doc: Deferred target local Z coordinate awaiting extended GPI TEMP_MOVE_TYPE (0x200) resolution.
   lh.Gc Ljava/lang/String;:
     name: displayName
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
@@ -3196,6 +3200,10 @@ fields:
     name: appearance
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
     doc: Decoded PlayerAppearance state managing body kits, colours, and cached models.
+  lh.Qc I:
+    name: faceDirection
+    provenance: 592:crossref/gpi
+    doc: Pending 14-bit facing yaw set by GPI extended mask 0x40 and applied once the route empties.
   lh.Rc I:
     name: basId
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
@@ -3212,10 +3220,18 @@ fields:
     name: combatRange
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
     doc: Wilderness/PvP combat range bracket, or -1 when unused.
+  lh.Zc Z:
+    name: deferredMove
+    provenance: 592:crossref/gpi
+    doc: Flag deferring GPI move/teleport application until extended masks decode TEMP_MOVE_TYPE (127 = instant teleport).
   lh.bd I:
     name: combatLevelWithSummoning
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
     doc: Combat level including Summoning decoded from the GPI appearance block.
+  lh.ed I:
+    name: deferredMoveX
+    provenance: 592:crossref/gpi
+    doc: Deferred target local X coordinate awaiting extended GPI TEMP_MOVE_TYPE (0x200) resolution.
   lh.fd I:
     name: skillLevel
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
@@ -3289,15 +3305,47 @@ fields:
     move_to: MiniMap
     provenance: nxt:jag::ClientMiniMap
     doc: Rendered 512x512 terrain and wall minimap texture for the active build area.
+  lp.a [I:
+    name: frameIds
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Packed frame-group and frame-index IDs for each animation keyframe.
+  lp.d I:
+    name: animType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Animation precedence mode while standing or moving (opcode 9).
   lp.l Lsp;:
     name: WTI
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: ModeWhere(5) internal staging environment.
+  lp.n I:
+    name: replayMode
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Replay behavior when the same sequence is re-triggered (0 ignore, 1 restart, 2 reset loop counter).
   lp.o I:
     name: dirtyRectCount
     provenance: 592:crossref/toolkit-api
     doc: Number of active Fixed-mode interface dirty rectangles tracked in dirtyRects.
+  lp.p I:
+    name: leftHandOverride
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Left-hand equipment model override during playback (65535 hides held offhand item).
+  lp.r I:
+    name: walkType
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Movement interruption policy (1 cancels active sequence when the entity steps).
+  lp.v [I:
+    name: frameDelays
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Per-keyframe playback durations measured in 20ms client cycles.
+  lp.x I:
+    name: priority
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Sequence priority level controlling whether a new animation replaces an active one.
+  lp.z I:
+    name: rightHandOverride
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SeqType
+    doc: Right-hand equipment model override during playback (65535 hides held weapon).
   lq.a J:
     name: position
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
@@ -3904,11 +3952,23 @@ fields:
     move_to: PlayerEntity
     provenance: nxt:libs/game/runetek5/scene/entities/PlayerEntity
     doc: Active world PlayerEntity pool indexed by server player index (2048 slots).
+  nm.n I:
+    name: modelId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
+    doc: Archive 7 model ID rendered for this spot-animation effect.
+  nm.r Z:
+    name: looping
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
+    doc: Whether this spot-animation replays while attached to an entity.
   nm.s Lgk;:
     name: RUNESCAPE_LOADING
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: RuneScape boot loading banner.
+  nm.w I:
+    name: seqId
+    provenance: nxt:libs/oldscape/rs2lib/configdecoder/SpotType
+    doc: Archive 20 SeqType ID driving this spot-animation, or -1 for static models.
   np.H Lgk;:
     name: LOADING_WORLDMAP
     move_to: LocalizedText
@@ -4588,10 +4648,30 @@ fields:
     name: centerY
     provenance: 592:crossref/toolkit-safemode
     doc: Vertical viewport projection centre Y in pixels.
+  r.A I:
+    name: spotAnim1Height
+    provenance: 592:crossref/gpi
+    doc: Vertical height offset in client units for primary attached spotAnim1Id.
+  r.Ab I:
+    name: spotAnim2Rotation
+    provenance: 592:crossref/gpi
+    doc: Packed rotation and flags byte for secondary attached spotAnim2Id.
+  r.Cb I:
+    name: spotAnim1StartCycle
+    provenance: 592:crossref/gpi
+    doc: Client tick cycle at which primary attached spotAnim1Id starts playing.
+  r.E I:
+    name: spotAnim1Rotation
+    provenance: 592:crossref/gpi
+    doc: Packed rotation and flags byte for primary attached spotAnim1Id.
   r.J I:
     name: activeSeqId
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
     doc: Active action animation sequence ID, or -1.
+  r.Mb I:
+    name: spotAnim2StartCycle
+    provenance: 592:crossref/gpi
+    doc: Client tick cycle at which secondary attached spotAnim2Id starts playing.
   r.U I:
     name: spotAnim1Id
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
@@ -4628,6 +4708,10 @@ fields:
     name: spotAnim2Id
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
     doc: Secondary attached SpotAnimType ID, or -1.
+  r.qb I:
+    name: activeSeqDelay
+    provenance: 592:crossref/gpi
+    doc: Remaining delay in 20ms client cycles before activeSeqId begins advancing frames.
   r.qc [Lt;:
     name: models
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
@@ -4636,6 +4720,10 @@ fields:
     name: routeMoveTypes
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
     doc: Per-waypoint GPI movement speed codes (0 crawl, 1 walk, 2 run).
+  r.xb I:
+    name: spotAnim2Height
+    provenance: 592:crossref/gpi
+    doc: Vertical height offset in client units for secondary attached spotAnim2Id.
   rb.i Lgk;:
     name: LOADED_UPDATE_LIST
     move_to: LocalizedText
@@ -6270,6 +6358,15 @@ methods:
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: Returns all ModeWhere deployment environment constants.
+  aq.a (ILlh;ZI)V:
+    name: playAnimation
+    move_to: PlayerEntity
+    arguments:
+      0: delay
+      1: player
+      3: seqId
+    provenance: 592:crossref/gpi
+    doc: Triggers or cancels an Archive 20 animation sequence on player for GPI extended mask 0x8.
   ar.f (I)V:
     name: init
     move_to: ClientConsole
@@ -8149,6 +8246,15 @@ methods:
     name: getBasId
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
     doc: Returns this entity's active Base Animation Set ID.
+  r.a (IIIZI)V:
+    name: setSpotAnim
+    arguments:
+      0: rotation
+      1: heightAndDelay
+      3: secondarySlot
+      4: spotAnimId
+    provenance: 592:crossref/gpi
+    doc: Attaches or clears a primary (0x1000) or secondary (0x40000) SpotAnimType effect with height, delay, and rotation.
   r.c (I)Lmp;:
     name: getBasType
     provenance: nxt:libs/game/runetek5/scene/entities/PathingEntity
@@ -8505,6 +8611,16 @@ methods:
       0: reloadRootInterface
     provenance: 592:crossref/logout
     doc: Unmounts all sub-interfaces, switches topLevelInterfaceId back to loginScreenInterfaceId, resets localPlayer, and transitions to gameState 10 or 28.
+  sv.a ([I[ILlh;I[I)V:
+    name: playWornAnimations
+    move_to: PlayerEntity
+    arguments:
+      0: slotMasks
+      1: delays
+      2: player
+      4: seqIds
+    provenance: 592:crossref/gpi
+    doc: Triggers per-equipment-slot partial animations on player for GPI extended mask 0x10000.
   t.a ()[Lbu;:
     name: getEmitters
     provenance: 592:crossref/particles

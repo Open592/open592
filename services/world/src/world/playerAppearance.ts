@@ -1,11 +1,32 @@
 import { GPI_MASKS, PacketBuffer } from "@open592/protocol";
 
-/** GPI movement speed types written under extended mask {@code 0x1}. */
+/** GPI movement speed types written under mask {@code 0x1} (persistent) or {@code 0x200} (temporary). */
 export const MOVE_TYPE = {
   CRAWL: 0,
   WALK: 1,
   RUN: 2,
+  TELEPORT: 127,
 } as const;
+
+/** Pending single-sequence animation payload for GPI extended mask {@code 0x8}. */
+export interface PendingAnim {
+  /** Archive 20 {@code SeqType} id, or {@code -1} to cancel the active animation. */
+  readonly id: number;
+  /** Start delay in 20ms client cycles ({@code 0..255}). */
+  readonly delay: number;
+}
+
+/** Pending graphical effect payload for GPI extended masks {@code 0x1000} (slot 1) and {@code 0x40000} (slot 2). */
+export interface PendingSpotAnim {
+  /** Archive 21 {@code SpotAnimType} id, or {@code -1} to clear the slot. */
+  readonly id: number;
+  /** Vertical height offset above ground in client units. */
+  readonly height: number;
+  /** Start delay in 20ms client cycles ({@code 0..65535}). */
+  readonly delay: number;
+  /** Packed rotation/flags byte. */
+  readonly rotation: number;
+}
 
 const KIT_BASE = 256;
 const SLOT_COUNT = 12;
@@ -125,6 +146,12 @@ export class PlayerEntity {
   z: number;
   /** Plane index (0..3). */
   plane: number;
+  /** Last absolute X coordinate synchronized to the client via GPI. */
+  lastSyncedX: number;
+  /** Last absolute Z coordinate synchronized to the client via GPI. */
+  lastSyncedZ: number;
+  /** Last plane index synchronized to the client via GPI. */
+  lastSyncedPlane: number;
   /** Current visual appearance data. */
   appearance: PlayerAppearance;
   /** Pending movement delta taken during the current tick. */
@@ -135,12 +162,20 @@ export class PlayerEntity {
   teleported = false;
   /** Whether to emit the {@code 0x20} appearance block on the next GPI tick. */
   pendingAppearance = true;
+  /** Optional 14-bit facing yaw for mask {@code 0x40}. */
+  pendingFaceDirection: number | undefined;
   /** Optional overhead chat line for mask {@code 0x400}. */
   pendingSay: string | undefined;
-  /** Optional animation sequence id for mask {@code 0x40}. */
-  pendingAnim: number | undefined;
-  /** Movement interpolation speed for mask {@code 0x1}. */
+  /** Optional animation sequence payload for mask {@code 0x8}. */
+  pendingAnim: PendingAnim | undefined;
+  /** Optional primary spot-animation payload for mask {@code 0x1000}. */
+  pendingSpotAnim1: PendingSpotAnim | undefined;
+  /** Optional secondary spot-animation payload for mask {@code 0x40000}. */
+  pendingSpotAnim2: PendingSpotAnim | undefined;
+  /** Persistent movement interpolation speed for mask {@code 0x1}. */
   pendingMoveType: number | undefined;
+  /** Single-tick temporary movement speed override for mask {@code 0x200} ({@code 127} = instant teleport). */
+  pendingTempMoveType: number | undefined;
 
   /** Initializes a player entity at absolute coordinates {@code (x, z, plane)}. */
   constructor(index: number, x: number, z: number, plane: number, appearance: PlayerAppearance) {
@@ -148,20 +183,68 @@ export class PlayerEntity {
     this.x = x;
     this.z = z;
     this.plane = plane;
+    this.lastSyncedX = x;
+    this.lastSyncedZ = z;
+    this.lastSyncedPlane = plane;
     this.appearance = appearance;
+  }
+
+  /** Snaps coordinates to {@code (x, z, plane)} and schedules an instant GPI type-3 teleport. */
+  teleportTo(x: number, z: number, plane: number): void {
+    this.x = x;
+    this.z = z;
+    this.plane = plane;
+    this.step = undefined;
+    this.running = false;
+    this.teleported = true;
+    this.pendingTempMoveType = MOVE_TYPE.TELEPORT;
+  }
+
+  /** Schedules an Archive 20 animation sequence ({@code -1} cancels) for mask {@code 0x8}. */
+  playAnim(id: number, delay = 0): void {
+    this.pendingAnim = { id, delay };
+  }
+
+  /** Schedules an Archive 21 spot-animation ({@code -1} clears) on slot 1 ({@code 0x1000}) or slot 2 ({@code 0x40000}). */
+  playSpotAnim(id: number, height = 0, delay = 0, rotation = 0, slot: 1 | 2 = 1): void {
+    const payload: PendingSpotAnim = { id, height, delay, rotation };
+    if (slot === 2) {
+      this.pendingSpotAnim2 = payload;
+    } else {
+      this.pendingSpotAnim1 = payload;
+    }
+  }
+
+  /** Records the current position as synchronized with the client's GPI state. */
+  markSynced(): void {
+    this.lastSyncedX = this.x;
+    this.lastSyncedZ = this.z;
+    this.lastSyncedPlane = this.plane;
   }
 
   /** Computes the active GPI extended-update bitmask for the current tick. */
   extendedMask(): number {
     let mask = 0;
-    if (this.pendingAnim !== undefined) {
-      mask |= GPI_MASKS.ANIM;
+    if (this.pendingFaceDirection !== undefined) {
+      mask |= GPI_MASKS.FACE_DIRECTION;
     }
     if (this.pendingSay !== undefined) {
       mask |= GPI_MASKS.SAY;
     }
+    if (this.pendingSpotAnim2 !== undefined) {
+      mask |= GPI_MASKS.SPOTANIM_2;
+    }
     if (this.pendingMoveType !== undefined) {
       mask |= GPI_MASKS.MOVE_TYPE;
+    }
+    if (this.pendingSpotAnim1 !== undefined) {
+      mask |= GPI_MASKS.SPOTANIM_1;
+    }
+    if (this.pendingAnim !== undefined) {
+      mask |= GPI_MASKS.ANIM;
+    }
+    if (this.pendingTempMoveType !== undefined || this.teleported) {
+      mask |= GPI_MASKS.TEMP_MOVE_TYPE;
     }
     if (this.pendingAppearance) {
       mask |= GPI_MASKS.APPEARANCE;
@@ -180,8 +263,12 @@ export class PlayerEntity {
     this.running = false;
     this.teleported = false;
     this.pendingAppearance = false;
+    this.pendingFaceDirection = undefined;
     this.pendingSay = undefined;
     this.pendingAnim = undefined;
+    this.pendingSpotAnim1 = undefined;
+    this.pendingSpotAnim2 = undefined;
     this.pendingMoveType = undefined;
+    this.pendingTempMoveType = undefined;
   }
 }

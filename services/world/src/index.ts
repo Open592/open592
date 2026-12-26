@@ -134,7 +134,7 @@ export {
   runDirectionCode,
   walkDirectionCode,
 } from "./world/playerAppearance.ts";
-export type { PlayerAppearance } from "./world/playerAppearance.ts";
+export type { PendingAnim, PendingSpotAnim, PlayerAppearance } from "./world/playerAppearance.ts";
 export {
   LUMBRIDGE_SPAWN,
   MAX_SKILL_LEVEL,

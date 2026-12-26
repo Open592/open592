@@ -41,3 +41,22 @@ Tile-wide bits `0x40000` (`FLOOR_DECORATION`, written for shape-22 locs with `cl
 ### Archive 16 Opcode 74 (`breakroutefinding`)
 
 Interactable bank booths (e.g. Falador `11758`, Lumbridge `36786`, Draynor `2213`, Varrock `11402`, Al Kharid `35647`), pub bars, shop counters, closed border-guard doors/gates, and invisible chasm barriers carry Archive 16 opcode 74. On the client, `LocTypeList.get()` zeroes `clipType` for opcode-74 locs so local route prediction does not reject clicks aimed at NPCs behind a counter. On the authoritative server, `decodeLocDefinition` keeps `clipType` and `blockProjectile` intact and clears only `blockRoute` (omitting Tier 3 while preserving Tier 1 `OCCUPIED` / wall flags). Both `findPath` and `canStep` enforce Tier 1 flags, stopping players cleanly adjacent to bank booths and immediately reconciling any client-predicted minimap flag via `SET_MAP_FLAG`.
+
+## GPI Player Synchronization (`PLAYER_INFO`)
+
+`PlayerInfoEncoder` emits 4-pass skip-encoded `PLAYER_INFO` (opcode `97`) updates matching `PlayerInfo.decodeLocalPlayerUpdate` and `decodePlayerUpdateMask`:
+
+- **Modular delta teleports (movement mode `3`):** Both the compact 12-bit form (`dx, dz` in `[-16, +15]`) and 30-bit form (`(dPlane << 28) | (dX << 14) | dZ`) encode deltas relative to the player's last synchronized position (`lastSyncedX/Z/Plane`), which stays invariant even when `REBUILD_NORMAL` shifts `sceneBaseX`/`sceneBaseZ` on the same tick.
+- **Instant snap vs. interpolated move (`TEMP_MOVE_TYPE = 127`):** When extended masks are present on a movement tick, the client defers position updates into `PlayerEntity.deferredMoveX`/`deferredMoveZ` and snaps via `PlayerEntity.teleport(...)` only when mask `0x200` carries `MOVE_TYPE.TELEPORT` (`127`); without it, the client calls `PlayerEntity.move(...)` and slides across tiles.
+- **Extended-update mask order:** Multi-byte masks chain through continuation bits `0x4` (byte 2) and `0x2000` (byte 3), serialized in client decode order:
+
+| Mask      | Name             | Wire Encoding                                                       |
+| --------- | ---------------- | ------------------------------------------------------------------- |
+| `0x40`    | `FACE_DIRECTION` | `p2(yaw)` (14-bit facing angle)                                     |
+| `0x400`   | `SAY`            | `pjstr(text)` (overhead chat)                                       |
+| `0x40000` | `SPOTANIM_2`     | `p2Alt1(id)`, `p4Alt3((height << 16) \| delay)`, `p1Alt2(rotation)` |
+| `0x1`     | `MOVE_TYPE`      | `p1Alt2(speed)` (`0` crawl, `1` walk, `2` run)                      |
+| `0x1000`  | `SPOTANIM_1`     | `p2Alt1(id)`, `p4((height << 16) \| delay)`, `p1Alt3(rotation)`     |
+| `0x8`     | `ANIM`           | `p2(seqId)` (`0xFFFF` resets), `p1(delay)`                          |
+| `0x200`   | `TEMP_MOVE_TYPE` | `p1Alt2(speed)` (`127` = instant teleport snap)                     |
+| `0x20`    | `APPEARANCE`     | `p1(len)`, `pbytes(blob)`                                           |

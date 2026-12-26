@@ -279,14 +279,18 @@ export const LOC_OP_OPCODES: ReadonlyMap<number, number> = new Map<number, numbe
   [11, 5],
 ]);
 
-/** GPI extended-update mask bit definitions. */
+/** GPI extended-update mask bit definitions verified against revision-592 {@code PlayerInfo.decodePlayerUpdateMask}. */
 export const GPI_MASKS = {
   MOVE_TYPE: 0x1,
   CONTINUATION_BYTE2: 0x4,
+  ANIM: 0x8,
   APPEARANCE: 0x20,
-  ANIM: 0x40,
+  FACE_DIRECTION: 0x40,
+  TEMP_MOVE_TYPE: 0x200,
   SAY: 0x400,
+  SPOTANIM_1: 0x1000,
   CONTINUATION_BYTE3: 0x2000,
+  SPOTANIM_2: 0x40000,
 } as const;
 
 /** Exact wire order in which the 592 client decodes GPI extended-update sections. */
