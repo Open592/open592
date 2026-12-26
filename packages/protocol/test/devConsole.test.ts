@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   CLIENT_OPCODES,
-  CLIENT_PREFIX_TRAPS,
   CONSOLE_COLUMN_SEPARATOR,
   MESSAGE_KIND,
-  MODE_WHERE,
   PacketBuffer,
   PLAYER_MOD_LEVEL,
   SERVER_OPCODES,
@@ -13,12 +11,9 @@ import {
   chunkMessageText,
   createPlayerPrivileges,
   decodeClientCheat,
-  defaultRightsForEnvironment,
   encodeCp1252,
-  findClientPrefixTrap,
   formatConsoleColumns,
   normalizeStaffRights,
-  parseTeleportTarget,
 } from "../src/index.ts";
 
 describe("Developer tools protocol primitives", () => {
@@ -60,74 +55,18 @@ describe("Developer tools protocol primitives", () => {
     expect(normalizeStaffRights(99)).toBe(STAFF_RIGHTS.JAGEX_MOD);
   });
 
-  it("defaults auto-created accounts to JMod on LOCAL and WTQA only", () => {
-    expect(defaultRightsForEnvironment(MODE_WHERE.LOCAL, "dev-auto-create")).toBe(
-      STAFF_RIGHTS.JAGEX_MOD,
-    );
-    expect(defaultRightsForEnvironment(MODE_WHERE.WTQA, "dev-auto-create")).toBe(
-      STAFF_RIGHTS.JAGEX_MOD,
-    );
-    expect(defaultRightsForEnvironment(MODE_WHERE.LIVE, "dev-auto-create")).toBe(
-      STAFF_RIGHTS.PLAYER,
-    );
-    expect(defaultRightsForEnvironment(undefined, "dev-auto-create")).toBe(STAFF_RIGHTS.PLAYER);
-    expect(defaultRightsForEnvironment(MODE_WHERE.WTQA, "strict")).toBe(STAFF_RIGHTS.PLAYER);
-    expect(defaultRightsForEnvironment(MODE_WHERE.LOCAL, "strict")).toBe(STAFF_RIGHTS.PLAYER);
-  });
-
-  it("decodes CLIENT_CHEAT payloads and detects client startsWith prefix traps", () => {
+  it("decodes raw CLIENT_CHEAT wire payloads", () => {
     const typedBody = new PacketBuffer().p1(0).pjstr("  Tele  Varrock   tablet ").toUint8Array();
     expect(decodeClientCheat(typedBody)).toEqual({
       fromShortcut: false,
       raw: "  Tele  Varrock   tablet ",
-      command: "tele",
-      args: ["Varrock", "tablet"],
     });
 
     const shortcutBody = new PacketBuffer().p1(1).pjstr("tele 0,50,50,22,18").toUint8Array();
     expect(decodeClientCheat(shortcutBody)).toEqual({
       fromShortcut: true,
       raw: "tele 0,50,50,22,18",
-      command: "tele",
-      args: ["0,50,50,22,18"],
     });
-
-    expect(CLIENT_PREFIX_TRAPS.length).toBe(16);
-    expect(findClientPrefixTrap("pcoords")).toBe("pc");
-    expect(findClientPrefixTrap("mchelp")).toBe("mc");
-    expect(findClientPrefixTrap("bloomtest")).toBe("bloom");
-    expect(findClientPrefixTrap("tele")).toBeUndefined();
-    expect(findClientPrefixTrap("help")).toBeUndefined();
-  });
-
-  it("parses both Jagex 5-part and space-separated teleport coordinate formats", () => {
-    expect(parseTeleportTarget(["0,50,50,22,18"])).toEqual({
-      x: 3222,
-      z: 3218,
-      plane: 0,
-      consumedArgs: 1,
-    });
-    expect(parseTeleportTarget(["2,50,53,12,32", "tablet"])).toEqual({
-      x: 3212,
-      z: 3424,
-      plane: 2,
-      consumedArgs: 1,
-    });
-    expect(parseTeleportTarget(["3212", "3424"])).toEqual({
-      x: 3212,
-      z: 3424,
-      plane: undefined,
-      consumedArgs: 2,
-    });
-    expect(parseTeleportTarget(["3212", "3424", "1", "standard"])).toEqual({
-      x: 3212,
-      z: 3424,
-      plane: 1,
-      consumedArgs: 3,
-    });
-    expect(parseTeleportTarget(["0,50,50,64,18"])).toBeUndefined();
-    expect(parseTeleportTarget(["3212", "3424", "4"])).toBeUndefined();
-    expect(parseTeleportTarget(["varrock"])).toBeUndefined();
   });
 
   it("formats console columns with backspace delimiters and chunks lines safely within varbyte limits", () => {

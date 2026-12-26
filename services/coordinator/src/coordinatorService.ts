@@ -20,8 +20,7 @@ import type {
   WorldRegisterResult,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import { STAFF_RIGHTS } from "@open592/protocol";
-import type { StaffRights, WorldDirectorySnapshot, WorldLifecycleState } from "@open592/protocol";
+import type { WorldDirectorySnapshot, WorldLifecycleState } from "@open592/protocol";
 import type { Open592Storage } from "@open592/storage";
 
 import {
@@ -29,17 +28,14 @@ import {
   handleCreateAccount,
   validateDobAndCountry,
 } from "./accountCreation.ts";
-import {
-  acquireSessionForWorld,
-  authenticateAccount,
-  defaultMembershipDeadlineMs,
-  toAccountSummary,
-} from "./sessionAuthenticator.ts";
-import type { CoordinatorAuthMode, CoordinatorServiceOptions } from "./sessionAuthenticator.ts";
+import { StrictAuthenticator, membershipDeadlineMs } from "./authenticator.ts";
+import type { AccountAuthenticator } from "./authenticator.ts";
+import { acquireSessionForWorld, toAccountSummary } from "./sessionAuthenticator.ts";
+import type { CoordinatorServiceOptions } from "./sessionAuthenticator.ts";
 import { WorldDirectory } from "./worldDirectory.ts";
 import type { EvictedWorld } from "./worldDirectory.ts";
 
-export type { CoordinatorAuthMode, CoordinatorServiceOptions };
+export type { CoordinatorServiceOptions };
 
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 5_000;
 const DEFAULT_LEASE_TTL_MS = 15_000;
@@ -49,11 +45,10 @@ const DEFAULT_EVICTION_HOP_BLOCK_MS = 10_000;
 export class CoordinatorService implements CoordinatorServiceHandler {
   readonly #storage: Open592Storage;
   readonly #logger: Logger;
-  readonly #authMode: CoordinatorAuthMode;
+  readonly #authenticator: AccountAuthenticator;
   readonly #leaseTtlMs: number;
   readonly #evictionHopBlockMs: number;
-  readonly #grantDefaultMembership: boolean;
-  readonly #defaultAccountRights: StaffRights;
+  readonly #grantAccountCreationMembership: boolean;
   readonly #now: () => number;
   readonly #directory: WorldDirectory;
 
@@ -63,15 +58,10 @@ export class CoordinatorService implements CoordinatorServiceHandler {
     const leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.#storage = options.storage;
     this.#logger = options.logger;
-    this.#authMode = options.authMode ?? "dev-auto-create";
+    this.#authenticator = options.authenticator ?? new StrictAuthenticator();
     this.#leaseTtlMs = leaseTtlMs;
     this.#evictionHopBlockMs = options.evictionHopBlockMs ?? DEFAULT_EVICTION_HOP_BLOCK_MS;
-    this.#grantDefaultMembership =
-      options.grantDefaultMembership ?? this.#authMode === "dev-auto-create";
-    this.#defaultAccountRights =
-      this.#authMode === "dev-auto-create"
-        ? (options.defaultAccountRights ?? STAFF_RIGHTS.PLAYER)
-        : STAFF_RIGHTS.PLAYER;
+    this.#grantAccountCreationMembership = options.grantAccountCreationMembership ?? false;
     this.#now = options.now ?? ((): number => Date.now());
     this.#directory = new WorldDirectory(heartbeatIntervalMs, leaseTtlMs);
   }
@@ -153,11 +143,9 @@ export class CoordinatorService implements CoordinatorServiceHandler {
       this.#storage,
       this.#directory.getWorld(request.worldId),
       request,
-      this.#authMode,
-      this.#grantDefaultMembership,
+      this.#authenticator,
       this.#leaseTtlMs,
       this.#now(),
-      this.#defaultAccountRights,
     );
   }
 
@@ -199,14 +187,11 @@ export class CoordinatorService implements CoordinatorServiceHandler {
   /** Authenticates credentials and picks the least-loaded eligible world for service-24 redirect. */
   async checkWorldSuitability(request: SuitabilityRequest): Promise<SuitabilityResult> {
     const nowMs = this.#now();
-    const auth = await authenticateAccount(
+    const auth = await this.#authenticator.authenticate(
       this.#storage,
-      this.#authMode,
-      this.#grantDefaultMembership,
       request.username,
       request.password,
       nowMs,
-      this.#defaultAccountRights,
     );
     if (!auth.ok) {
       return auth;
@@ -234,7 +219,7 @@ export class CoordinatorService implements CoordinatorServiceHandler {
     return handleCreateAccount(
       this.#storage,
       request,
-      defaultMembershipDeadlineMs(this.#grantDefaultMembership, nowMs),
+      membershipDeadlineMs(this.#grantAccountCreationMembership, nowMs),
       nowMs,
     );
   }

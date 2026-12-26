@@ -1,12 +1,7 @@
 export { BitReader, BitWriter, decodeBase37, encodeBase37 } from "./bitBuffer.ts";
 export { decodeCp1252, encodeCp1252 } from "./cp1252.ts";
-export {
-  CLIENT_PREFIX_TRAPS,
-  decodeClientCheat,
-  findClientPrefixTrap,
-  parseTeleportTarget,
-} from "./devConsole.ts";
-export type { ClientCheatPacket, ParsedTeleportTarget } from "./devConsole.ts";
+export { decodeClientCheat } from "./devConsole.ts";
+export type { ClientCheatPacket } from "./devConsole.ts";
 export { IsaacCipher } from "./isaacCipher.ts";
 export {
   ACCOUNT_CREATION_STATUS,
@@ -67,10 +62,9 @@ export {
   PLAYER_MOD_LEVEL,
   STAFF_RIGHTS,
   createPlayerPrivileges,
-  defaultRightsForEnvironment,
   normalizeStaffRights,
 } from "./rights.ts";
-export type { PlayerPrivileges, StaffRights } from "./rights.ts";
+export type { ModeWhere, PlayerPrivileges, StaffRights } from "./rights.ts";
 export { DEV_RSA_KEYPAIR, RsaDecryptor, rsaEncrypt } from "./rsaDecryptor.ts";
 export type { RsaKeyPair } from "./rsaDecryptor.ts";
 export { GAME_TICK_MS, TickClock } from "./tickClock.ts";

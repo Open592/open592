@@ -97,8 +97,21 @@ export { resolveGameframeButtonAction } from "./world/gameSessionHelpers.ts";
 export type { ButtonActionResult } from "./world/gameSessionHelpers.ts";
 export { GPI_LOGIN_BLOCK_BYTES, MAX_PLAYERS, PlayerInfoEncoder } from "./world/gpi.ts";
 export { InboundPacketReader } from "./world/inboundReader.ts";
-export { DevCommandRegistry, createDefaultDevCommandRegistry } from "./world/devTools/index.ts";
-export type { DevCommand, DevCommandCategory, DevCommandContext } from "./world/devTools/index.ts";
+export {
+  CLIENT_PREFIX_TRAPS,
+  DevCommandRegistry,
+  createDefaultDevCommandRegistry,
+  findClientPrefixTrap,
+  parseCommandInput,
+  parseTeleportTarget,
+} from "./world/devTools/index.ts";
+export type {
+  DevCommand,
+  DevCommandCategory,
+  DevCommandContext,
+  ParsedCommandInput,
+  ParsedTeleportTarget,
+} from "./world/devTools/index.ts";
 export { createPlayerMessenger } from "./world/messaging.ts";
 export type { ConsoleOutput, PlayerMessenger } from "./world/messaging.ts";
 export { MovementQueue } from "./world/movementQueue.ts";

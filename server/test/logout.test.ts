@@ -1,6 +1,7 @@
 import net from "node:net";
 import { describe, expect, it } from "vitest";
 
+import { DevAutoCreateAuthenticator } from "@open592/coordinator";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   DEV_RSA_KEYPAIR,
@@ -10,6 +11,7 @@ import {
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
+  WORLD_FLAGS,
   encodeBase37,
   rsaEncrypt,
 } from "@open592/protocol";
@@ -26,7 +28,7 @@ import {
   subInterfacesForStyle,
 } from "@open592/world";
 
-import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
+import { ClusterRuntime } from "../src/clusterRuntime.ts";
 
 function createTestLogger(): Logger {
   return new Logger("server-test", "test", "fatal", {}, [new MemorySink()]);
@@ -219,29 +221,28 @@ describe("Revision-592 logout tab placement, button handling, and session teardo
   });
 
   it("emits LOGOUT (opcode 33), closes socket, frees slot, and allows immediate re-login", async () => {
-    const runtime = new ServerRuntime(
+    const runtime = new ClusterRuntime(
       {
         host: "127.0.0.1",
         publicHost: "127.0.0.1",
         httpPort: 0,
-        gamePort: 0,
-        worldId: 14,
-        clientFilesDir: undefined,
-        cacheDir: undefined,
-        xteaKeysPath: undefined,
+        worlds: [{ worldId: 14, port: 0, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" }],
+        authenticator: new DevAutoCreateAuthenticator(),
         rsaKeyPair: DEV_RSA_KEYPAIR,
+        sweepIntervalMs: 0,
       },
       createTestLogger(),
     );
 
     const started = await runtime.start(60_000);
+    const gamePort = started.worlds[0]?.gamePort ?? 0;
     let firstSock: net.Socket | undefined;
     let secondSock: net.Socket | undefined;
     try {
-      const first = await loginSession(started.gamePort, "tester", 1);
+      const first = await loginSession(gamePort, "tester", 1);
       firstSock = first.sock;
       expect(first.playerIndex).toBe(1);
-      expect(runtime.world.playerCount).toBe(1);
+      expect(runtime.primaryWorld.world.playerCount).toBe(1);
 
       first.sock.write(buildIfButton1(first.encode, GAMEFRAME_INTERFACES.FIXED, 133));
       first.sock.write(buildIfButton1(first.encode, GAMEFRAME_INTERFACES.LOGOUT, 6));
@@ -250,12 +251,12 @@ describe("Revision-592 logout tab placement, button handling, and session teardo
       expect(logoutPkt.opcode).toBe(SERVER_OPCODES.LOGOUT);
       expect(logoutPkt.body.length).toBe(0);
       await expect(first.stream.readExact(1)).rejects.toThrow(ConnectionClosedError);
-      expect(runtime.world.playerCount).toBe(0);
+      expect(runtime.primaryWorld.world.playerCount).toBe(0);
 
-      const second = await loginSession(started.gamePort, "tester", 2);
+      const second = await loginSession(gamePort, "tester", 2);
       secondSock = second.sock;
       expect(second.playerIndex).toBe(1);
-      expect(runtime.world.playerCount).toBe(1);
+      expect(runtime.primaryWorld.world.playerCount).toBe(1);
     } finally {
       firstSock?.destroy();
       secondSock?.destroy();

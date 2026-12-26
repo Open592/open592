@@ -3,18 +3,20 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { DevAutoCreateAuthenticator, StrictAuthenticator } from "@open592/coordinator";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   ACCOUNT_CREATION_STATUS,
   DEV_RSA_KEYPAIR,
   LOGIN_STATUS,
+  MODE_WHERE,
   PacketBuffer,
   SERVER_OPCODES,
   WORLD_FLAGS,
 } from "@open592/protocol";
 import { ConnectionClosedError, LOBBY_LOGIN_STATUS, WORLD_LOGIN_STATUS } from "@open592/world";
 
-import { MultiWorldRuntime } from "../src/multiWorldRuntime.ts";
+import { ClusterRuntime } from "../src/clusterRuntime.ts";
 import {
   probeCheckDob,
   probeCheckName,
@@ -41,6 +43,7 @@ const BASE_CLUSTER = {
   sweepIntervalMs: 0,
   heartbeatIntervalMs: 0,
   rsaKeyPair: DEV_RSA_KEYPAIR,
+  authenticator: new DevAutoCreateAuthenticator(),
   worlds: TWO_TEST_WORLDS,
 } as const;
 
@@ -73,8 +76,13 @@ describe("Multi-world Coordinator, WorldRuntime, account creation, hopping, drai
       "latin1",
     );
 
-    const cluster = new MultiWorldRuntime(
-      { ...BASE_CLUSTER, clientFilesDir: clientDir, authMode: "strict", modeWhere: 2 },
+    const cluster = new ClusterRuntime(
+      {
+        ...BASE_CLUSTER,
+        clientFilesDir: clientDir,
+        authenticator: new StrictAuthenticator(),
+        modeWhere: MODE_WHERE.WTQA,
+      },
       createTestLogger(),
     );
 
@@ -126,7 +134,7 @@ describe("Multi-world Coordinator, WorldRuntime, account creation, hopping, drai
 
   for (const transport of ["in-process", "ws"] as const) {
     it(`supports world list, lobby redirect, double-login block, and world hopping over ${transport} RPC`, async () => {
-      const cluster = new MultiWorldRuntime(
+      const cluster = new ClusterRuntime(
         {
           ...BASE_CLUSTER,
           transport,
@@ -203,7 +211,7 @@ describe("Multi-world Coordinator, WorldRuntime, account creation, hopping, drai
 
   it("handles periodic checkpoint crash recovery, hop-block, self-fencing, ops kick, and graceful drain", async () => {
     let nowMs = 1_700_000_000_000;
-    const cluster = new MultiWorldRuntime(
+    const cluster = new ClusterRuntime(
       {
         ...BASE_CLUSTER,
         checkpointIntervalTicks: 2,

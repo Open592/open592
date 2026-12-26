@@ -5,8 +5,15 @@ import path from "node:path";
 import { crc32, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { DevAutoCreateAuthenticator } from "@open592/coordinator";
 import { Logger, MemorySink } from "@open592/logging";
-import { DEV_RSA_KEYPAIR, PacketBuffer, REVISION_BUILD, SERVICE_SELECTOR } from "@open592/protocol";
+import {
+  DEV_RSA_KEYPAIR,
+  PacketBuffer,
+  REVISION_BUILD,
+  SERVICE_SELECTOR,
+  WORLD_FLAGS,
+} from "@open592/protocol";
 import {
   ARCHIVE_COUNT,
   COMPRESSION,
@@ -24,7 +31,7 @@ import {
   wireContainer,
 } from "@open592/world";
 
-import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
+import { ClusterRuntime } from "../src/clusterRuntime.ts";
 
 const tempDirs: string[] = [];
 
@@ -184,22 +191,22 @@ describe("CacheStore and JS5 protocol", () => {
   it("serves JS5 handshake, master index, 0xFF-framed prefetch, and XOR key over TCP", async () => {
     const fixture = createSyntheticCache();
     const store = new CacheStore(fixture.dir);
-    const runtime = new ServerRuntime(
+    const runtime = new ClusterRuntime(
       {
         host: "127.0.0.1",
         publicHost: "127.0.0.1",
         httpPort: 0,
-        gamePort: 0,
-        worldId: 14,
-        clientFilesDir: undefined,
+        worlds: [{ worldId: 14, port: 0, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" }],
+        authenticator: new DevAutoCreateAuthenticator(),
         cacheDir: fixture.dir,
-        xteaKeysPath: undefined,
         rsaKeyPair: DEV_RSA_KEYPAIR,
+        sweepIntervalMs: 0,
       },
       createTestLogger(),
     );
 
-    const { gamePort: port } = await runtime.start(60_000);
+    const started = await runtime.start(60_000);
+    const port = started.worlds[0]?.gamePort ?? 0;
     try {
       const badSock = net.createConnection({ host: "127.0.0.1", port });
       const badStream = new SocketByteStream(badSock);

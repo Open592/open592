@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node src/main.ts",
-    "start:multi": "node src/multiWorldMain.ts"
+    "start:live": "node src/main.ts --preset single-live"
   },
   "dependencies": {
     "@open592/assets": "workspace:*",

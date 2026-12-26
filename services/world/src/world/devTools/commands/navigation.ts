@@ -1,4 +1,4 @@
-import { STAFF_RIGHTS, parseTeleportTarget } from "@open592/protocol";
+import { STAFF_RIGHTS } from "@open592/protocol";
 
 import {
   TELEPORT_LANDMARKS,
@@ -7,6 +7,7 @@ import {
   resolveTeleportStyle,
 } from "../../teleport.ts";
 import type { TeleportDestination, TeleportStyle } from "../../teleport.ts";
+import { parseTeleportTarget } from "../parsing.ts";
 import type { DevCommand, DevCommandContext } from "../types.ts";
 
 function formatLandmarkList(): string {

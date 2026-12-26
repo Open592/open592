@@ -17,8 +17,7 @@ describe("Coordinator account creation (services 20-22) and strict auth", () => 
     const runtime = new CoordinatorRuntime({
       storage,
       logger: createTestLogger(),
-      authMode: "strict",
-      grantDefaultMembership: true,
+      grantAccountCreationMembership: true,
       sweepIntervalMs: 0,
       now: () => nowMs,
     });

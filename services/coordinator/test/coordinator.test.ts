@@ -7,7 +7,7 @@ import { LOGIN_STATUS, WORLD_FLAGS } from "@open592/protocol";
 import type { WorldMetadata } from "@open592/protocol";
 import { createSqliteStorage } from "@open592/storage";
 
-import { CoordinatorRuntime } from "../src/index.ts";
+import { CoordinatorRuntime, DevAutoCreateAuthenticator } from "../src/index.ts";
 
 function createTestLogger(): Logger {
   return new Logger("coordinator-test", "test", "fatal", {}, [new MemorySink()]);
@@ -32,7 +32,7 @@ describe("Coordinator multi-world leasing, suitability, failover, and WebSocket 
     const runtime = new CoordinatorRuntime({
       storage,
       logger: createTestLogger(),
-      authMode: "dev-auto-create",
+      authenticator: new DevAutoCreateAuthenticator(),
       leaseTtlMs: 15_000,
       evictionHopBlockMs: 10_000,
       sweepIntervalMs: 0,

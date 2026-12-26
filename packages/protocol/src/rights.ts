@@ -8,6 +8,9 @@ export const MODE_WHERE = {
   WTI: 5,
 } as const;
 
+/** Numeric revision-592 deployment environment identifier ({@code ModeWhere}). */
+export type ModeWhere = (typeof MODE_WHERE)[keyof typeof MODE_WHERE];
+
 /** Revision-592 staff rights byte encoded at offset 0 of the 10-byte login info block. */
 export const STAFF_RIGHTS = {
   PLAYER: 0,
@@ -73,18 +76,4 @@ export function createPlayerPrivileges(rights: number, playerModLevel = 0): Play
       (clampedModLevel >= PLAYER_MOD_LEVEL.DIRECT_MUTE_MIN &&
         clampedModLevel <= PLAYER_MOD_LEVEL.MAX),
   };
-}
-
-/** Computes default rights for newly provisioned accounts: JMod on {@code LOCAL}/{@code WTQA} dev-auto-create, Player otherwise. */
-export function defaultRightsForEnvironment(
-  modeWhere: number | undefined,
-  authMode: "dev-auto-create" | "strict",
-): StaffRights {
-  if (authMode !== "dev-auto-create") {
-    return STAFF_RIGHTS.PLAYER;
-  }
-  if (modeWhere === MODE_WHERE.WTQA || modeWhere === MODE_WHERE.LOCAL) {
-    return STAFF_RIGHTS.JAGEX_MOD;
-  }
-  return STAFF_RIGHTS.PLAYER;
 }

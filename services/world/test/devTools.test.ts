@@ -12,8 +12,12 @@ import {
 } from "@open592/protocol";
 
 import {
+  CLIENT_PREFIX_TRAPS,
   DevCommandRegistry,
   createDefaultDevCommandRegistry,
+  findClientPrefixTrap,
+  parseCommandInput,
+  parseTeleportTarget,
 } from "../src/world/devTools/index.ts";
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
@@ -137,6 +141,49 @@ function createCommandHarness(rights: number): {
 }
 
 describe("DevCommandRegistry and built-in server commands", () => {
+  it("tokenizes command strings, detects all 16 client startsWith prefix traps, and parses tele targets", () => {
+    expect(parseCommandInput("  Tele  Varrock   tablet ")).toEqual({
+      command: "tele",
+      args: ["Varrock", "tablet"],
+    });
+    expect(parseCommandInput("   ")).toEqual({ command: "", args: [] });
+
+    expect(CLIENT_PREFIX_TRAPS.length).toBe(16);
+    expect(findClientPrefixTrap("pcoords")).toBe("pc");
+    expect(findClientPrefixTrap("mchelp")).toBe("mc");
+    expect(findClientPrefixTrap("bloomtest")).toBe("bloom");
+    expect(findClientPrefixTrap("tele")).toBeUndefined();
+    expect(findClientPrefixTrap("help")).toBeUndefined();
+
+    expect(parseTeleportTarget(["0,50,50,22,18"])).toEqual({
+      x: 3222,
+      z: 3218,
+      plane: 0,
+      consumedArgs: 1,
+    });
+    expect(parseTeleportTarget(["2,50,53,12,32", "tablet"])).toEqual({
+      x: 3212,
+      z: 3424,
+      plane: 2,
+      consumedArgs: 1,
+    });
+    expect(parseTeleportTarget(["3212", "3424"])).toEqual({
+      x: 3212,
+      z: 3424,
+      plane: undefined,
+      consumedArgs: 2,
+    });
+    expect(parseTeleportTarget(["3212", "3424", "1", "standard"])).toEqual({
+      x: 3212,
+      z: 3424,
+      plane: 1,
+      consumedArgs: 3,
+    });
+    expect(parseTeleportTarget(["0,50,50,64,18"])).toBeUndefined();
+    expect(parseTeleportTarget(["3212", "3424", "4"])).toBeUndefined();
+    expect(parseTeleportTarget(["varrock"])).toBeUndefined();
+  });
+
   it("rejects commands colliding with client startsWith prefix traps", () => {
     const registry = new DevCommandRegistry();
     expect(() =>

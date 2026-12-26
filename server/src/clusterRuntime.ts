@@ -9,28 +9,14 @@ import type {
   InProcessTransportControls,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import {
-  GAME_TICK_MS,
-  MODE_WHERE,
-  RsaDecryptor,
-  WORLD_FLAGS,
-  defaultRightsForEnvironment,
-} from "@open592/protocol";
+import { GAME_TICK_MS, MODE_WHERE, RsaDecryptor } from "@open592/protocol";
 import type { XteaKey } from "@open592/protocol";
 import { createSqliteStorage } from "@open592/storage";
 import { CacheStore, loadXteaKeysFromFile, WorldRuntime } from "@open592/world";
 
-import type {
-  MultiWorldEntryConfig,
-  MultiWorldRuntimeOptions,
-  StartedMultiWorldInfo,
-} from "./multiWorldTypes.ts";
+import type { ClusterTopology, StartedClusterInfo, WorldTopologyEntry } from "./topology.ts";
 
-export type {
-  MultiWorldEntryConfig,
-  MultiWorldRuntimeOptions,
-  StartedMultiWorldInfo,
-} from "./multiWorldTypes.ts";
+export type { ClusterTopology, StartedClusterInfo, WorldTopologyEntry } from "./topology.ts";
 
 interface HostedWorld {
   readonly runtime: WorldRuntime;
@@ -38,15 +24,9 @@ interface HostedWorld {
   readonly getControls?: () => InProcessTransportControls | undefined;
 }
 
-/** Default two-world WTQA topology for {@code just server-multi} (World 1 :40001 Members, World 2 :40002 Free). */
-export const DEFAULT_MULTI_WORLDS: readonly MultiWorldEntryConfig[] = [
-  { worldId: 1, port: 40_001, flags: WORLD_FLAGS.MEMBERS, activity: "Members" },
-  { worldId: 2, port: 40_002, flags: WORLD_FLAGS.NONE, activity: "Free" },
-];
-
-/** Runs 1 Coordinator, 1 WTQA AssetServer, and N WorldRuntimes in one process over in-process or WS RPC. */
-export class MultiWorldRuntime {
-  readonly #options: MultiWorldRuntimeOptions;
+/** Unified composition root hosting 1 Coordinator, 1 optional AssetServer, and N WorldRuntimes. */
+export class ClusterRuntime {
+  readonly #topology: ClusterTopology;
   readonly #logger: Logger;
   readonly #cacheStore: CacheStore | undefined;
   readonly #xteaKeys: ReadonlyMap<number, XteaKey>;
@@ -55,60 +35,60 @@ export class MultiWorldRuntime {
   readonly #hostedWorlds: HostedWorld[] = [];
   #started = false;
 
-  /** Constructs the multi-world cluster without binding listeners until {@link start}. */
-  constructor(options: MultiWorldRuntimeOptions, logger: Logger) {
-    this.#options = options;
+  /** Constructs the embedded cluster without binding network listeners until {@link start}. */
+  constructor(topology: ClusterTopology, logger: Logger) {
+    if (topology.worlds.length === 0) {
+      throw new Error("ClusterTopology must define at least one world.");
+    }
+    this.#topology = topology;
     this.#logger = logger;
     this.#xteaKeys =
-      options.xteaKeysPath === undefined
+      topology.xteaKeysPath === undefined
         ? new Map<number, XteaKey>()
-        : loadXteaKeysFromFile(options.xteaKeysPath);
-    if (options.cacheDir !== undefined) {
-      this.#cacheStore = new CacheStore(options.cacheDir);
+        : loadXteaKeysFromFile(topology.xteaKeysPath);
+    if (topology.cacheDir !== undefined) {
+      this.#cacheStore = new CacheStore(topology.cacheDir);
     }
 
-    const storage = createSqliteStorage({ filename: options.sqlitePath ?? ":memory:" });
-    const effectiveAuthMode = options.authMode ?? "dev-auto-create";
-    const effectiveModeWhere = options.modeWhere ?? MODE_WHERE.WTQA;
-    const defaultAccountRights =
-      options.defaultAccountRights ??
-      defaultRightsForEnvironment(effectiveModeWhere, effectiveAuthMode);
+    const storage = createSqliteStorage({ filename: topology.sqlitePath ?? ":memory:" });
     this.#coordinator = new CoordinatorRuntime({
       storage,
       logger: logger.child("coordinator"),
-      authMode: effectiveAuthMode,
-      defaultAccountRights,
-      ...(options.heartbeatIntervalMs === undefined
+      ...(topology.authenticator === undefined ? {} : { authenticator: topology.authenticator }),
+      ...(topology.grantAccountCreationMembership === undefined
         ? {}
-        : { heartbeatIntervalMs: options.heartbeatIntervalMs }),
-      ...(options.leaseTtlMs === undefined ? {} : { leaseTtlMs: options.leaseTtlMs }),
-      ...(options.evictionHopBlockMs === undefined
+        : { grantAccountCreationMembership: topology.grantAccountCreationMembership }),
+      ...(topology.heartbeatIntervalMs === undefined
         ? {}
-        : { evictionHopBlockMs: options.evictionHopBlockMs }),
-      ...(options.sweepIntervalMs === undefined
+        : { heartbeatIntervalMs: topology.heartbeatIntervalMs }),
+      ...(topology.leaseTtlMs === undefined ? {} : { leaseTtlMs: topology.leaseTtlMs }),
+      ...(topology.evictionHopBlockMs === undefined
         ? {}
-        : { sweepIntervalMs: options.sweepIntervalMs }),
-      ...(options.now === undefined ? {} : { now: options.now }),
-      ...(options.transport === "ws"
+        : { evictionHopBlockMs: topology.evictionHopBlockMs }),
+      ...(topology.sweepIntervalMs === undefined
+        ? {}
+        : { sweepIntervalMs: topology.sweepIntervalMs }),
+      ...(topology.now === undefined ? {} : { now: topology.now }),
+      ...(topology.transport === "ws"
         ? {
             rpcServer: {
-              host: options.host,
-              port: options.rpcPort ?? 0,
-              ...(options.rpcAuthToken === undefined ? {} : { authToken: options.rpcAuthToken }),
+              host: topology.host,
+              port: topology.rpcPort ?? 0,
+              ...(topology.rpcAuthToken === undefined ? {} : { authToken: topology.rpcAuthToken }),
             },
           }
         : {}),
     });
 
-    if (options.clientFilesDir !== undefined) {
-      const primaryWorldId = options.worlds[0]?.worldId ?? 1;
+    if (topology.clientFilesDir !== undefined) {
+      const primaryWorldId = topology.worlds[0]?.worldId ?? 1;
       this.#assetServer = new AssetServer({
-        clientFilesDir: options.clientFilesDir,
-        host: options.host,
-        port: options.httpPort,
-        publicHost: options.publicHost,
+        clientFilesDir: topology.clientFilesDir,
+        host: topology.host,
+        port: topology.httpPort,
+        publicHost: topology.publicHost,
         member: true,
-        modeWhere: options.modeWhere ?? 2,
+        modeWhere: topology.modeWhere ?? MODE_WHERE.WTQA,
         worldId: primaryWorldId,
         logger: logger.child("http"),
       });
@@ -123,6 +103,15 @@ export class MultiWorldRuntime {
   /** All active {@link WorldRuntime} instances hosted by this cluster. */
   get worlds(): readonly WorldRuntime[] {
     return this.#hostedWorlds.map((entry) => entry.runtime);
+  }
+
+  /** Primary (first) hosted {@link WorldRuntime}, once started. */
+  get primaryWorld(): WorldRuntime {
+    const first = this.#hostedWorlds[0]?.runtime;
+    if (first === undefined) {
+      throw new Error("ClusterRuntime has not been started.");
+    }
+    return first;
   }
 
   /** Looks up a hosted {@link WorldRuntime} by numeric world ID. */
@@ -147,8 +136,8 @@ export class MultiWorldRuntime {
     return this.#coordinator.rpcPort;
   }
 
-  /** Starts the Coordinator, HTTP asset server, and every configured game world. */
-  async start(tickIntervalMs: number = GAME_TICK_MS): Promise<StartedMultiWorldInfo> {
+  /** Starts the Coordinator, optional HTTP asset server, and every configured game world. */
+  async start(tickIntervalMs: number = GAME_TICK_MS): Promise<StartedClusterInfo> {
     if (this.#started) {
       return {
         httpPort: this.#assetServer?.port,
@@ -162,12 +151,19 @@ export class MultiWorldRuntime {
       };
     }
 
+    if (this.#cacheStore === undefined) {
+      this.#logger.warn(
+        "cache.missing",
+        "No cache directory found; JS5 and cache collision disabled.",
+      );
+    }
+
     const coordInfo = await this.#coordinator.start();
     const httpPort = this.#assetServer === undefined ? undefined : await this.#assetServer.start();
-    const rsaDecryptor = new RsaDecryptor(this.#options.rsaKeyPair);
+    const rsaDecryptor = new RsaDecryptor(this.#topology.rsaKeyPair);
 
     const startedWorlds = await Promise.all(
-      this.#options.worlds.map(async (entry) => {
+      this.#topology.worlds.map(async (entry) => {
         const hosted = this.#createHostedWorld(entry, rsaDecryptor, coordInfo.rpcPort);
         this.#hostedWorlds.push(hosted);
         const info = await hosted.runtime.start(tickIntervalMs);
@@ -203,7 +199,7 @@ export class MultiWorldRuntime {
   }
 
   #createHostedWorld(
-    entry: MultiWorldEntryConfig,
+    entry: WorldTopologyEntry,
     rsaDecryptor: RsaDecryptor,
     rpcPort: number | undefined,
   ): HostedWorld {
@@ -213,18 +209,21 @@ export class MultiWorldRuntime {
     let closeRpc: () => Promise<void>;
     let getControls: (() => InProcessTransportControls | undefined) | undefined;
 
-    if (this.#options.transport === "ws" && rpcPort !== undefined) {
+    if (this.#topology.transport === "ws" && rpcPort !== undefined) {
       const wsClient = createWebSocketCoordinatorClient(
         {
-          url: `ws://${this.#options.host}:${rpcPort}/rpc`,
-          ...(this.#options.rpcAuthToken === undefined
+          url: `ws://${this.#topology.host}:${rpcPort}/rpc`,
+          ...(this.#topology.rpcAuthToken === undefined
             ? {}
-            : { authToken: this.#options.rpcAuthToken }),
+            : { authToken: this.#topology.rpcAuthToken }),
         },
         {
           logger: worldLogger.child("rpc"),
           getActiveLeases: () => worldRef.current?.world.getActiveLeases() ?? [],
-          onWorldEvicted: () => {
+          onWorldEvicted: (reason) => {
+            worldLogger.error("server.world_evicted", "Hosted world evicted by Coordinator.", {
+              reason,
+            });
             void worldRef.current?.selfFence();
           },
         },
@@ -235,7 +234,10 @@ export class MultiWorldRuntime {
       const conn: InProcessCoordinatorConnection = this.#coordinator.createInProcessClient({
         logger: worldLogger.child("rpc"),
         getActiveLeases: () => worldRef.current?.world.getActiveLeases() ?? [],
-        onWorldEvicted: () => {
+        onWorldEvicted: (reason) => {
+          worldLogger.error("server.world_evicted", "Hosted world evicted by Coordinator.", {
+            reason,
+          });
           void worldRef.current?.selfFence();
         },
       });
@@ -245,12 +247,12 @@ export class MultiWorldRuntime {
     }
 
     const runtime = new WorldRuntime({
-      host: this.#options.host,
+      host: this.#topology.host,
       port: entry.port,
       metadata: {
         worldId: entry.worldId,
         instanceId: `world-${entry.worldId}-${randomUUID().slice(0, 8)}`,
-        publicHost: this.#options.publicHost,
+        publicHost: this.#topology.publicHost,
         location: { flagId: 77, name: "United States" },
         flags: entry.flags,
         activity: entry.activity,
@@ -261,12 +263,12 @@ export class MultiWorldRuntime {
       xteaKeys: this.#xteaKeys,
       logger: worldLogger,
       ...(this.#cacheStore === undefined ? {} : { cacheStore: this.#cacheStore }),
-      ...(this.#options.clientFilesDir === undefined
+      ...(this.#topology.clientFilesDir === undefined
         ? {}
-        : { clientFilesDir: this.#options.clientFilesDir }),
-      ...(this.#options.checkpointIntervalTicks === undefined
+        : { clientFilesDir: this.#topology.clientFilesDir }),
+      ...(this.#topology.checkpointIntervalTicks === undefined
         ? {}
-        : { checkpointIntervalTicks: this.#options.checkpointIntervalTicks }),
+        : { checkpointIntervalTicks: this.#topology.checkpointIntervalTicks }),
     });
     worldRef.current = runtime;
     return getControls === undefined ? { runtime, closeRpc } : { runtime, closeRpc, getControls };

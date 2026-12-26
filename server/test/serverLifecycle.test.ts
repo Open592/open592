@@ -3,16 +3,20 @@ import net from "node:net";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { DevAutoCreateAuthenticator } from "@open592/coordinator";
 import {
   BitReader,
   CLIENT_OPCODES,
   DEV_RSA_KEYPAIR,
   IsaacCipher,
+  MODE_WHERE,
   PacketBuffer,
   REVISION_BUILD,
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
+  STAFF_RIGHTS,
+  WORLD_FLAGS,
   encodeBase37,
   rsaEncrypt,
 } from "@open592/protocol";
@@ -29,8 +33,12 @@ import {
   loadXteaKeysFromFile,
 } from "@open592/world";
 
-import { loadServerConfigFromEnv } from "../src/config.ts";
 import { startServer } from "../src/main.ts";
+import {
+  defaultDevRightsForModeWhere,
+  loadClusterTopologyFromEnv,
+  resolveClusterPreset,
+} from "../src/topology.ts";
 
 function buildResizableLoginBody(
   username: string,
@@ -102,16 +110,34 @@ async function drainUntil(
 }
 
 describe("Server lifecycle, resizable gameframe, run orb, and live Lumbridge clip", () => {
-  it("parses OPEN592_* env vars and boots/stops startServer with resizable frame and running", async () => {
-    const parsed = loadServerConfigFromEnv({
+  it("parses OPEN592_* env vars, presets, and boots/stops startServer with resizable frame and running", async () => {
+    expect(resolveClusterPreset([], {})).toBe("wtqa-multi");
+    expect(resolveClusterPreset(["--preset", "single-live"], {})).toBe("single-live");
+    expect(defaultDevRightsForModeWhere(MODE_WHERE.WTQA)).toBe(STAFF_RIGHTS.JAGEX_MOD);
+    expect(defaultDevRightsForModeWhere(MODE_WHERE.LOCAL)).toBe(STAFF_RIGHTS.JAGEX_MOD);
+    expect(defaultDevRightsForModeWhere(MODE_WHERE.LIVE)).toBe(STAFF_RIGHTS.PLAYER);
+
+    const wtqa = loadClusterTopologyFromEnv({
       OPEN592_HOST: "127.0.0.1",
       OPEN592_HTTP_PORT: "8123",
-      OPEN592_GAME_PORT: "43599",
-      OPEN592_WORLD_ID: "2",
     });
-    expect(parsed.httpPort).toBe(8123);
-    expect(parsed.gamePort).toBe(43599);
-    expect(parsed.worldId).toBe(2);
+    expect(wtqa.httpPort).toBe(8123);
+    expect(wtqa.modeWhere).toBe(MODE_WHERE.WTQA);
+    expect(wtqa.worlds).toHaveLength(2);
+
+    const single = loadClusterTopologyFromEnv(
+      {
+        OPEN592_HOST: "127.0.0.1",
+        OPEN592_HTTP_PORT: "8123",
+        OPEN592_GAME_PORT: "43599",
+        OPEN592_WORLD_ID: "2",
+      },
+      "single-live",
+    );
+    expect(single.modeWhere).toBe(MODE_WHERE.LIVE);
+    expect(single.worlds).toEqual([
+      { worldId: 2, port: 43599, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" },
+    ]);
 
     const prevConsole = process.env["OPEN592_LOG_CONSOLE"];
     const prevLogDir = process.env["OPEN592_LOG_DIR"];
@@ -122,15 +148,17 @@ describe("Server lifecycle, resizable gameframe, run orb, and live Lumbridge cli
       host: "127.0.0.1",
       publicHost: "127.0.0.1",
       httpPort: 0,
-      gamePort: 0,
-      worldId: 14,
-      clientFilesDir: undefined,
-      cacheDir: undefined,
-      xteaKeysPath: undefined,
+      modeWhere: MODE_WHERE.LIVE,
+      worlds: [{ worldId: 14, port: 0, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" }],
+      authenticator: new DevAutoCreateAuthenticator(),
       rsaKeyPair: DEV_RSA_KEYPAIR,
+      sweepIntervalMs: 0,
     });
 
-    const sock = net.createConnection({ host: "127.0.0.1", port: running.runtime.gamePort });
+    const sock = net.createConnection({
+      host: "127.0.0.1",
+      port: running.runtime.primaryWorld.gamePort,
+    });
     const stream = new SocketByteStream(sock);
     try {
       sock.write(new Uint8Array([SERVICE_SELECTOR.WORLD_LOGIN, 0]));
@@ -187,7 +215,7 @@ describe("Server lifecycle, resizable gameframe, run orb, and live Lumbridge cli
       sock.write(walk);
       await drainUntil(stream, decode, SERVER_OPCODES.MINIMAP_FLAG);
 
-      running.runtime.world.tick();
+      running.runtime.primaryWorld.world.tick();
       const moveGpi = await drainUntil(stream, decode, SERVER_OPCODES.PLAYER_INFO);
       const bits = new BitReader(moveGpi);
       expect(bits.readBits(1)).toBe(1);

@@ -1,39 +1,42 @@
 import process from "node:process";
 
 import { createLogger, loadLogConfigFromEnv, ServiceLifecycle } from "@open592/logging";
-import { GAME_TICK_MS } from "@open592/protocol";
+import { GAME_TICK_MS, MODE_WHERE } from "@open592/protocol";
 
-import { loadServerConfigFromEnv } from "./config.ts";
-import type { ServerConfig } from "./config.ts";
-import { ServerRuntime } from "./runtime/serverRuntime.ts";
+import { ClusterRuntime } from "./clusterRuntime.ts";
+import { loadClusterTopologyFromEnv, resolveClusterPreset } from "./topology.ts";
+import type { ClusterTopology } from "./topology.ts";
 
-/** Handle for a running Open592 server process with clean lifecycle teardown. */
-export interface RunningServer {
-  /** Active {@link ServerRuntime} instance. */
-  readonly runtime: ServerRuntime;
-  /** Stops all listeners, ticks, and flushes/closes structured log sinks. */
+/** Handle for a running Open592 cluster process with clean lifecycle teardown. */
+export interface RunningCluster {
+  /** Active {@link ClusterRuntime} instance. */
+  readonly runtime: ClusterRuntime;
+  /** Stops all worlds, Coordinator, AssetServer, and flushes structured log sinks. */
   stop(reason?: string): Promise<void>;
 }
 
-/** Boots the Open592 HTTP asset server and multiplexed TCP 592 game server with lifecycle logging. */
-export async function startServer(configOverride?: ServerConfig): Promise<RunningServer> {
-  const logConfig = loadLogConfigFromEnv("server");
+/** Boots an Open592 cluster (defaults to the two-world WTQA dev topology unless overridden). */
+export async function startServer(topologyOverride?: ClusterTopology): Promise<RunningCluster> {
+  const topology =
+    topologyOverride ??
+    loadClusterTopologyFromEnv(process.env, resolveClusterPreset(process.argv.slice(2)));
+  const logConfig = loadLogConfigFromEnv(topology.name ?? "server");
   const rootLogger = createLogger(logConfig, "lifecycle");
-  const config = configOverride ?? loadServerConfigFromEnv();
+
   const lifecycle = new ServiceLifecycle(rootLogger, {
     tick_ms: GAME_TICK_MS,
-    host: config.host,
-    http_port: config.httpPort,
-    game_port: config.gamePort,
-    world_id: config.worldId,
+    host: topology.host,
+    http_port: topology.httpPort,
+    mode_where: topology.modeWhere ?? MODE_WHERE.WTQA,
+    world_count: topology.worlds.length,
   });
 
-  const runtime = new ServerRuntime(config, rootLogger);
+  const runtime = new ClusterRuntime(topology, rootLogger);
   try {
     const info = await runtime.start(GAME_TICK_MS);
     lifecycle.markStarted({
       http_port: info.httpPort ?? -1,
-      game_port: info.gamePort,
+      worlds: info.worlds.map((w) => `${w.worldId}:${w.gamePort}`).join(","),
       xtea_keys: info.xteaKeysLoaded,
       archives_indexed: info.archivesIndexed,
     });

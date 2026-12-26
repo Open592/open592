@@ -1,8 +1,8 @@
 import type { Logger } from "@open592/logging";
-import { findClientPrefixTrap } from "@open592/protocol";
 import type { ClientCheatPacket } from "@open592/protocol";
 
 import type { PlayerEntity } from "../playerAppearance.ts";
+import { findClientPrefixTrap, parseCommandInput } from "./parsing.ts";
 import type { DevCommand, DevCommandCategory, DevCommandContext } from "./types.ts";
 
 const CATEGORY_ORDER: Readonly<Record<DevCommandCategory, number>> = {
@@ -75,17 +75,18 @@ export class DevCommandRegistry {
 
   /** Validates privileges and dispatches a decoded {@link ClientCheatPacket} against registered commands. */
   dispatch(ctx: DevCommandContext, packet: ClientCheatPacket, logger: Logger): boolean {
-    if (packet.command.length === 0) {
+    const parsed = parseCommandInput(packet.raw);
+    if (parsed.command.length === 0) {
       return false;
     }
     if (packet.raw.trim().toLowerCase().startsWith("fps ")) {
       return false;
     }
-    const command = this.#aliases.get(packet.command);
+    const command = this.#aliases.get(parsed.command);
     if (command === undefined) {
       if (ctx.player.isJagexMod()) {
         ctx.output.error(
-          `Unknown command '${packet.command}'. Type 'help' for available server commands.`,
+          `Unknown command '${parsed.command}'. Type 'help' for available server commands.`,
         );
       }
       return false;
@@ -100,12 +101,12 @@ export class DevCommandRegistry {
       return false;
     }
     try {
-      command.execute(ctx, packet.args);
+      command.execute(ctx, parsed.args);
       logger.info("dev.command.executed", "Executed server developer command.", {
         command: command.name,
         player_index: ctx.player.index,
         from_shortcut: packet.fromShortcut,
-        arg_count: packet.args.length,
+        arg_count: parsed.args.length,
       });
       return true;
     } catch (error) {

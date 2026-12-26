@@ -1,10 +1,12 @@
 import process from "node:process";
 
 import { createLogger, loadLogConfigFromEnv, ServiceLifecycle } from "@open592/logging";
+import { STAFF_RIGHTS, normalizeStaffRights } from "@open592/protocol";
 import { createPostgresStorage, createSqliteStorage } from "@open592/storage";
 
+import { DevAutoCreateAuthenticator, StrictAuthenticator } from "./authenticator.ts";
+import type { AccountAuthenticator } from "./authenticator.ts";
 import { CoordinatorRuntime } from "./coordinatorRuntime.ts";
-import type { CoordinatorAuthMode } from "./coordinatorService.ts";
 
 /** Handle for a running standalone Coordinator process with clean lifecycle teardown. */
 export interface RunningCoordinator {
@@ -22,8 +24,23 @@ function parsePort(raw: string | undefined, fallback: number): number {
   return Number.isInteger(value) && value >= 0 && value <= 65_535 ? value : fallback;
 }
 
-function parseAuthMode(raw: string | undefined): CoordinatorAuthMode {
-  return raw?.trim() === "strict" ? "strict" : "dev-auto-create";
+function resolveStandaloneAuthenticator(env: Readonly<Record<string, string | undefined>>): {
+  readonly mode: string;
+  readonly authenticator: AccountAuthenticator;
+} {
+  if (env["OPEN592_AUTH_MODE"]?.trim() === "dev-auto-create") {
+    const rawRights = env["OPEN592_DEFAULT_RIGHTS"]?.trim();
+    const parsedRights =
+      rawRights !== undefined && rawRights.length > 0 ? Number(rawRights) : Number.NaN;
+    const defaultRights = Number.isInteger(parsedRights)
+      ? normalizeStaffRights(parsedRights)
+      : STAFF_RIGHTS.PLAYER;
+    return {
+      mode: "dev-auto-create",
+      authenticator: new DevAutoCreateAuthenticator({ defaultRights, grantMembership: true }),
+    };
+  }
+  return { mode: "strict", authenticator: new StrictAuthenticator() };
 }
 
 /** Starts a standalone Open592 Coordinator service process configured from environment variables. */
@@ -43,11 +60,11 @@ export async function runStandaloneCoordinator(
   const host = env["OPEN592_COORDINATOR_HOST"]?.trim() ?? "127.0.0.1";
   const port = parsePort(env["OPEN592_COORDINATOR_PORT"], 43_600);
   const authToken = env["OPEN592_COORDINATOR_TOKEN"]?.trim();
-  const authMode = parseAuthMode(env["OPEN592_AUTH_MODE"]);
+  const { mode, authenticator } = resolveStandaloneAuthenticator(env);
 
   const lifecycle = new ServiceLifecycle(rootLogger, {
     dialect: storage.dialect,
-    auth_mode: authMode,
+    auth_mode: mode,
     host,
     rpc_port: port,
   });
@@ -55,7 +72,7 @@ export async function runStandaloneCoordinator(
   const runtime = new CoordinatorRuntime({
     storage,
     logger: rootLogger,
-    authMode,
+    authenticator,
     rpcServer: {
       host,
       port,

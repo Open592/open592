@@ -1,6 +1,7 @@
 import net from "node:net";
 import { describe, expect, it } from "vitest";
 
+import { DevAutoCreateAuthenticator } from "@open592/coordinator";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   BitReader,
@@ -13,6 +14,7 @@ import {
   SERVER_OPCODES,
   SERVER_PACKET_SIZES,
   SERVICE_SELECTOR,
+  WORLD_FLAGS,
   encodeBase37,
   rsaEncrypt,
 } from "@open592/protocol";
@@ -25,7 +27,7 @@ import {
   WORLD_LOGIN_STATUS,
 } from "@open592/world";
 
-import { ServerRuntime } from "../src/runtime/serverRuntime.ts";
+import { ClusterRuntime } from "../src/clusterRuntime.ts";
 
 function createTestLogger(): Logger {
   return new Logger("server-test", "test", "fatal", {}, [new MemorySink()]);
@@ -106,24 +108,23 @@ async function readUntilOpcode(
 
 describe("Headless 592 world list, lobby login, world login, GPI, and walking", () => {
   it("handles service 23 world list and service 24 lobby redirect", async () => {
-    const runtime = new ServerRuntime(
+    const runtime = new ClusterRuntime(
       {
         host: "127.0.0.1",
         publicHost: "127.0.0.1",
         httpPort: 0,
-        gamePort: 0,
-        worldId: 14,
-        clientFilesDir: undefined,
-        cacheDir: undefined,
-        xteaKeysPath: undefined,
+        worlds: [{ worldId: 14, port: 0, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" }],
+        authenticator: new DevAutoCreateAuthenticator(),
         rsaKeyPair: DEV_RSA_KEYPAIR,
+        sweepIntervalMs: 0,
       },
       createTestLogger(),
     );
 
     const started = await runtime.start(60_000);
+    const gamePort = started.worlds[0]?.gamePort ?? 0;
     try {
-      const wlSock = net.createConnection({ host: "127.0.0.1", port: started.gamePort });
+      const wlSock = net.createConnection({ host: "127.0.0.1", port: gamePort });
       const wlStream = new SocketByteStream(wlSock);
       wlSock.write(new PacketBuffer().p1(SERVICE_SELECTOR.WORLD_LIST).p4(0).toUint8Array());
       expect((await wlStream.readExact(1))[0]).toBe(0);
@@ -138,7 +139,7 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
       expect(wlBuf.gSmart1Or2()).toBe(14);
       wlSock.destroy();
 
-      const lobbySock = net.createConnection({ host: "127.0.0.1", port: started.gamePort });
+      const lobbySock = net.createConnection({ host: "127.0.0.1", port: gamePort });
       const lobbyStream = new SocketByteStream(lobbySock);
       const rsaPlain = new PacketBuffer()
         .p1(10)
@@ -174,23 +175,22 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
   });
 
   it("completes service 14 login into Lumbridge, validates GPI world packet, walks, and handles keepalive", async () => {
-    const runtime = new ServerRuntime(
+    const runtime = new ClusterRuntime(
       {
         host: "127.0.0.1",
         publicHost: "127.0.0.1",
         httpPort: 0,
-        gamePort: 0,
-        worldId: 14,
-        clientFilesDir: undefined,
-        cacheDir: undefined,
-        xteaKeysPath: undefined,
+        worlds: [{ worldId: 14, port: 0, flags: WORLD_FLAGS.MEMBERS, activity: "Open592" }],
+        authenticator: new DevAutoCreateAuthenticator(),
         rsaKeyPair: DEV_RSA_KEYPAIR,
+        sweepIntervalMs: 0,
       },
       createTestLogger(),
     );
 
     const started = await runtime.start(60_000);
-    const sock = net.createConnection({ host: "127.0.0.1", port: started.gamePort });
+    const gamePort = started.worlds[0]?.gamePort ?? 0;
+    const sock = net.createConnection({ host: "127.0.0.1", port: gamePort });
     const stream = new SocketByteStream(sock);
     try {
       const nameHash = Number((encodeBase37("tester") >> 16n) & 0x1fn);
@@ -225,7 +225,7 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
 
       const worldPkt = await readServerPacket(stream, clientDecode);
       expect(worldPkt.opcode).toBe(SERVER_OPCODES.REBUILD_NORMAL);
-      const expectedSquares = runtime.world
+      const expectedSquares = runtime.primaryWorld.world
         .createScene()
         .windowSquares(LUMBRIDGE_SPAWN.x >>> 3, LUMBRIDGE_SPAWN.z >>> 3).length;
       expect(worldPkt.body.length).toBe(GPI_LOGIN_BLOCK_BYTES + 6 + 16 * expectedSquares);
@@ -273,7 +273,7 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
         SERVER_OPCODES.MINIMAP_FLAG,
       );
 
-      runtime.world.tick();
+      runtime.primaryWorld.world.tick();
       expect((await readServerPacket(stream, clientDecode)).opcode).toBe(
         SERVER_OPCODES.MINIMAP_FLAG,
       );
@@ -287,7 +287,7 @@ describe("Headless 592 world list, lobby login, world login, GPI, and walking", 
         moveReader.readBits(3),
       ]).toEqual([1, 1, 1, 4]);
 
-      runtime.world.tick();
+      runtime.primaryWorld.world.tick();
       const idleGpi = await readServerPacket(stream, clientDecode);
       expect(idleGpi.opcode).toBe(SERVER_OPCODES.PLAYER_INFO);
       expect(new BitReader(idleGpi.body).readBits(1)).toBe(0);

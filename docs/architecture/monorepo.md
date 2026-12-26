@@ -20,7 +20,7 @@ flowchart TD
     ASSETS["@open592/assets (HTTP jav_config.ws, client jars, re-deflated native .lib)"]
     COORD["@open592/coordinator (Auth, leases, world directory, account creation)"]
     WORLD["@open592/world (600ms tick loop, collision, GPI, JS5/JAGGRAB, login)"]
-    DEV["@open592/server (Dev runners: just server & just server-multi)"]
+    DEV["@open592/server (Unified ClusterRuntime: just server / just server-live)"]
   end
 
   subgraph Other["Client, Natives, Tooling & Docs"]
@@ -57,7 +57,7 @@ flowchart TD
 | `services/assets`          | TypeScript 7, Node 26                       | Static HTTP asset server (`jav_config.ws` with `modewhere`/`worldid` rewriting, client jars, high-ratio native `.lib` deflate)       |
 | `services/coordinator`     | TypeScript 7, Node 26                       | Authoritative Coordinator service (`CoordinatorService`, `WorldDirectory`, `CoordinatorRuntime`, `/healthz`, `/rpc`)                 |
 | `services/world`           | TypeScript 7, Node 26                       | Authoritative Game World runtime (`WorldRuntime`, 600ms tick loop, JS5/JAGGRAB, services `14`/`20-24`, checkpoints, graceful drain)  |
-| `server/`                  | TypeScript 7, Node 26                       | Thin dev composition root (`just server` single-world `LIVE` and `just server-multi` two-world `WTQA`)                               |
+| `server/`                  | TypeScript 7, Node 26                       | Thin unified cluster composition root (`just server` two-world `WTQA` default, `just server-live` single-world `LIVE`)               |
 | `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher            |
 | `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                 |
 | `scripts/`                 | TypeScript 7, Node 26                       | Cross-OS build, formatting, typechecking, testing, and policy linters                                                                |

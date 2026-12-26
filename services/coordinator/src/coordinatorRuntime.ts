@@ -10,11 +10,10 @@ import type {
   ManagedCoordinatorClientOptions,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import type { StaffRights } from "@open592/protocol";
 import type { Open592Storage } from "@open592/storage";
 
+import type { AccountAuthenticator } from "./authenticator.ts";
 import { CoordinatorService } from "./coordinatorService.ts";
-import type { CoordinatorAuthMode } from "./coordinatorService.ts";
 
 /** Options configuring a standalone or embedded {@link CoordinatorRuntime}. */
 export interface CoordinatorRuntimeOptions {
@@ -22,8 +21,8 @@ export interface CoordinatorRuntimeOptions {
   readonly storage: Open592Storage;
   /** Structured logger for HTTP, WebSocket RPC, and Coordinator lifecycle events. */
   readonly logger: Logger;
-  /** Authentication mode ({@code "dev-auto-create"} or {@code "strict"}). */
-  readonly authMode?: CoordinatorAuthMode;
+  /** Credential verification strategy (defaults to {@link StrictAuthenticator}). */
+  readonly authenticator?: AccountAuthenticator;
   /** Recommended world heartbeat interval in milliseconds (defaults to 5,000 ms). */
   readonly heartbeatIntervalMs?: number;
   /** Heartbeat & lease TTL in milliseconds (defaults to 15,000 ms). */
@@ -32,10 +31,8 @@ export interface CoordinatorRuntimeOptions {
   readonly evictionHopBlockMs?: number;
   /** Interval for running the background world-eviction sweeper (defaults to 2,500 ms; 0 disables timer). */
   readonly sweepIntervalMs?: number;
-  /** Whether to grant default membership on newly created accounts. */
-  readonly grantDefaultMembership?: boolean;
-  /** Default staff rights granted to auto-provisioned accounts in {@code dev-auto-create} mode. */
-  readonly defaultAccountRights?: StaffRights;
+  /** Whether accounts created through service 22 receive default membership (defaults to {@code false}). */
+  readonly grantAccountCreationMembership?: boolean;
   /** Optional clock override for deterministic tests. */
   readonly now?: () => number;
   /** Optional HTTP/WebSocket RPC listener config (omit for pure in-process mode). */
@@ -79,7 +76,7 @@ export class CoordinatorRuntime {
     this.#service = new CoordinatorService({
       storage: options.storage,
       logger: options.logger.child("service"),
-      ...(options.authMode === undefined ? {} : { authMode: options.authMode }),
+      ...(options.authenticator === undefined ? {} : { authenticator: options.authenticator }),
       ...(options.heartbeatIntervalMs === undefined
         ? {}
         : { heartbeatIntervalMs: options.heartbeatIntervalMs }),
@@ -87,12 +84,9 @@ export class CoordinatorRuntime {
       ...(options.evictionHopBlockMs === undefined
         ? {}
         : { evictionHopBlockMs: options.evictionHopBlockMs }),
-      ...(options.grantDefaultMembership === undefined
+      ...(options.grantAccountCreationMembership === undefined
         ? {}
-        : { grantDefaultMembership: options.grantDefaultMembership }),
-      ...(options.defaultAccountRights === undefined
-        ? {}
-        : { defaultAccountRights: options.defaultAccountRights }),
+        : { grantAccountCreationMembership: options.grantAccountCreationMembership }),
       ...(options.now === undefined ? {} : { now: options.now }),
     });
   }

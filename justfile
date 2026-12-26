@@ -55,13 +55,13 @@ coordinator:
 world:
     node services/world/src/main.ts
 
-# Start the all-in-one single-world dev server (LIVE modewhere=0 on :43594 and HTTP :8000).
-server:
-    node server/src/main.ts
+# Start the local two-world WTQA dev cluster (World 1 :40001 Members, World 2 :40002 Free, HTTP :8000).
+server *args:
+    node server/src/main.ts {{ args }}
 
-# Start the local two-world WTQA dev cluster (World 1 :40001 Members, World 2 :40002 Free).
-server-multi:
-    node server/src/multiWorldMain.ts
+# Start the single-world LIVE server preset (modewhere=0 on :43594 and HTTP :8000).
+server-live:
+    node server/src/main.ts --preset single-live
 
 # Verify SHA-256 checksums across the immutable revision 592 binary corpus.
 client-verify *args:
