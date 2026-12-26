@@ -225,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(541, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(542, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -267,6 +267,26 @@ public final class CorpusPipelineIntegrationTest {
         assertTrue(playerInfoSource.contains(
                 "static final void decodePlayerInfo(IsaacPacket packet, int packetSize)"));
         assertTrue(playerInfoSource.contains("gpi1 pos:"));
+
+        String collisionMapSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/CollisionMap.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(collisionMapSource
+                .contains("static final CollisionMap[] planes = new CollisionMap[4];"));
+        assertTrue(collisionMapSource
+                .contains("static final CollisionMap create(int width, int height)"));
+        assertTrue(collisionMapSource.contains("final void addLoc("));
+        assertTrue(collisionMapSource.contains("final void addWall("));
+
+        String routeFindingSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/RouteFinding.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(routeFindingSource.contains("static final int[][] dirMap = new int[128][128];"));
+        assertTrue(
+                routeFindingSource.contains("static final int[][] distMap = new int[128][128];"));
+        assertTrue(routeFindingSource.contains("static final int findRoute("));
+        assertTrue(routeFindingSource.contains("static final boolean routeFindSize1("));
+        assertTrue(routeFindingSource.contains("static final boolean predictLocalRoute("));
 
         String huffmanSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/Huffman.java"), StandardCharsets.UTF_8);
@@ -411,6 +431,7 @@ public final class CorpusPipelineIntegrationTest {
                 tempDir.resolve("recompiled/sources/client/LocType.java"), StandardCharsets.UTF_8);
         assertTrue(locTypeSource.contains("if (opcode == 1 || opcode == 5)"));
         assertFalse(locTypeSource.contains("opcode != 1 && opcode != 5"));
+        assertTrue(locTypeSource.contains("boolean breakRouteFinding = false;"));
 
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
@@ -434,6 +455,10 @@ public final class CorpusPipelineIntegrationTest {
             assertEquals("OpenGLToolkit",
                     Class.forName("OpenGLToolkit", false, clientLoader).getName());
             assertEquals("PlayerInfo", Class.forName("PlayerInfo", false, clientLoader).getName());
+            assertEquals("CollisionMap",
+                    Class.forName("CollisionMap", false, clientLoader).getName());
+            assertEquals("RouteFinding",
+                    Class.forName("RouteFinding", false, clientLoader).getName());
             assertEquals("PlayerAppearance",
                     Class.forName("PlayerAppearance", false, clientLoader).getName());
             assertEquals("BasTypeList",

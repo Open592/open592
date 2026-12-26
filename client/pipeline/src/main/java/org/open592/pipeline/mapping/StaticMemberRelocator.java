@@ -20,6 +20,7 @@ import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -360,6 +361,27 @@ final class StaticMemberRelocator {
                 return List.of(lenInsn, prev, putStatic);
             }
             return null;
+        }
+
+        if (prev instanceof MultiANewArrayInsnNode multi && multi.dims >= 1) {
+            List<AbstractInsnNode> reversed = new ArrayList<>(multi.dims + 2);
+            reversed.add(putStatic);
+            reversed.add(multi);
+            AbstractInsnNode cursor = multi;
+            for (int i = 0; i < multi.dims; i++) {
+                AbstractInsnNode dimInsn = previousReal(cursor);
+                if (dimInsn == null || hasLabelBetween(dimInsn, cursor)
+                        || !isPureConstantPush(dimInsn)) {
+                    return null;
+                }
+                reversed.add(dimInsn);
+                cursor = dimInsn;
+            }
+            List<AbstractInsnNode> forward = new ArrayList<>(reversed.size());
+            for (int i = reversed.size() - 1; i >= 0; i--) {
+                forward.add(reversed.get(i));
+            }
+            return List.copyOf(forward);
         }
 
         if (prev instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL

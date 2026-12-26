@@ -562,6 +562,64 @@ public final class MappingEngineTest {
     }
 
     /**
+     * Verifies {@link MappingRemapperTransformer} extracts and relocates {@code MULTIANEWARRAY}
+     * {@code <clinit>} initializers when moving 2D primitive arrays via {@code move_to}.
+     */
+    @Test
+    public void relocatesMultiANewArrayStaticFieldInitializer() throws Exception {
+        ClassWriter holderCw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        holderCw.visit(Opcodes.V1_4, Opcodes.ACC_PUBLIC, "hd", null, "java/lang/Object", null);
+        holderCw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "d", "[[I", null, null)
+                .visitEnd();
+        MethodVisitor clinit = holderCw.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null,
+                null);
+        clinit.visitCode();
+        clinit.visitIntInsn(Opcodes.BIPUSH, 8);
+        clinit.visitIntInsn(Opcodes.BIPUSH, 12);
+        clinit.visitMultiANewArrayInsn("[[I", 2);
+        clinit.visitFieldInsn(Opcodes.PUTSTATIC, "hd", "d", "[[I");
+        clinit.visitInsn(Opcodes.RETURN);
+        clinit.visitMaxs(0, 0);
+        clinit.visitEnd();
+
+        MethodVisitor reader = holderCw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "dims",
+                "()I", null, null);
+        reader.visitCode();
+        reader.visitFieldInsn(Opcodes.GETSTATIC, "hd", "d", "[[I");
+        reader.visitInsn(Opcodes.DUP);
+        reader.visitInsn(Opcodes.ARRAYLENGTH);
+        reader.visitInsn(Opcodes.SWAP);
+        reader.visitInsn(Opcodes.ICONST_0);
+        reader.visitInsn(Opcodes.AALOAD);
+        reader.visitInsn(Opcodes.ARRAYLENGTH);
+        reader.visitInsn(Opcodes.IMUL);
+        reader.visitInsn(Opcodes.IRETURN);
+        reader.visitMaxs(0, 0);
+        reader.visitEnd();
+        holderCw.visitEnd();
+
+        Library lib = new Library(BytecodeModel.LIB_CLIENT);
+        lib.putBytes(holderCw.toByteArray());
+        BytecodeModel model = BytecodeModel.fromLibrary(lib);
+
+        MappingSet mappings = MappingSet
+                .builder(BytecodeModel.LIB_CLIENT).putField(new MappingSet.FieldMapping("hd", "d",
+                        "[[I", "distMap", "RouteFinding", "test", "Relocated 2D BFS grid."))
+                .build();
+
+        new MappingRemapperTransformer(mappings).transform(model, TransformContext.defaults());
+        assertTrue(new TransformerLab().validateModel(model).isValid());
+        assertTrue(lib.require("RouteFinding").classNode().fields.stream()
+                .anyMatch(f -> "distMap".equals(f.name) && "[[I".equals(f.desc)));
+
+        Map<String, byte[]> compiled = Map.of("RouteFinding",
+                lib.require("RouteFinding").toBytecode(model.classPath()), "hd",
+                lib.require("hd").toBytecode(model.classPath()));
+        Class<?> holderClass = new InMemoryClassLoader(compiled).loadClass("hd");
+        assertEquals(96, holderClass.getMethod("dims").invoke(null));
+    }
+
+    /**
      * Verifies {@link MappingRemapperTransformer} rejects duplicate parameter names and invalid
      * {@code param_order} permutations.
      */
