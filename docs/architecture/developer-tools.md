@@ -107,3 +107,33 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 | **Fault Tests**  | `errortest`, `nativememerror`                                                                                                                                                                                                                                             | Intentionally throws `RuntimeException` or `OutOfMemoryError("native(MPR")` (triggers SafeMode fallback).                                                                                   |
 
 > **Server command naming constraint:** Fifteen client handlers match with `String.startsWith(...)` (`shadows`, `textures`, `setba`, `setparticles`, `rect_debug`, `bloom`, `mc`, `cachespace`, `pc`, `cpuusage`, `getclientvarpbit`, `getclientvarp`, `csprofileclear`, `csprofileoutputc`, `csprofileoutputt`, `texsize`). Never name a server command starting with any of these prefixes (especially `pc` or `mc`), or the client intercepts it before `CLIENT_CHEAT` is emitted.
+
+## Open592 Server Implementation
+
+### Privileges, RBAC & Unified Messaging
+
+- **Single-path RBAC (`@open592/protocol/rights`):** `PlayerEntity.privileges` wraps login info bytes `0` (`STAFF_RIGHTS`: `0` player, `1` PMod, `2` JMod) and `1` (`PLAYER_MOD_LEVEL`: `5..6` suggest mute, `7..9` direct mute) behind `player.hasRights(required)`, `player.isPlayerMod()`, and `player.isJagexMod()`. Every server command enforces `player.hasRights(cmd.minRights)` uniformly with zero environment-specific bypasses; `LOCAL` (`modewhere=4`) and `WTQA` (`modewhere=2`) simply default auto-created `dev-auto-create` accounts to `rights = 2` (overridable via `OPEN592_DEFAULT_RIGHTS`; strictly `0` on `LIVE` or `strict`).
+- **Unified messaging (`PlayerMessenger` / `ConsoleOutput`):** Both chatbox lines (`sendGame`, `sendTyped`) and console output (`console.print`, `console.columns`, `console.table`, `console.error`) share varbyte-safe CP1252 chunking (`<= 235 B` payload per packet) over `MESSAGE_GAME` (`26`), with `kind = 99` and `\b` column delimiters for console tables.
+
+### Unified Teleportation & Animation Engine
+
+`TeleportController` (`services/world/src/world/teleport.ts`) drives instant JMod teleports, Magic Teletabs, and Spellbook teleports through one deterministic 600 ms tick state machine using GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while locking movement until arrival unlocks:
+
+| Style      | Tick `0` (Depart)                                      | Mid Tick             | Transfer & Arrival Tick                                    | Unlock |
+| ---------- | ------------------------------------------------------ | -------------------- | ---------------------------------------------------------- | ------ |
+| `instant`  | _(immediate)_                                          | —                    | Tick `0`: GPI delta + `TEMP_MOVE_TYPE=127`                 | `0`    |
+| `tablet`   | `seq 9597` (71c) + `spot 1680` (71c) + `synth 965`     | Tick `2`: `seq 9598` | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `4`    |
+| `standard` | `seq 8939` (190c) + `spot 1576` (190c) + `synth 200`   | —                    | Tick `3`: GPI delta + `seq 8941` (90c) + `spot 1577` (90c) | `5`    |
+| `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                    | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `5`    |
+| `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                    | Tick `5`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `6`    |
+
+### Built-In Server Commands (`DevCommandRegistry`)
+
+`DevCommandRegistry` rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup and silently ignores client `fps <n>` fallthrough packets:
+
+| Category        | Commands                                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Help**        | `help` (`--help`, `?`, `commands`), `help client` (lists all 49 client built-ins & shortcuts in columns)               |
+| **Navigation**  | `tele` (`tp`) `<x z [p] \| p,mx,mz,lx,lz \| landmark> [style]`, `tele list`, `pos` (`coords`), `up`, `down`            |
+| **Diagnostics** | `clip [x z [p]]`, `anim <id\|reset> [delay]`, `gfx <id\|reset> [h] [d] [slot]`, `sound <id>`, `serverstats`, `rebuild` |
+| **Player / UI** | `setstat` (`advancestat`), `master`, `varp`, `varbit`, `varc`, `runenergy`, `ifopen`, `ifclose`, `cs2`, `triggers`     |

@@ -97,12 +97,19 @@ export { resolveGameframeButtonAction } from "./world/gameSessionHelpers.ts";
 export type { ButtonActionResult } from "./world/gameSessionHelpers.ts";
 export { GPI_LOGIN_BLOCK_BYTES, MAX_PLAYERS, PlayerInfoEncoder } from "./world/gpi.ts";
 export { InboundPacketReader } from "./world/inboundReader.ts";
+export { DevCommandRegistry, createDefaultDevCommandRegistry } from "./world/devTools/index.ts";
+export type { DevCommand, DevCommandCategory, DevCommandContext } from "./world/devTools/index.ts";
+export { createPlayerMessenger } from "./world/messaging.ts";
+export type { ConsoleOutput, PlayerMessenger } from "./world/messaging.ts";
 export { MovementQueue } from "./world/movementQueue.ts";
 export {
   BUILD_SIZES,
   DEFAULT_BUILD_SIZE,
   DEFAULT_BUILD_SIZE_INDEX,
   SUB_INTERFACE_TYPE,
+  buildChunkedMessages,
+  buildConsoleMessages,
+  buildDebugServerTriggers,
   buildIfCloseSub,
   buildIfOpenSub,
   buildIfOpenTop,
@@ -114,6 +121,7 @@ export {
   buildPlayerInfo,
   buildRebuildNormal,
   buildRunClientScript,
+  buildSynthSound,
   buildToplevelVarTransmit,
   buildUpdateRebootTimer,
   buildUpdateRunEnergy,
@@ -147,5 +155,22 @@ export type { PlayerProfile, SkillStat } from "./world/playerProfile.ts";
 export { Scene } from "./world/scene.ts";
 export type { MapSquareCoord } from "./world/scene.ts";
 export { buildPlayerSnapshot } from "./world/sessionSnapshot.ts";
+export { LivePlayerState, resolveSkillId } from "./world/sessionState.ts";
+export {
+  TELEPORT_LANDMARKS,
+  TELEPORT_STYLES,
+  TeleportController,
+  resolveTeleportLandmark,
+  resolveTeleportStyle,
+} from "./world/teleport.ts";
+export type {
+  AnimRequest,
+  SpotAnimRequest,
+  SynthSoundRequest,
+  TeleportDestination,
+  TeleportStyle,
+  TeleportStyleName,
+  TeleportTickOutcome,
+} from "./world/teleport.ts";
 export { WorldState } from "./world/worldState.ts";
 export type { WorldStateOptions } from "./world/worldState.ts";

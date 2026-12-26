@@ -4,8 +4,8 @@ import type {
   AcquireSessionResult,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import { LOGIN_STATUS, WORLD_FLAGS, normalizeUsername } from "@open592/protocol";
-import type { LoginStatusCode } from "@open592/protocol";
+import { LOGIN_STATUS, STAFF_RIGHTS, WORLD_FLAGS, normalizeUsername } from "@open592/protocol";
+import type { LoginStatusCode, StaffRights } from "@open592/protocol";
 import { verifyPassword } from "@open592/storage";
 import type { AccountRecord, Open592Storage } from "@open592/storage";
 
@@ -30,6 +30,8 @@ export interface CoordinatorServiceOptions {
   readonly evictionHopBlockMs?: number;
   /** Whether accounts provisioned via dev auto-create or creation get dev membership. */
   readonly grantDefaultMembership?: boolean;
+  /** Default staff rights granted to auto-provisioned accounts in {@code dev-auto-create} mode (defaults to 0). */
+  readonly defaultAccountRights?: StaffRights;
   /** Optional deterministic clock source for unit tests (defaults to {@code Date.now}). */
   readonly now?: () => number;
 }
@@ -83,6 +85,7 @@ export async function authenticateAccount(
   rawUsername: string,
   password: string,
   nowMs: number,
+  defaultAccountRights: StaffRights = STAFF_RIGHTS.PLAYER,
 ): Promise<AuthenticateOutcome> {
   const normalized = normalizeUsername(rawUsername);
   if (normalized.length === 0 || normalized.length > 12) {
@@ -97,6 +100,7 @@ export async function authenticateAccount(
     const created = await storage.accounts.createAccount({
       username: normalized,
       password: password.length > 0 ? password : "dev-password",
+      rights: defaultAccountRights,
       memberUntilMs: defaultMembershipDeadlineMs(grantDefaultMembership, nowMs),
       nowMs,
     });
@@ -132,6 +136,7 @@ export async function acquireSessionForWorld(
   grantDefaultMembership: boolean,
   leaseTtlMs: number,
   nowMs: number,
+  defaultAccountRights: StaffRights = STAFF_RIGHTS.PLAYER,
 ): Promise<AcquireSessionResult> {
   if (world === undefined || world.metadata.instanceId !== request.instanceId) {
     return { ok: false, status: LOGIN_STATUS.LOGINSERVER_OFFLINE };
@@ -153,6 +158,7 @@ export async function acquireSessionForWorld(
     request.username,
     request.password,
     nowMs,
+    defaultAccountRights,
   );
   if (!auth.ok) {
     return auth;

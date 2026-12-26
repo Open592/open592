@@ -1,4 +1,5 @@
-import { GPI_MASKS, PacketBuffer } from "@open592/protocol";
+import { GPI_MASKS, PacketBuffer, createPlayerPrivileges } from "@open592/protocol";
+import type { PlayerPrivileges, StaffRights } from "@open592/protocol";
 
 /** GPI movement speed types written under mask {@code 0x1} (persistent) or {@code 0x200} (temporary). */
 export const MOVE_TYPE = {
@@ -152,6 +153,8 @@ export class PlayerEntity {
   lastSyncedZ: number;
   /** Last plane index synchronized to the client via GPI. */
   lastSyncedPlane: number;
+  /** Immutable staff rights and moderator level privilege facade. */
+  readonly privileges: PlayerPrivileges;
   /** Current visual appearance data. */
   appearance: PlayerAppearance;
   /** Pending movement delta taken during the current tick. */
@@ -178,7 +181,14 @@ export class PlayerEntity {
   pendingTempMoveType: number | undefined;
 
   /** Initializes a player entity at absolute coordinates {@code (x, z, plane)}. */
-  constructor(index: number, x: number, z: number, plane: number, appearance: PlayerAppearance) {
+  constructor(
+    index: number,
+    x: number,
+    z: number,
+    plane: number,
+    appearance: PlayerAppearance,
+    privileges: PlayerPrivileges = createPlayerPrivileges(0, 0),
+  ) {
     this.index = index;
     this.x = x;
     this.z = z;
@@ -186,7 +196,23 @@ export class PlayerEntity {
     this.lastSyncedX = x;
     this.lastSyncedZ = z;
     this.lastSyncedPlane = plane;
+    this.privileges = privileges;
     this.appearance = appearance;
+  }
+
+  /** Returns true when this player holds at least {@code required} staff rights. */
+  hasRights(required: StaffRights): boolean {
+    return this.privileges.hasRights(required);
+  }
+
+  /** Returns true when this player holds Player Moderator status (or higher). */
+  isPlayerMod(): boolean {
+    return this.privileges.isPlayerMod();
+  }
+
+  /** Returns true when this player holds Jagex Moderator / administrator rights. */
+  isJagexMod(): boolean {
+    return this.privileges.isJagexMod();
   }
 
   /** Snaps coordinates to {@code (x, z, plane)} and schedules an instant GPI type-3 teleport. */

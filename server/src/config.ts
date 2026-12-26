@@ -3,8 +3,8 @@ import path from "node:path";
 import process from "node:process";
 
 import type { CoordinatorAuthMode } from "@open592/coordinator";
-import { DEV_RSA_KEYPAIR } from "@open592/protocol";
-import type { RsaKeyPair } from "@open592/protocol";
+import { DEV_RSA_KEYPAIR, normalizeStaffRights } from "@open592/protocol";
+import type { RsaKeyPair, StaffRights } from "@open592/protocol";
 
 /** Runtime configuration for the Open592 HTTP asset server and multiplexed game server. */
 export interface ServerConfig {
@@ -30,8 +30,10 @@ export interface ServerConfig {
   readonly authMode?: CoordinatorAuthMode;
   /** SQLite database file path or {@code ":memory:"} for the embedded Coordinator. */
   readonly sqlitePath?: string;
-  /** Optional {@code modewhere} override rewritten into {@code jav_config.ws} (0=LIVE, 2=WTQA). */
+  /** Optional {@code modewhere} override rewritten into {@code jav_config.ws} (0=LIVE, 2=WTQA, 4=LOCAL). */
   readonly modeWhere?: number;
+  /** Optional default staff rights for auto-created dev accounts (defaults to 2 on LOCAL/WTQA, 0 otherwise). */
+  readonly defaultAccountRights?: StaffRights;
   /** Optional periodic checkpoint interval in 600ms ticks (defaults to 500 ticks). */
   readonly checkpointIntervalTicks?: number;
 }
@@ -172,6 +174,9 @@ export function loadServerConfigFromEnv(
   const authMode = parseAuthMode(env["OPEN592_AUTH_MODE"]);
   const sqlitePath = env["OPEN592_SQLITE_PATH"]?.trim();
   const modeWhere = parseOptionalInt(env["OPEN592_MODEWHERE"]);
+  const rawDefaultRights = parseOptionalInt(env["OPEN592_DEFAULT_RIGHTS"]);
+  const defaultAccountRights =
+    rawDefaultRights === undefined ? undefined : normalizeStaffRights(rawDefaultRights);
 
   return {
     host,
@@ -186,5 +191,6 @@ export function loadServerConfigFromEnv(
     ...(authMode === undefined ? {} : { authMode }),
     ...(sqlitePath === undefined || sqlitePath.length === 0 ? {} : { sqlitePath }),
     ...(modeWhere === undefined ? {} : { modeWhere }),
+    ...(defaultAccountRights === undefined ? {} : { defaultAccountRights }),
   };
 }

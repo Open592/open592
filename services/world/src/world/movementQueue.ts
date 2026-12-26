@@ -37,6 +37,11 @@ export class MovementQueue {
     return this.#waypoints.at(-1);
   }
 
+  /** Cancels any active queued movement route. */
+  clear(): void {
+    this.#waypoints.length = 0;
+  }
+
   /** Flips persistent run mode and applies it to any active journey. */
   toggleRunMode(): boolean {
     this.#runMode = !this.#runMode;

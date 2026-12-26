@@ -1,9 +1,12 @@
 import type { ActiveLeaseReport } from "@open592/coordinator-api";
+import type { Logger } from "@open592/logging";
 import { TickClock } from "@open592/protocol";
-import type { XteaKey } from "@open592/protocol";
+import type { ClientCheatPacket, XteaKey } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { ClipSource } from "./clipSource.ts";
+import { createDefaultDevCommandRegistry } from "./devTools/index.ts";
+import type { DevCommandRegistry } from "./devTools/index.ts";
 import type { GameSession } from "./gameSession.ts";
 import { MAX_PLAYERS } from "./gpi.ts";
 import { Scene } from "./scene.ts";
@@ -14,6 +17,8 @@ export interface WorldStateOptions {
   readonly xteaKeys: ReadonlyMap<number, XteaKey>;
   /** Optional revision-592 cache store enabling live terrain and loc collision maps. */
   readonly cacheStore?: CacheStore;
+  /** Optional custom developer command registry (defaults to {@link createDefaultDevCommandRegistry}). */
+  readonly devCommands?: DevCommandRegistry;
 }
 
 /** Shared server world state coordinating XTEA keys, collision caches, player slots, and ticks. */
@@ -22,6 +27,7 @@ export class WorldState {
   readonly #clipSource: ClipSource | undefined;
   readonly #clock = new TickClock();
   readonly #sessions = new Map<number, GameSession>();
+  readonly #devCommands: DevCommandRegistry;
 
   /** Initializes shared world state and optional cache-backed collision source. */
   constructor(options: WorldStateOptions) {
@@ -30,6 +36,30 @@ export class WorldState {
       options.cacheStore === undefined
         ? undefined
         : new ClipSource(options.cacheStore, options.xteaKeys);
+    this.#devCommands = options.devCommands ?? createDefaultDevCommandRegistry();
+  }
+
+  /** Registered server-side developer command registry shared across sessions. */
+  get devCommands(): DevCommandRegistry {
+    return this.#devCommands;
+  }
+
+  /** Dispatches a decoded {@code CLIENT_CHEAT (78)} command against this world's command registry. */
+  dispatchClientCheat(session: GameSession, packet: ClientCheatPacket, logger: Logger): boolean {
+    return this.#devCommands.dispatch(
+      {
+        player: session.player,
+        session,
+        scene: session.scene,
+        world: this,
+        output: session.messages.console,
+        registry: this.#devCommands,
+        fromShortcut: packet.fromShortcut,
+        raw: packet.raw,
+      },
+      packet,
+      logger,
+    );
   }
 
   /** Deterministic 600ms game tick clock. */

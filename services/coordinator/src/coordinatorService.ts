@@ -20,7 +20,8 @@ import type {
   WorldRegisterResult,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import type { WorldDirectorySnapshot, WorldLifecycleState } from "@open592/protocol";
+import { STAFF_RIGHTS } from "@open592/protocol";
+import type { StaffRights, WorldDirectorySnapshot, WorldLifecycleState } from "@open592/protocol";
 import type { Open592Storage } from "@open592/storage";
 
 import {
@@ -52,6 +53,7 @@ export class CoordinatorService implements CoordinatorServiceHandler {
   readonly #leaseTtlMs: number;
   readonly #evictionHopBlockMs: number;
   readonly #grantDefaultMembership: boolean;
+  readonly #defaultAccountRights: StaffRights;
   readonly #now: () => number;
   readonly #directory: WorldDirectory;
 
@@ -66,6 +68,10 @@ export class CoordinatorService implements CoordinatorServiceHandler {
     this.#evictionHopBlockMs = options.evictionHopBlockMs ?? DEFAULT_EVICTION_HOP_BLOCK_MS;
     this.#grantDefaultMembership =
       options.grantDefaultMembership ?? this.#authMode === "dev-auto-create";
+    this.#defaultAccountRights =
+      this.#authMode === "dev-auto-create"
+        ? (options.defaultAccountRights ?? STAFF_RIGHTS.PLAYER)
+        : STAFF_RIGHTS.PLAYER;
     this.#now = options.now ?? ((): number => Date.now());
     this.#directory = new WorldDirectory(heartbeatIntervalMs, leaseTtlMs);
   }
@@ -151,6 +157,7 @@ export class CoordinatorService implements CoordinatorServiceHandler {
       this.#grantDefaultMembership,
       this.#leaseTtlMs,
       this.#now(),
+      this.#defaultAccountRights,
     );
   }
 
@@ -199,6 +206,7 @@ export class CoordinatorService implements CoordinatorServiceHandler {
       request.username,
       request.password,
       nowMs,
+      this.#defaultAccountRights,
     );
     if (!auth.ok) {
       return auth;

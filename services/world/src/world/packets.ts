@@ -1,5 +1,5 @@
-import { PacketBuffer, SERVER_OPCODES } from "@open592/protocol";
-import type { ServerPacket, XteaKey } from "@open592/protocol";
+import { MESSAGE_KIND, PacketBuffer, SERVER_OPCODES, chunkMessageText } from "@open592/protocol";
+import type { MessageKind, ServerPacket, XteaKey } from "@open592/protocol";
 
 /** Build-area widths indexed by the {@code REBUILD_NORMAL} size byte. */
 export const BUILD_SIZES: readonly number[] = [104, 120, 136, 168];
@@ -223,7 +223,7 @@ export function buildUpdateRunWeight(kilograms: number): ServerPacket {
   return { opcode: SERVER_OPCODES.UPDATE_RUNWEIGHT, body: buf.toUint8Array() };
 }
 
-/** Builds {@code MESSAGE} (opcode 26) sending a plain CP1252 chatbox line (kind 0 = game message). */
+/** Builds {@code MESSAGE} (opcode 26) sending a plain CP1252 chatbox or console line (kind 0 = game, 99 = console). */
 export function buildMessageGame(text: string, kind = 0, sender = ""): ServerPacket {
   const buf = new PacketBuffer(16 + text.length);
   buf.pSmart1Or2(kind).p4(0);
@@ -234,6 +234,57 @@ export function buildMessageGame(text: string, kind = 0, sender = ""): ServerPac
   }
   buf.pjstr(text);
   return { opcode: SERVER_OPCODES.MESSAGE, body: buf.toUint8Array() };
+}
+
+/** Splits {@code text} into varbyte-safe {@code MESSAGE} (opcode 26) packets for chat or console delivery. */
+export function buildChunkedMessages(
+  text: string,
+  kind: MessageKind = MESSAGE_KIND.GAME,
+  sender = "",
+): ServerPacket[] {
+  const senderOverhead = sender.length > 0 ? sender.length + 1 : 0;
+  const maxBytes = Math.max(32, 235 - senderOverhead);
+  return chunkMessageText(text, maxBytes).map((line) => buildMessageGame(line, kind, sender));
+}
+
+/** Builds varbyte-safe {@code MESSAGE} (opcode 26, kind 99) packets printed directly into {@code ClientConsole}. */
+export function buildConsoleMessages(text: string): ServerPacket[] {
+  return buildChunkedMessages(text, MESSAGE_KIND.CONSOLE);
+}
+
+/** Builds {@code SYNTH_SOUND} (opcode 19, 6 bytes) playing an Archive 4 sound effect on the client. */
+export function buildSynthSound(
+  soundId: number,
+  loops = 1,
+  delayCycles = 0,
+  volume = 255,
+): ServerPacket {
+  const buf = new PacketBuffer(6);
+  buf
+    .p2(soundId < 0 ? 0xffff : soundId & 0xffff)
+    .p1(Math.max(0, Math.min(255, Math.trunc(loops))))
+    .p2(Math.max(0, Math.min(0xffff, Math.trunc(delayCycles))))
+    .p1(Math.max(0, Math.min(255, Math.trunc(volume))));
+  return { opcode: SERVER_OPCODES.SYNTH_SOUND, body: buf.toUint8Array() };
+}
+
+/** Builds {@code DEBUG_SERVER_TRIGGERS} (opcode 88) populating {@code Component.serverTriggers} masks for WIP CS2 inspection. */
+export function buildDebugServerTriggers(
+  interfaceId: number,
+  startComponent: number,
+  masks: readonly number[],
+  sequence = 0,
+): ServerPacket {
+  const buf = new PacketBuffer(8 + masks.length * 3);
+  buf
+    .p2(sequence & 0xffff)
+    .p2(interfaceId & 0xffff)
+    .p2(startComponent & 0xffff)
+    .p2((startComponent + masks.length) & 0xffff);
+  for (const mask of masks) {
+    buf.p3(mask & 0xff_ffff);
+  }
+  return { opcode: SERVER_OPCODES.DEBUG_SERVER_TRIGGERS, body: buf.toUint8Array() };
 }
 
 /** Builds {@code UPDATE_REBOOT_TIMER} (opcode 92) setting the system-update countdown in 600ms ticks. */

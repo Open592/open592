@@ -242,6 +242,7 @@ export async function serveWorldLoginConnection(
     playerIndex: slot,
     profile,
     scene: options.world.createScene(),
+    world: options.world,
     encodeCipher,
     decodeCipher,
     frameStyle,

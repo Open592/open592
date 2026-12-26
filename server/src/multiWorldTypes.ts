@@ -1,5 +1,5 @@
 import type { CoordinatorAuthMode } from "@open592/coordinator";
-import type { RsaKeyPair } from "@open592/protocol";
+import type { RsaKeyPair, StaffRights } from "@open592/protocol";
 
 /** Per-world entry descriptor for {@link MultiWorldRuntime}. */
 export interface MultiWorldEntryConfig {
@@ -45,6 +45,8 @@ export interface MultiWorldRuntimeOptions {
   readonly rpcAuthToken?: string;
   /** {@code modewhere} written into {@code jav_config.ws} (defaults to 2 = WTQA). */
   readonly modeWhere?: number;
+  /** Optional default staff rights for auto-created dev accounts (defaults to 2 on LOCAL/WTQA, 0 otherwise). */
+  readonly defaultAccountRights?: StaffRights;
   /** Periodic checkpoint interval in game ticks. */
   readonly checkpointIntervalTicks?: number;
   /** Coordinator world heartbeat interval in ms. */

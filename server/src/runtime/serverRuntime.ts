@@ -4,7 +4,12 @@ import { AssetServer } from "@open592/assets";
 import { CoordinatorRuntime } from "@open592/coordinator";
 import type { InProcessCoordinatorConnection } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import { GAME_TICK_MS, RsaDecryptor, WORLD_FLAGS } from "@open592/protocol";
+import {
+  GAME_TICK_MS,
+  RsaDecryptor,
+  WORLD_FLAGS,
+  defaultRightsForEnvironment,
+} from "@open592/protocol";
 import { createSqliteStorage } from "@open592/storage";
 import { CacheStore, loadXteaKeysFromFile, WorldRuntime } from "@open592/world";
 import type { WorldState } from "@open592/world";
@@ -47,9 +52,13 @@ export class ServerRuntime {
     }
 
     const storage = createSqliteStorage({ filename: config.sqlitePath ?? ":memory:" });
+    const authMode = config.authMode ?? "dev-auto-create";
+    const defaultAccountRights =
+      config.defaultAccountRights ?? defaultRightsForEnvironment(config.modeWhere, authMode);
     this.#coordinator = new CoordinatorRuntime({
       storage,
-      authMode: config.authMode ?? "dev-auto-create",
+      authMode,
+      defaultAccountRights,
       logger: logger.child("coordinator"),
     });
 

@@ -223,6 +223,7 @@ export const SERVER_OPCODES = {
   REBUILD_NORMAL: 13,
   VARBIT_SMALL: 14,
   UPDATE_RUNENERGY: 18,
+  SYNTH_SOUND: 19,
   IF_OPENSUB: 22,
   MESSAGE: 26,
   RUNCLIENTSCRIPT: 27,
@@ -240,6 +241,7 @@ export const SERVER_OPCODES = {
   SET_ZONE_RESET: 83,
   MINIMAP_FLAG: 84,
   VARBIT_LARGE: 85,
+  DEBUG_SERVER_TRIGGERS: 88,
   UPDATE_REBOOT_TIMER: 92,
   VARP_RESET: 94,
   NPC_INFO_LARGE: 95,
@@ -254,6 +256,7 @@ export const CLIENT_OPCODES = {
   WALK_SCENE: 5,
   WINDOW_STATUS: 58,
   WALK_MINIMAP: 59,
+  CLIENT_CHEAT: 78,
 } as const;
 
 /** Maps client-to-server interface button opcodes to their 1-based option index. */
@@ -279,22 +282,4 @@ export const LOC_OP_OPCODES: ReadonlyMap<number, number> = new Map<number, numbe
   [11, 5],
 ]);
 
-/** GPI extended-update mask bit definitions verified against revision-592 {@code PlayerInfo.decodePlayerUpdateMask}. */
-export const GPI_MASKS = {
-  MOVE_TYPE: 0x1,
-  CONTINUATION_BYTE2: 0x4,
-  ANIM: 0x8,
-  APPEARANCE: 0x20,
-  FACE_DIRECTION: 0x40,
-  TEMP_MOVE_TYPE: 0x200,
-  SAY: 0x400,
-  SPOTANIM_1: 0x1000,
-  CONTINUATION_BYTE3: 0x2000,
-  SPOTANIM_2: 0x40000,
-} as const;
-
-/** Exact wire order in which the 592 client decodes GPI extended-update sections. */
-export const GPI_MASK_ORDER: readonly number[] = [
-  0x40, 0x400, 0x8000, 0x800, 0x10000, 0x40000, 0x1, 0x2, 0x80, 0x1000, 0x8, 0x20000, 0x200, 0x10,
-  0x4000, 0x20, 0x100,
-];
+export { GPI_MASKS, GPI_MASK_ORDER } from "./gpiMasks.ts";

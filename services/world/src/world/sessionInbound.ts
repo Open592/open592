@@ -1,5 +1,11 @@
-import { CLIENT_OPCODES, IF_BUTTON_OPCODES, LOC_OP_OPCODES, PacketBuffer } from "@open592/protocol";
-import type { ServerPacket } from "@open592/protocol";
+import {
+  CLIENT_OPCODES,
+  IF_BUTTON_OPCODES,
+  LOC_OP_OPCODES,
+  PacketBuffer,
+  decodeClientCheat,
+} from "@open592/protocol";
+import type { ClientCheatPacket, ServerPacket } from "@open592/protocol";
 
 import { frameStyleFromDisplayMode } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
@@ -30,6 +36,8 @@ export interface SessionInboundContext {
   sendMany(packets: readonly ServerPacket[]): void;
   /** Rebuilds scene and restores the primary gameframe after closing world map. */
   restoreFrame(): void;
+  /** Dispatches a decoded {@code CLIENT_CHEAT} (opcode 78) developer console or JMod shortcut command. */
+  handleClientCheat(packet: ClientCheatPacket, rawBody: Uint8Array): void;
 }
 
 /** Dispatches a single decoded client-to-server packet against {@code ctx}. */
@@ -44,6 +52,10 @@ export function dispatchSessionInboundPacket(
     if (nextStyle !== ctx.frameStyle) {
       ctx.switchFrameStyle(nextStyle, displayMode, width, height);
     }
+    return;
+  }
+  if (opcode === CLIENT_OPCODES.CLIENT_CHEAT) {
+    ctx.handleClientCheat(decodeClientCheat(body), body);
     return;
   }
   if (opcode === CLIENT_OPCODES.WALK_SCENE || opcode === CLIENT_OPCODES.WALK_MINIMAP) {

@@ -34,6 +34,9 @@ export async function startMultiWorldServer(
     modeWhere: envConfig.modeWhere ?? 2,
     ...(envConfig.authMode === undefined ? {} : { authMode: envConfig.authMode }),
     ...(envConfig.sqlitePath === undefined ? {} : { sqlitePath: envConfig.sqlitePath }),
+    ...(envConfig.defaultAccountRights === undefined
+      ? {}
+      : { defaultAccountRights: envConfig.defaultAccountRights }),
   };
 
   const lifecycle = new ServiceLifecycle(rootLogger, {

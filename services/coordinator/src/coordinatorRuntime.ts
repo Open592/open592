@@ -10,6 +10,7 @@ import type {
   ManagedCoordinatorClientOptions,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
+import type { StaffRights } from "@open592/protocol";
 import type { Open592Storage } from "@open592/storage";
 
 import { CoordinatorService } from "./coordinatorService.ts";
@@ -33,6 +34,8 @@ export interface CoordinatorRuntimeOptions {
   readonly sweepIntervalMs?: number;
   /** Whether to grant default membership on newly created accounts. */
   readonly grantDefaultMembership?: boolean;
+  /** Default staff rights granted to auto-provisioned accounts in {@code dev-auto-create} mode. */
+  readonly defaultAccountRights?: StaffRights;
   /** Optional clock override for deterministic tests. */
   readonly now?: () => number;
   /** Optional HTTP/WebSocket RPC listener config (omit for pure in-process mode). */
@@ -87,6 +90,9 @@ export class CoordinatorRuntime {
       ...(options.grantDefaultMembership === undefined
         ? {}
         : { grantDefaultMembership: options.grantDefaultMembership }),
+      ...(options.defaultAccountRights === undefined
+        ? {}
+        : { defaultAccountRights: options.defaultAccountRights }),
       ...(options.now === undefined ? {} : { now: options.now }),
     });
   }

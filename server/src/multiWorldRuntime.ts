@@ -9,7 +9,13 @@ import type {
   InProcessTransportControls,
 } from "@open592/coordinator-api";
 import type { Logger } from "@open592/logging";
-import { GAME_TICK_MS, RsaDecryptor, WORLD_FLAGS } from "@open592/protocol";
+import {
+  GAME_TICK_MS,
+  MODE_WHERE,
+  RsaDecryptor,
+  WORLD_FLAGS,
+  defaultRightsForEnvironment,
+} from "@open592/protocol";
 import type { XteaKey } from "@open592/protocol";
 import { createSqliteStorage } from "@open592/storage";
 import { CacheStore, loadXteaKeysFromFile, WorldRuntime } from "@open592/world";
@@ -62,10 +68,16 @@ export class MultiWorldRuntime {
     }
 
     const storage = createSqliteStorage({ filename: options.sqlitePath ?? ":memory:" });
+    const effectiveAuthMode = options.authMode ?? "dev-auto-create";
+    const effectiveModeWhere = options.modeWhere ?? MODE_WHERE.WTQA;
+    const defaultAccountRights =
+      options.defaultAccountRights ??
+      defaultRightsForEnvironment(effectiveModeWhere, effectiveAuthMode);
     this.#coordinator = new CoordinatorRuntime({
       storage,
       logger: logger.child("coordinator"),
-      ...(options.authMode === undefined ? {} : { authMode: options.authMode }),
+      authMode: effectiveAuthMode,
+      defaultAccountRights,
       ...(options.heartbeatIntervalMs === undefined
         ? {}
         : { heartbeatIntervalMs: options.heartbeatIntervalMs }),

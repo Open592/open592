@@ -34,6 +34,7 @@ import {
 import type { TilePoint } from "./pathfinder.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
 import type { Scene } from "./scene.ts";
+import type { WorldState } from "./worldState.ts";
 
 /** Sink callback delivering framed outbound bytes to a connected client socket. */
 export type PacketWriter = (data: Uint8Array) => void;
@@ -66,6 +67,10 @@ export interface GameSessionOptions {
   readonly isMembersWorld?: boolean;
   /** Optional async logout hook flushed before transmitting {@code LOGOUT (33)}. */
   readonly onRequestLogout?: () => void;
+  /** Optional owning {@link WorldState} providing shared dev command registry and telemetry. */
+  readonly world?: WorldState;
+  /** Optional callback handling decoded {@code CLIENT_CHEAT (78)} commands (overrides world registry when provided). */
+  readonly onClientCheat?: (rawBody: Uint8Array) => void;
 }
 
 /** Parsed coordinates and run flag from a client-to-server scenery interaction packet. */
@@ -143,7 +148,10 @@ export function buildGameframePackets(
 
 /** Builds initial skill, run energy, weight, varp/varbit, and optional welcome chat packets. */
 export function buildPlayerStatePackets(
-  profile: PlayerProfile,
+  profile: Pick<
+    PlayerProfile,
+    "skills" | "runEnergy" | "weight" | "varps" | "varbits" | "welcomeMessages"
+  >,
   runMode: boolean,
   includeMessages: boolean,
 ): ServerPacket[] {
