@@ -100,6 +100,10 @@ classes:
     name: GlParticleRenderer
     provenance: 592:crossref/toolkit-opengl
     doc: OpenGL camera-aligned billboard particle batcher streaming particle quads through GlPacket.
+  co:
+    name: MSIType
+    provenance: nxt:jag::game::MSIType
+    doc: Map scene icon (msi) configuration definition decoded from JS5 archive 2 group 34.
   cp:
     name: GlRenderTarget
     provenance: 592:crossref/toolkit-opengl
@@ -561,6 +565,10 @@ classes:
     name: PrimaryEntity
     provenance: 592:crossref/scene-entities
     doc: Positioned multi-tile scene entity extending Entity with world coordinates and tile footprint bounds.
+  pj:
+    name: MapElementTypeList
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Cache loader and lookup table for MapElementType (mel) definitions (JS5 archive 2 group 36) and sprites (JS5 archive 8).
   pk:
     name: LinkedList
     provenance: nxt:libs/oldscape/jagex3/datastructure/intrusive/Linkable
@@ -833,6 +841,10 @@ classes:
     name: NpcType
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/NPCType
     doc: Non-player character (NPC) configuration definition decoded from JS5 archive 18.
+  wi:
+    name: MSITypeList
+    provenance: nxt:jag::game::MSITypeList
+    doc: Cache loader and lookup table for MSIType map scene icon definitions (JS5 archive 2 group 34) and sprites (JS5 archive 8).
   wj:
     name: World
     provenance: nxt:libs/oldscape/jagex3/dash3d/World
@@ -1426,11 +1438,27 @@ fields:
     name: JS5_CONFIG_SPOT
     provenance: nxt:jag::Js5Archive
     doc: 'JS5 archive 21: SpotAnimType graphical effect definitions.'
+  co.b I:
+    name: spriteId
+    provenance: nxt:jag::game::MSIType
+    doc: Sprite archive file ID in JS5 archive 8 (opcode 1), or -1 when cleared (opcode 4).
+  co.e I:
+    name: colour
+    provenance: nxt:jag::game::MSIType
+    doc: Optional 24-bit RGB tint colour applied when stamping the icon onto the minimap (opcode 2).
   co.f I:
     name: selectedWorldId
     move_to: LoginManager
     provenance: nxt:jag::game::GWCWorld
     doc: Selected destination game world ID, or -1 until picked from the world list or redirected via status 101.
+  co.h Z:
+    name: scaleToLoc
+    provenance: nxt:jag::game::MSIType
+    doc: Whether the minimap icon stretches to match the parent LocType tile footprint (opcode 3).
+  co.k Lwi;:
+    name: typeList
+    provenance: nxt:jag::game::MSIType
+    doc: Owning MSITypeList providing JS5 sprite archive and LRU cache lookup.
   ct.b Lbg;:
     name: OBJ_REVEAL
     move_to: ServerProt
@@ -1443,6 +1471,7 @@ fields:
     doc: Loading status prefix for wordpack archive.
   ct.e I:
     name: mapFlagZ
+    move_to: MiniMap
     provenance: 592:crossref/minimap
     doc: Scene-relative destination tile Z for the active minimap flag, or -1 when cleared.
   ct.f I:
@@ -1659,11 +1688,21 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/localized-text
     doc: Player lookup failure prefix.
+  dr.x Lwi;:
+    name: instance
+    move_to: MSITypeList
+    provenance: nxt:jag::game::MSITypeList
+    doc: Global MSITypeList singleton serving archive 2 group 34 map scene icon definitions.
   dt.c I:
     name: js5ConnectState
     move_to: client
     provenance: 592:crossref/js5
     doc: JS5 remote handshake state (0 open socket, 1 wait connect, 2 send service 15+592, 3 read status, 4 attach queue).
+  du.e [[[B:
+    name: tileRenderFlags
+    move_to: World
+    provenance: nxt:libs/oldscape/jagex3/dash3d/World
+    doc: Per-tile [plane][x][z] render-settings bitmask (bit 1 blocked, bit 2 link-below bridge, bit 4 force lowest, bit 8 roof, bit 16 hide on minimap).
   dw.H Lgk;:
     name: ATTACK
     move_to: LocalizedText
@@ -1717,6 +1756,11 @@ fields:
     name: cacheIndexFiles
     provenance: nxt:libs/oldscape/jagex3/js5/Js5LocalCache
     doc: Array of 30 per-archive main_file_cache.idx0..29 BufferedRandomAccessFiles.
+  eg.B [I:
+    name: mapElementTileZ
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap
+    doc: Parallel array of scene-relative tile Z coordinates for loc-attached minimap MapElementType markers.
   eh.a I:
     name: opcode
     provenance: nxt:protocol/LoginProt
@@ -1781,6 +1825,11 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status prefix while checking for JS5 updates.
+  eq.K [I:
+    name: mapElementTileX
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap
+    doc: Parallel array of scene-relative tile X coordinates for loc-attached minimap MapElementType markers.
   eq.L Lgk;:
     name: LOADINGDOTDOTDOT
     move_to: LocalizedText
@@ -2300,6 +2349,11 @@ fields:
     move_to: ZoneProt
     provenance: nxt:protocol/ZoneProt
     doc: ZoneProt(2, 6) playing a positional area sound effect in the active zone.
+  ho.g I:
+    name: baseChunkSize
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap::UpdateBase
+    doc: Tile width and height (52 = 104/2) of each sub-quadrant baked into the 512x512 minimapSprite.
   hp.D Leh;:
     name: INIT_GAME_CONNECTION
     move_to: LoginProt
@@ -2625,6 +2679,16 @@ fields:
     name: sceneBaseX
     provenance: 592:crossref/scene-rebuild
     doc: Absolute world tile X origin of the currently loaded scene build area.
+  jb.eb I:
+    name: mapElementCount
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap
+    doc: Number of loc-attached MapElementType markers collected for the active scene in updateBase.
+  jc.a Lpk;:
+    name: activeWorldMapElements
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap
+    doc: LinkedList of world-map MapElementType index nodes visible within the active scene build area.
   jc.b I:
     name: id
     provenance: nxt:libs/constants/ModeWhat
@@ -2663,6 +2727,7 @@ fields:
     doc: Inbound ServerProt(90, 12) rendering a 3-IDKit player chathead ignoring worn equipment on an interface component.
   jf.J I:
     name: minimapState
+    move_to: MiniMap
     provenance: nxt:protocol/ServerProt
     doc: Active MINIMAP_TOGGLE display/interaction lock state (0 normal, 1 unclickable, 2/5 hidden).
   ji.b [I:
@@ -3132,6 +3197,7 @@ fields:
     doc: Outbound ClientProt(5, 5) sending a 3D scene tile movement walk request.
   ln.u Ll;:
     name: minimapSprite
+    move_to: MiniMap
     provenance: nxt:jag::ClientMiniMap
     doc: Rendered 512x512 terrain and wall minimap texture for the active build area.
   lp.l Lsp;:
@@ -3412,6 +3478,11 @@ fields:
     name: height
     provenance: 592:crossref/toolkit-opengl
     doc: Framebuffer height in pixels derived from attached targets.
+  ml.y Z:
+    name: showCollisionMap
+    move_to: MiniMap
+    provenance: 592:crossref/minimap
+    doc: Developer console debug toggle (showcolmap/hidecolmap) rendering raw collision flags instead of scenery on the minimap.
   mm.d Lsl;:
     name: OPLOCT
     move_to: ClientProt
@@ -3555,10 +3626,54 @@ fields:
     move_to: ClientTriggerType
     provenance: nxt:jag::game::ClientTriggerType
     doc: ClientTriggerType(10) fired when world-map element option 1 is clicked.
+  nf.B Ljava/lang/String;:
+    name: actionTarget
+    provenance: nxt:jag::game::MapElementType
+    doc: Target noun appended to right-click menu options for this map element (opcode 17).
+  nf.G I:
+    name: maxPolygonZ
+    provenance: nxt:jag::game::MapElementType
+    doc: Maximum relative tile Z across polygonVertices computed in postDecode.
+  nf.H I:
+    name: textColour
+    provenance: nxt:jag::game::MapElementType
+    doc: 24-bit RGB colour used to draw the map element label text (opcode 4).
+  nf.I I:
+    name: polygonFillColour
+    provenance: nxt:jag::game::MapElementType
+    doc: ARGB fill colour for the optional world-map/minimap area polygon (opcode 15).
+  nf.L I:
+    name: spriteId
+    provenance: nxt:jag::game::MapElementType
+    doc: Default JS5 archive 8 sprite ID drawn on the minimap and world map (opcode 1).
+  nf.M [I:
+    name: polygonVertices
+    provenance: nxt:jag::game::MapElementType
+    doc: Interleaved relative (dx, dz) tile vertices defining an area overlay polygon (opcode 15).
+  nf.N Z:
+    name: minimapVisible
+    provenance: nxt:jag::game::MapElementType
+    doc: Whether this map element is drawn on the in-game minimap (opcode 7 bit 1).
+  nf.O [Ljava/lang/String;:
+    name: actions
+    provenance: nxt:jag::game::MapElementType
+    doc: Up to five right-click menu option strings for this map element (opcodes 10..14).
+  nf.R I:
+    name: maxPolygonX
+    provenance: nxt:jag::game::MapElementType
+    doc: Maximum relative tile X across polygonVertices computed in postDecode.
   nf.V Lvn;:
     name: js5NetQueue
     provenance: nxt:libs/oldscape/jagex3/js5/Js5NetQueue
     doc: Global Js5NetQueue singleton multiplexing remote JS5 downloads.
+  nf.W Z:
+    name: randomiseMinimapPos
+    provenance: nxt:jag::game::MapElementType
+    doc: Whether the minimap jitters this marker within +/-3 walkable tiles during MiniMap.updateBase (opcode 8).
+  nf.X I:
+    name: minPolygonX
+    provenance: nxt:jag::game::MapElementType
+    doc: Minimum relative tile X across polygonVertices computed in postDecode.
   nf.Z Lbg;:
     name: SET_MAP_FLAG
     move_to: ServerProt
@@ -3569,11 +3684,63 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(75, 16) completing an interface component drag-and-drop operation.
+  nf.c Z:
+    name: categoryVisible
+    provenance: nxt:jag::game::MapElementType
+    doc: Whether this element participates in world-map category filtering (cleared by opcode 16).
+  nf.d Lib;:
+    name: params
+    provenance: nxt:jag::game::MapElementType
+    doc: Optional key-value param table decoded from opcode 249.
+  nf.f I:
+    name: textSize
+    provenance: nxt:jag::game::MapElementType
+    doc: Font size tier (0 small, 1 medium, 2 large) for rendering the map element label (opcode 6).
+  nf.h Z:
+    name: worldMapVisible
+    provenance: nxt:jag::game::MapElementType
+    doc: Whether this map element is drawn on the full world map (opcode 7 bit 0).
+  nf.j Ljava/lang/String;:
+    name: text
+    provenance: nxt:jag::game::MapElementType
+    doc: Optional text label rendered beside the map element icon (opcode 3).
+  nf.k I:
+    name: hoverTextColour
+    provenance: nxt:jag::game::MapElementType
+    doc: 24-bit RGB colour used when hovering over this map element label (opcode 5).
+  nf.l I:
+    name: polygonOutlineColour
+    provenance: nxt:jag::game::MapElementType
+    doc: ARGB outline colour stroked around polygonVertices (opcode 15).
+  nf.p I:
+    name: secondarySpriteId
+    provenance: nxt:jag::game::MapElementType
+    doc: Secondary JS5 archive 8 sprite ID used by world-map legend/overview icons (opcode 18).
+  nf.q I:
+    name: hoverSpriteId
+    provenance: nxt:jag::game::MapElementType
+    doc: Alternate JS5 archive 8 sprite ID shown when hovering over this map element (opcode 2).
+  nf.r I:
+    name: id
+    provenance: nxt:jag::game::MapElementType
+    doc: Numeric MapElementType (mel) definition ID within JS5 archive 2 group 36.
+  nf.t I:
+    name: minPolygonZ
+    provenance: nxt:jag::game::MapElementType
+    doc: Minimum relative tile Z across polygonVertices computed in postDecode.
+  nf.u Lpj;:
+    name: typeList
+    provenance: nxt:jag::game::MapElementType
+    doc: Owning MapElementTypeList providing JS5 sprite archive and LRU cache lookup.
   nf.v Lgk;:
     name: LOADED_WORLDMAP
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded world map.
+  nf.z I:
+    name: categoryId
+    provenance: nxt:jag::game::MapElementType
+    doc: World-map legend category identifier (opcode 19).
   ng.b Lbg;:
     name: MINIMAP_TOGGLE
     move_to: ServerProt
@@ -3628,6 +3795,11 @@ fields:
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(42, -1) reporting compressed mouse cursor movement samples.
+  nl.c Lwf;:
+    name: instance
+    move_to: LocTypeList
+    provenance: nxt:jag::game::LocTypeList
+    doc: Global LocTypeList singleton serving archive 16 scenery definitions.
   nl.e [Llh;:
     name: players
     move_to: PlayerEntity
@@ -4017,6 +4189,22 @@ fields:
     name: canvasY
     provenance: 592:crossref/window-state
     doc: Vertical inset of gameCanvas inside its parent container.
+  pj.b Lfs;:
+    name: spriteArchive
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: JS5 archive 8 provider serving world-map and minimap element sprites.
+  pj.d Lfs;:
+    name: configArchive
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: JS5 archive 2 provider serving group 36 MapElementType definitions.
+  pj.f Lfa;:
+    name: cache
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Soft LRU cache of decoded MapElementType definitions keyed by ID.
+  pj.l Lfa;:
+    name: spriteCache
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Soft LRU cache of toolkit-uploaded MapElementType Sprite instances.
   pj.m Lbg;:
     name: REFLECTION_CHECKER
     move_to: ServerProt
@@ -4250,6 +4438,7 @@ fields:
     doc: Inbound ServerProt(49, 4) standalone wrapper dispatching ZoneProt.LOC_ANIM.
   qr.t [Ll;:
     name: mapFlagSprites
+    move_to: MiniMap
     provenance: 592:crossref/minimap
     doc: Two-frame mapflag Sprite array (predicted [0] vs server-confirmed [1]).
   qu.a I:
@@ -4343,11 +4532,167 @@ fields:
     move_to: LocalizedText
     provenance: 592:crossref/loading
     doc: Loading status text for loaded JS5 update list.
+  rd.A I:
+    name: width
+    provenance: nxt:jag::game::LocType
+    doc: Tile footprint width along the X axis at rotation 0 (opcode 14, default 1).
+  rd.B I:
+    name: msiRotation
+    provenance: nxt:jag::game::LocType
+    doc: Extra quarter-turn clockwise rotation offset applied to the minimap MSIType sprite (opcode 101).
+  rd.Cb Z:
+    name: obstructsGround
+    provenance: nxt:jag::game::LocType
+    doc: Whether this loc marks the tile ground as obstructed for rendering/clipping (opcode 73).
+  rd.D I:
+    name: scaleY
+    provenance: nxt:jag::game::LocType
+    doc: Vertical model scale factor in 1/128ths (opcode 66, default 128).
+  rd.I Z:
+    name: flipMsi
+    provenance: nxt:jag::game::LocType
+    doc: Whether the minimap MSIType sprite is mirrored horizontally before stamping (opcode 105).
+  rd.Ib [S:
+    name: recolSrc
+    provenance: nxt:jag::game::LocType
+    doc: Source packed HSL colours replaced on loc models (opcode 40).
+  rd.Jb I:
+    name: clipType
+    provenance: nxt:jag::game::LocType
+    doc: Collision solidity mode (0 walkable, 1 ground-decor solid, 2 standard solid; opcodes 17 and 27).
+  rd.K I:
+    name: multiVarP
+    provenance: nxt:jag::game::LocType
+    doc: Varp index selecting the active entry in multiLocs when multiVarBit is -1 (opcodes 77 and 92).
+  rd.L I:
+    name: id
+    provenance: nxt:jag::game::LocType
+    doc: Numeric LocType definition ID within JS5 archive 16.
+  rd.M [[I:
+    name: modelIds
+    provenance: nxt:jag::game::LocType
+    doc: Per-shape arrays of JS5 archive 7 model IDs paired with modelShapes (opcodes 1 and 5).
+  rd.O Lwf;:
+    name: typeList
+    provenance: nxt:jag::game::LocType
+    doc: Owning LocTypeList providing JS5 model archive and LRU cache lookup.
+  rd.T I:
+    name: offsetY
+    provenance: nxt:jag::game::LocType
+    doc: Vertical model translation offset (opcode 71).
+  rd.V I:
+    name: scaleX
+    provenance: nxt:jag::game::LocType
+    doc: X-axis model scale factor in 1/128ths (opcode 65, default 128).
+  rd.W Z:
+    name: membersOnly
+    provenance: nxt:jag::game::LocType
+    doc: Whether actions, quests, and minimap map elements are hidden on free worlds (opcode 91).
+  rd.X Z:
+    name: rotateMsi
+    provenance: nxt:jag::game::LocType
+    doc: Whether the minimap MSIType sprite rotates with the placed loc orientation (opcode 97).
+  rd.Y Z:
+    name: blocksProjectiles
+    provenance: nxt:jag::game::LocType
+    doc: Whether this loc blocks line-of-sight projectiles (default true; cleared by opcodes 17 and 18).
+  rd.a I:
+    name: length
+    provenance: nxt:jag::game::LocType
+    doc: Tile footprint length along the Z axis at rotation 0 (opcode 15, default 1).
+  rd.bb [I:
+    name: multiLocs
+    provenance: nxt:jag::game::LocType
+    doc: VarBit/Varp morph table mapping state values to replacement LocType IDs (opcodes 77 and 92).
+  rd.c I:
+    name: msiId
+    provenance: nxt:jag::game::LocType
+    doc: MSIType (map scene icon) ID stamped onto the minimap terrain sprite (opcode 102), or -1 if none.
+  rd.d I:
+    name: scaleZ
+    provenance: nxt:jag::game::LocType
+    doc: Z-axis model scale factor in 1/128ths (opcode 67, default 128).
+  rd.db I:
+    name: offsetZ
+    provenance: nxt:jag::game::LocType
+    doc: Z-axis model translation offset (opcode 72).
+  rd.eb Lib;:
+    name: params
+    provenance: nxt:jag::game::LocType
+    doc: Optional key-value param table decoded from opcode 249.
+  rd.fb Z:
+    name: mirror
+    provenance: nxt:jag::game::LocType
+    doc: Whether the loc model geometry is mirrored horizontally (opcode 62).
+  rd.gb I:
+    name: offsetX
+    provenance: nxt:jag::game::LocType
+    doc: X-axis model translation offset (opcode 70).
+  rd.h Z:
+    name: isHollow
+    provenance: nxt:jag::game::LocType
+    doc: Forces clipType to 0 and blocksProjectiles to false in LocTypeList.get (opcode 74).
+  rd.hb I:
+    name: surroundMask
+    provenance: nxt:jag::game::LocType
+    doc: Bitmask of blocked cardinal approach sides (N/E/S/W) used by route finding (opcode 69).
+  rd.j I:
+    name: mapElementId
+    provenance: nxt:jag::game::LocType
+    doc: MapElementType (mel) ID rendered as an interactive minimap icon (opcode 107), or -1 if none.
+  rd.lb [B:
+    name: modelShapes
+    provenance: nxt:jag::game::LocType
+    doc: Placement shape codes parallel to modelIds (0..22; opcodes 1 and 5).
+  rd.nb [I:
+    name: quests
+    provenance: nxt:jag::game::LocType
+    doc: QuestType IDs associated with this loc (opcode 160).
+  rd.pb I:
+    name: animId
+    provenance: nxt:jag::game::LocType
+    doc: Default SeqType animation ID played by this loc (opcode 24), or -1.
+  rd.r [S:
+    name: retexSrc
+    provenance: nxt:jag::game::LocType
+    doc: Source material/texture IDs replaced on loc models (opcode 41).
+  rd.rb [S:
+    name: retexDst
+    provenance: nxt:jag::game::LocType
+    doc: Destination material/texture IDs paired with retexSrc (opcode 41).
+  rd.s I:
+    name: multiVarBit
+    provenance: nxt:jag::game::LocType
+    doc: VarBit ID selecting the active entry in multiLocs (opcodes 77 and 92).
+  rd.tb [S:
+    name: recolDst
+    provenance: nxt:jag::game::LocType
+    doc: Destination packed HSL colours paired with recolSrc (opcode 40).
+  rd.u I:
+    name: interactable
+    provenance: nxt:jag::game::LocType
+    doc: Whether the loc is interactive (0 non-interactive, 1 interactive; drives red vs white minimap wall lines).
+  rd.vb Z:
+    name: castShadow
+    provenance: nxt:jag::game::LocType
+    doc: Whether this loc casts a baked ground shadow (default true; cleared by opcode 64).
   rd.w Lsl;:
     name: OPOBJ4
     move_to: ClientProt
     provenance: nxt:protocol/ClientProt
     doc: Outbound ClientProt(39, 7) clicking ground-item option 4.
+  rd.wb Ljava/lang/String;:
+    name: name
+    provenance: nxt:jag::game::LocType
+    doc: Display name shown in hover tooltips and context menus (opcode 2).
+  rd.y Z:
+    name: nonFlatShading
+    provenance: nxt:jag::game::LocType
+    doc: Enables smooth non-flat vertex shading across ground contour seams (opcode 22).
+  rd.z [Ljava/lang/String;:
+    name: actions
+    provenance: nxt:jag::game::LocType
+    doc: Up to five right-click interaction option strings (opcodes 30..34 and members-only 150..154).
   re.M I:
     name: maxWorldId
     move_to: GWCWorld
@@ -4380,6 +4725,7 @@ fields:
     doc: Current cursor index into sortedWorlds for CS2 worldlist iteration.
   ri.d I:
     name: mapFlagX
+    move_to: MiniMap
     provenance: 592:crossref/minimap
     doc: Scene-relative destination tile X for the active minimap flag, or -1 when cleared.
   rk.D Lbg;:
@@ -4392,6 +4738,11 @@ fields:
     move_to: ModeWhat
     provenance: nxt:libs/constants/ModeWhat
     doc: ModeWhat(1) release-candidate cache channel (.jagex_cache_33).
+  rn.N Lpj;:
+    name: instance
+    move_to: MapElementTypeList
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Global MapElementTypeList singleton serving archive 2 group 36 map element definitions.
   rn.P I:
     name: timeoutTicks
     move_to: AccountCreationManager
@@ -4399,6 +4750,7 @@ fields:
     doc: Client-tick timeout counter aborting a stalled account creation request after 2000 ticks.
   rq.b Z:
     name: mapFlagServerConfirmed
+    move_to: MiniMap
     provenance: 592:crossref/minimap
     doc: Whether the current minimap flag position was committed by a server SET_MAP_FLAG update.
   rq.e Lfa;:
@@ -4618,6 +4970,7 @@ fields:
     doc: PrivateChatMode(0) allowing private messages from all players.
   sl.h I:
     name: mapFlagSpriteGroupId
+    move_to: MiniMap
     provenance: 592:crossref/minimap
     doc: JS5 archive 8 group ID for the mapflag sprite sheet.
   sm.d Lfs;:
@@ -5531,21 +5884,62 @@ fields:
     move_to: LocalizedText
     provenance: nxt:jag::game::LocalisedText
     doc: Loading overlay prompt.
+  wf.d Z:
+    name: membersWorld
+    provenance: nxt:jag::game::LocTypeList
+    doc: Whether the active world is a members world (controls stripping of membersOnly actions).
+  wf.l Z:
+    name: lowDetail
+    provenance: nxt:jag::game::LocTypeList
+    doc: Whether low-detail opcode-5 alternate model lists are selected during LocType decoding.
+  wf.n Lfa;:
+    name: cache
+    provenance: nxt:jag::game::LocTypeList
+    doc: Soft LRU cache of decoded LocType definitions keyed by ID.
+  wf.o Lfs;:
+    name: modelArchive
+    provenance: nxt:jag::game::LocTypeList
+    doc: JS5 archive 7 provider serving raw scenery 3D models.
+  wf.r Lfs;:
+    name: configArchive
+    provenance: nxt:jag::game::LocTypeList
+    doc: JS5 archive 16 provider serving LocType configuration records.
   wg.h I:
     name: pendingMaskCount
     move_to: PlayerInfo
     provenance: 592:crossref/gpi
     doc: Number of queued player indices in pendingMaskIndices for the current GPI frame.
+  wi.a Lfa;:
+    name: cache
+    provenance: nxt:jag::game::MSITypeList
+    doc: Soft LRU cache of decoded MSIType definitions keyed by ID.
+  wi.c Lfs;:
+    name: configArchive
+    provenance: nxt:jag::game::MSITypeList
+    doc: JS5 archive 2 provider serving group 34 MSIType definitions.
+  wi.g Lfs;:
+    name: spriteArchive
+    provenance: nxt:jag::game::MSITypeList
+    doc: JS5 archive 8 provider serving map scene icon sprites.
   wi.o Lbg;:
     name: UPDATE_CLANCHAT_CHANNEL_SINGLEUSER
     move_to: ServerProt
     provenance: nxt:protocol/ServerProt
     doc: Inbound ServerProt(101, -1) updating or removing a single member in a 592-era clan chat channel.
+  wi.q Lfa;:
+    name: spriteCache
+    provenance: nxt:jag::game::MSITypeList
+    doc: Soft LRU cache of toolkit-uploaded MSIType Sprite instances.
   wj.i Lgk;:
     name: CONNECTION_LOST
     move_to: LocalizedText
     provenance: 592:crossref/localized-text
     doc: Connection lost overlay header.
+  wl.a [I:
+    name: mapElementLocIds
+    move_to: MiniMap
+    provenance: nxt:jag::game::MiniMap
+    doc: Parallel array of LocType IDs for loc-attached minimap MapElementType markers.
   wl.c Lho;:
     name: OBJDIALOG
     move_to: QuickChatDynamicCommand
@@ -5666,6 +6060,20 @@ methods:
     move_to: ModeWhere
     provenance: nxt:libs/constants/ModeWhere
     doc: Returns all ModeWhere deployment environment constants.
+  av.a (IILya;ILuu;ILma;II)V:
+    name: drawMapElement
+    move_to: MiniMap
+    arguments:
+      0: offsetX
+      2: toolkit
+      3: mapElementId
+      4: component
+      5: offsetZ
+      6: clipMask
+      7: clipX
+      8: clipY
+    provenance: nxt:jag::game::MiniMap::DrawMapElement
+    doc: Draws a MapElementType polygon, icon sprite, and label onto the rotated minimap.
   bf.<init> (II)V:
     arguments:
       0: opcode
@@ -5784,6 +6192,31 @@ methods:
     name: processJs5Connection
     provenance: 592:crossref/js5
     doc: Manages INIT_JS5REMOTE_CONNECTION (service 15) handshake, port failover, backoff, and Js5NetQueue socket attachment.
+  co.a (B)Z:
+    name: isSpriteReady
+    provenance: nxt:jag::game::MSIType
+    doc: Returns true when this MSIType sprite file is cached in JS5 archive 8.
+  co.a (ILiv;I)V:
+    name: decodeOpcode
+    arguments:
+      0: opcode
+      1: packet
+    provenance: nxt:jag::game::MSIType::DecodeType
+    doc: Decodes a single MSIType opcode (1 spriteId, 2 colour, 3 scaleToLoc, 4 clear spriteId).
+  co.a (Liv;I)V:
+    name: decode
+    arguments:
+      0: packet
+    provenance: nxt:jag::game::MSIType::DecodeType
+    doc: Reads all opcodes of an MSIType definition from packet until terminator 0.
+  co.a (ZLya;II)Ll;:
+    name: getSprite
+    arguments:
+      0: flipHorizontal
+      1: toolkit
+      2: rotation
+    provenance: nxt:jag::game::MSIType::GetSprite
+    doc: Loads, optionally flips/rotates, uploads, and caches the toolkit Sprite for this MSIType.
   cp.a (B)V:
     name: bindFramebuffer
     provenance: 592:crossref/toolkit-opengl
@@ -5878,6 +6311,20 @@ methods:
     name: getData
     provenance: nxt:libs/oldscape/jagex3/js5/Js5QueueRequest
     doc: Returns the completed container payload bytes, throwing if incomplete.
+  ee.a (IIIILya;IIII)V:
+    name: renderTileLocations
+    move_to: MiniMap
+    arguments:
+      0: plane
+      1: wallColour
+      2: tileZ
+      3: pixelY
+      4: toolkit
+      5: tileX
+      6: pixelX
+      8: interactiveWallColour
+    provenance: nxt:jag::game::MiniMap::RenderLocationsIntoBase
+    doc: Renders wall/fence lines (shapes 0, 2, 3, 9) and MSIType sprites for one tile into the minimap base texture.
   eh.<init> (II)V:
     arguments:
       0: opcode
@@ -6816,6 +7263,15 @@ methods:
       0: scriptId
     provenance: nxt:jag::ClientScriptHelpers::GetByID
     doc: Looks up or fetches and decodes a compiled ClientScript from JS5_CLIENTSCRIPTS by script ID.
+  kt.a (BIII)Z:
+    name: isTileMsiReady
+    move_to: MiniMap
+    arguments:
+      1: tileZ
+      2: plane
+      3: tileX
+    provenance: nxt:jag::game::MiniMap
+    doc: Returns true when all wall, primary, and ground-decoration locs on (plane, tileX, tileZ) have cached MSIType sprites.
   kv.e (B)V:
     name: processMapLoading
     provenance: 592:crossref/scene-rebuild
@@ -7018,6 +7474,42 @@ methods:
     name: pickReadyAnim
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/BASType
     doc: Returns readyAnimId or performs a weighted random pick from idleAnimIds.
+  nf.a (ILvs;)Z:
+    name: variableTest
+    arguments:
+      1: varDomain
+    provenance: nxt:jag::game::MapElementType::VariableTest
+    doc: Evaluates the optional VarBit/Varp range predicates controlling visibility of this map element.
+  nf.a (ILya;)Ll;:
+    name: getSecondarySprite
+    arguments:
+      1: toolkit
+    provenance: nxt:jag::game::MapElementType::GetSprite
+    doc: Loads and caches the secondary (opcode 18) toolkit Sprite for this map element.
+  nf.a (Liv;BI)V:
+    name: decodeOpcode
+    arguments:
+      0: packet
+      2: opcode
+    provenance: nxt:jag::game::MapElementType::DecodeType
+    doc: Decodes a single MapElementType opcode (sprites, label, colours, visibility flags, polygon, predicates, params).
+  nf.a (Liv;I)V:
+    name: decode
+    arguments:
+      0: packet
+    provenance: nxt:jag::game::MapElementType::DecodeType
+    doc: Reads all opcodes of a MapElementType definition from packet until terminator 0.
+  nf.a (Lya;ZB)Ll;:
+    name: getSprite
+    arguments:
+      0: toolkit
+      1: hovered
+    provenance: nxt:jag::game::MapElementType::GetSprite
+    doc: Loads and caches the default or hovered toolkit Sprite for this map element.
+  nf.b (B)V:
+    name: postDecode
+    provenance: nxt:jag::game::MapElementType::PostDecode
+    doc: Computes the min/max relative bounding box across polygonVertices.
   nj.a (Lst;Lst;II)Llv;:
     name: createProvider
     provenance: nxt:libs/js5/Js5MasterIndex
@@ -7047,6 +7539,14 @@ methods:
     name: hashCp1252
     provenance: nxt:libs/oldscape/jagex3/CP1252Tools
     doc: Computes the JS5 CP1252 DJB/31x string hash used by Js5Index name tables.
+  np.a (IILya;)Z:
+    name: updateBase
+    move_to: MiniMap
+    arguments:
+      1: plane
+      2: toolkit
+    provenance: nxt:jag::game::MiniMap::UpdateBase
+    doc: Bakes the 512x512 minimapSprite from terrain tiles, wall lines, and MSIType sprites, and collects MapElementType markers.
   nr.a (IZ)V:
     name: executeCommandLow
     arguments:
@@ -7129,6 +7629,7 @@ methods:
     doc: Returns the 7-bit targetability bitmask encoded in bits 11..17 of events.
   oa.a (I)V:
     name: invalidateMinimapSprite
+    move_to: MiniMap
     provenance: nxt:jag::ClientMiniMap
     doc: Clears the cached minimap terrain sprite so it is regenerated for the rebuilt scene.
   ob.a (JB)V:
@@ -7200,6 +7701,17 @@ methods:
       1: packet
     provenance: nxt:jag::game::IDKType::DecodeType
     doc: Reads all opcodes of an IdkType definition from packet until terminator 0.
+  pd.a (Lya;IILrd;II)V:
+    name: drawMapSceneIcon
+    move_to: MiniMap
+    arguments:
+      0: toolkit
+      1: rotation
+      3: locType
+      4: pixelY
+      5: pixelX
+    provenance: nxt:jag::game::MiniMap::DrawSpriteReference
+    doc: Stamps a LocType MSIType sprite (if locType.msiId != -1) onto the minimap base with rotation, flip, and tint.
   pd.b (B)Z:
     name: isModelReady
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
@@ -7212,12 +7724,49 @@ methods:
     name: getModel
     provenance: nxt:libs/oldscape/rs2lib/configdecoder/IdkType
     doc: Loads, merges, and recolours/retextures the body RawModel for this identikit.
+  pj.a (IB)Lnf;:
+    name: get
+    arguments:
+      0: id
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Returns the cached or freshly decoded MapElementType definition for the given ID (archive 2 group 36).
+  pj.a (IZI)V:
+    name: resizeCaches
+    arguments:
+      0: spriteCacheSize
+      2: typeCacheSize
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Reallocates the MapElementType definition and sprite LRU caches with new capacities.
+  pj.b (I)V:
+    name: cacheReset
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Clears all entries from the MapElementType definition and sprite LRU caches.
+  pj.b (IB)V:
+    name: cacheClean
+    arguments:
+      0: maxAge
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Evicts MapElementType and sprite cache entries older than maxAge ticks.
+  pj.c (I)V:
+    name: cacheClearSoft
+    provenance: nxt:jag::game::MapElementTypeList
+    doc: Purges soft references from the MapElementType definition and sprite LRU caches.
   pn.<init> (Ljava/lang/String;I)V:
     arguments:
       0: name
       1: id
     provenance: nxt:jag::game::ClientTriggerType
     doc: Creates a ClientTriggerType descriptor.
+  po.a (IIBII)Z:
+    name: isTileVisibleOnPlane
+    move_to: World
+    arguments:
+      0: tileX
+      1: targetPlane
+      3: tilePlane
+      4: tileZ
+    provenance: nxt:libs/oldscape/jagex3/dash3d/World
+    doc: Returns true when tile (tilePlane, tileX, tileZ) should be rendered for viewer targetPlane.
   pp.a (B[BLiv;)V:
     name: decompress
     provenance: nxt:libs/oldscape/jagex3/js5/Js5Compression
@@ -7231,6 +7780,13 @@ methods:
       4: force
     provenance: nxt:protocol/ServerProt
     doc: Rebases sceneBaseX/sceneBaseZ, shifts live entities/hint arrows/mapFlagX/mapFlagZ, and enters map loading state 25.
+  pt.a (ILf;)Z:
+    name: isLocMsiReady
+    move_to: MiniMap
+    arguments:
+      1: loc
+    provenance: nxt:jag::game::MiniMap
+    doc: Returns true when the MSIType sprite referenced by a placed loc (if any) is cached in JS5 archive 8.
   pu.a (IZ)Lsp;:
     name: forId
     move_to: ModeWhere
@@ -7257,6 +7813,53 @@ methods:
       1: component
     provenance: 592:crossref/logout
     doc: Handles hardcoded clientCode button ops; for CLIENTCODE_LOGOUT (205) starts client.logoutGraceTimer = 250 and permits IF_BUTTON1.
+  rd.a (B)V:
+    name: postDecode
+    provenance: nxt:jag::game::LocType::PostDecode
+    doc: Derives default interactable and clip-support flags after opcode decoding completes.
+  rd.a (BI)Z:
+    name: isShapeReady
+    arguments:
+      1: shape
+    provenance: nxt:jag::game::LocType
+    doc: Returns true when all archive 7 models for the requested placement shape are cached.
+  rd.a (IBI)I:
+    name: getIntParam
+    arguments:
+      0: paramId
+      2: defaultValue
+    provenance: nxt:jag::game::LocType
+    doc: Looks up an integer param from the opcode 249 table, or returns defaultValue if absent.
+  rd.a (ILjava/lang/String;I)Ljava/lang/String;:
+    name: getStringParam
+    arguments:
+      1: defaultValue
+      2: paramId
+    provenance: nxt:jag::game::LocType
+    doc: Looks up a string param from the opcode 249 table, or returns defaultValue if absent.
+  rd.a (Liv;I)V:
+    name: decode
+    arguments:
+      0: packet
+    provenance: nxt:jag::game::LocType::DecodeType
+    doc: Reads all opcodes of a LocType definition from packet until terminator 0.
+  rd.a (Liv;II)V:
+    name: decodeOpcode
+    arguments:
+      0: packet
+      1: opcode
+    provenance: nxt:jag::game::LocType::DecodeType
+    doc: Decodes a single LocType configuration opcode (models, collision, actions, multiLocs, msiId, mapElementId, params).
+  rd.a (Lvs;B)Lrd;:
+    name: getMultiLoc
+    arguments:
+      0: varDomain
+    provenance: nxt:jag::game::LocType::GetMultiLoc
+    doc: Resolves this morphing LocType to its active child LocType via multiVarBit or multiVarP.
+  rd.b (I)Z:
+    name: isAllModelsReady
+    provenance: nxt:jag::game::LocType
+    doc: Returns true when every archive 7 model referenced across all placement shapes is cached.
   rf.a (BLiv;)V:
     name: decodeWorldListPlayers
     move_to: GWCWorld
@@ -7417,6 +8020,14 @@ methods:
       1: childIndex
     provenance: nxt:jag::game::InterfaceList::GetDynamicComponent
     doc: Resolves a static Component (when childIndex == -1) or its runtime dynamic child at childIndex.
+  tb.a (III)Z:
+    name: isLinkBelow
+    move_to: World
+    arguments:
+      0: tileX
+      2: tileZ
+    provenance: nxt:libs/oldscape/jagex3/dash3d/World
+    doc: Returns true when plane 1 tileRenderFlags bit 2 (link-below bridge flag) is set at (tileX, tileZ).
   tg.b (Z)[Leh;:
     name: values
     move_to: LoginProt
@@ -7720,6 +8331,16 @@ methods:
       3: objId
     provenance: nxt:jag::InterfaceManager::IfButtonXSend
     doc: Writes the 8-byte IF_BUTTON1..10 packet body (p4 interfaceHash, p2_alt1 childIndex, p2_alt1 objId).
+  wf.a (B)V:
+    name: cacheReset
+    provenance: nxt:jag::game::LocTypeList::CacheReset
+    doc: Clears all entries from the LocType definition and 3D model LRU caches.
+  wf.a (II)V:
+    name: cacheClean
+    arguments:
+      0: maxAge
+    provenance: nxt:jag::game::LocTypeList::CacheClean
+    doc: Evicts LocType definition and model cache entries older than maxAge ticks.
   wf.a (IZI)V:
     name: initToolkit
     arguments:
@@ -7727,6 +8348,22 @@ methods:
       2: toolkitMode
     provenance: 592:crossref/toolkit-api
     doc: Instantiates gd.activeToolkit for the requested mode, allocates its off-heap MemoryHeap when required, and initializes render worker contexts.
+  wf.b (B)V:
+    name: cacheClearSoft
+    provenance: nxt:jag::game::LocTypeList
+    doc: Purges soft references from the LocType definition and model LRU caches.
+  wf.b (II)Lrd;:
+    name: get
+    arguments:
+      0: id
+    provenance: nxt:jag::game::LocTypeList
+    doc: Returns the cached or freshly decoded LocType definition for the given archive 16 ID.
+  wf.c (II)V:
+    name: resizeCache
+    arguments:
+      1: capacity
+    provenance: nxt:jag::game::LocTypeList
+    doc: Reallocates the LocType definition LRU cache with a new capacity.
   wh.a (III)V:
     name: setMapFlag
     move_to: DelayedStateChange
@@ -7737,6 +8374,7 @@ methods:
     doc: Enqueues a server-confirmed type-15 DelayedStateChange for SET_MAP_FLAG (localX, localZ).
   wh.a (IZLl;Luu;Lma;III)V:
     name: drawMapDot
+    move_to: MiniMap
     arguments:
       0: clipX
       2: sprite
@@ -7754,6 +8392,33 @@ methods:
       1: data
     provenance: nxt:jag::game::GWCWorld
     doc: Decodes a REQUEST_WORLDLIST payload (version byte 1, optional full metadata, and per-world player counts).
+  wi.a (B)V:
+    name: cacheClearSoft
+    provenance: nxt:jag::game::MSITypeList
+    doc: Purges soft references from the MSIType definition and sprite LRU caches.
+  wi.a (I)V:
+    name: cacheReset
+    provenance: nxt:jag::game::MSITypeList
+    doc: Clears all entries from the MSIType definition and sprite LRU caches.
+  wi.a (II)Lco;:
+    name: get
+    arguments:
+      1: id
+    provenance: nxt:jag::game::MSITypeList
+    doc: Returns the cached or freshly decoded MSIType definition for the given ID (archive 2 group 34).
+  wi.a (III)V:
+    name: resizeCaches
+    arguments:
+      0: spriteCacheSize
+      1: typeCacheSize
+    provenance: nxt:jag::game::MSITypeList
+    doc: Reallocates the MSIType definition and sprite LRU caches with new capacities.
+  wi.b (II)V:
+    name: cacheClean
+    arguments:
+      0: maxAge
+    provenance: nxt:jag::game::MSITypeList
+    doc: Evicts MSIType and sprite cache entries older than maxAge ticks.
   wk.a (ILjava/lang/String;ILjava/lang/String;)V:
     name: startLogin
     move_to: LoginManager
@@ -7788,6 +8453,7 @@ methods:
     doc: Returns the active display mode (1 Fixed 765x503, 2 Resizable, or 3 Fullscreen).
   wq.a (Luu;IIILya;)V:
     name: drawMinimap
+    move_to: MiniMap
     arguments:
       0: component
       1: x
@@ -8023,5 +8689,3 @@ methods:
     name: canRebindCanvas
     provenance: 592:crossref/toolkit-api
     doc: Returns whether this toolkit can rebind to a recreated AWT Canvas without a full toolkit restart.
-
-

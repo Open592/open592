@@ -225,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(540, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(541, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -409,8 +409,8 @@ public final class CorpusPipelineIntegrationTest {
 
         String locTypeSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/LocType.java"), StandardCharsets.UTF_8);
-        assertTrue(locTypeSource.contains("if (var2 == 1 || var2 == 5)"));
-        assertFalse(locTypeSource.contains("var2 != 1 && var2 != 5"));
+        assertTrue(locTypeSource.contains("if (opcode == 1 || opcode == 5)"));
+        assertFalse(locTypeSource.contains("opcode != 1 && opcode != 5"));
 
         try (URLClassLoader signlinkLoader = new URLClassLoader(
                 new URL[]{recompiled.signLinkRecompiledJar().toUri().toURL()},
@@ -453,6 +453,12 @@ public final class CorpusPipelineIntegrationTest {
                     Class.forName("JavaKeyRecord", false, clientLoader).getName());
             assertEquals("ExternalPlayerInfo",
                     Class.forName("ExternalPlayerInfo", false, clientLoader).getName());
+            assertEquals("MSIType", Class.forName("MSIType", false, clientLoader).getName());
+            assertEquals("MSITypeList",
+                    Class.forName("MSITypeList", false, clientLoader).getName());
+            assertEquals("MapElementTypeList",
+                    Class.forName("MapElementTypeList", false, clientLoader).getName());
+            assertEquals("MiniMap", Class.forName("MiniMap", false, clientLoader).getName());
             Class<?> loginManagerClass = Class.forName("LoginManager", false, clientLoader);
             assertEquals("LoginManager", loginManagerClass.getName());
             assertEquals(void.class,

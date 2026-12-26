@@ -232,6 +232,9 @@ final class StaticMemberRelocator {
         sourceNode.methods.remove(method);
         method.access &= ~Opcodes.ACC_PRIVATE;
         method.name = relocation.finalName();
+        if ((targetNode.version & 0xFFFF) < (sourceNode.version & 0xFFFF)) {
+            targetNode.version = sourceNode.version;
+        }
         targetNode.methods.add(method);
         modified.add(library.name() + "!" + sourceNode.name);
         modified.add(library.name() + "!" + targetNode.name);
