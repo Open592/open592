@@ -9,6 +9,7 @@ export function runBuild(): void {
 
   runCommand("pnpm", ["--dir", "packages/logging", "build"], { cwd: repoRoot });
   runCommand("pnpm", ["--dir", "packages/protocol", "build"], { cwd: repoRoot });
+  runCommand("pnpm", ["--dir", "packages/engine", "build"], { cwd: repoRoot });
   runCommand("pnpm", ["--dir", "packages/coordinator-api", "build"], { cwd: repoRoot });
   runCommand("pnpm", ["--dir", "packages/storage", "build"], { cwd: repoRoot });
   runCommand("pnpm", ["--dir", "services/assets", "build"], { cwd: repoRoot });

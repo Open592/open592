@@ -1,6 +1,13 @@
-import { SERVER_OPCODES, concatBytes, frameServerPacket } from "@open592/protocol";
+import { Player } from "@open592/engine";
+import {
+  SERVER_OPCODES,
+  concatBytes,
+  createPlayerPrivileges,
+  frameServerPacket,
+} from "@open592/protocol";
 import type { ClientCheatPacket, IsaacCipher, ServerPacket } from "@open592/protocol";
 
+import { encodePlayerEffects } from "./effectEncoder.ts";
 import { VARP_RUN_MODE } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import {
@@ -10,27 +17,20 @@ import {
 } from "./gameSessionHelpers.ts";
 import type { GameSessionOptions } from "./gameSessionHelpers.ts";
 import type { PlayerInfoEncoder } from "./gpi.ts";
-import type { MovementQueue } from "./movementQueue.ts";
 import { buildLoginInfoBlock, buildMinimapFlag, buildPlayerInfo } from "./packets.ts";
-import type { PlayerEntity } from "./playerAppearance.ts";
 import { dispatchSessionInboundPacket } from "./sessionInbound.ts";
 import { buildLoginInfoOptions } from "./sessionSnapshot.ts";
-import type { LivePlayerState } from "./sessionState.ts";
 import type { TeleportController } from "./teleport.ts";
 
-/** Internal dependencies passed from {@link GameSession} to its login and inbound dispatch helpers. */
+/** Internal dependencies passed from {@link GameSession} to its login, inbound, and tick helpers. */
 export interface SessionRuntimeBridge {
   /** Session configuration options. */
   readonly options: GameSessionOptions;
-  /** Live player entity. */
-  readonly player: PlayerEntity;
-  /** Mutable player skills/vars state. */
-  readonly state: LivePlayerState;
+  /** Unified domain player entity. */
+  readonly player: Player;
   /** Active GPI encoder. */
   readonly gpi: PlayerInfoEncoder;
-  /** Movement queue controller. */
-  readonly movement: MovementQueue;
-  /** Teleport state machine controller. */
+  /** Transitional multi-tick teleport controller. */
   readonly teleport: TeleportController;
   /** Returns active gameframe style. */
   getFrameStyle(): FrameStyle;
@@ -50,24 +50,67 @@ export interface SessionRuntimeBridge {
   handleCheat(packet: ClientCheatPacket, rawBody: Uint8Array): void;
 }
 
-/** Sends gameframe layout and player state packets for login or resize reconciliation. */
+/** Constructs the domain {@link Player} backing a {@link GameSession} from {@code options}. */
+export function createSessionPlayer(options: GameSessionOptions): Player {
+  return new Player({
+    index: options.playerIndex,
+    username: options.profile.username,
+    ...(options.profile.accountId === undefined ? {} : { accountId: options.profile.accountId }),
+    coord: {
+      x: options.profile.spawnX,
+      z: options.profile.spawnZ,
+      plane: options.profile.spawnPlane,
+    },
+    appearance: options.profile.appearance,
+    privileges: createPlayerPrivileges(options.profile.rights, options.profile.playerModLevel ?? 0),
+    initialState: {
+      skills: options.profile.skills,
+      varps: options.profile.varps,
+      varbits: options.profile.varbits,
+      runEnergy: options.profile.runEnergy,
+      weight: options.profile.weight,
+    },
+    ...(options.world === undefined ? {} : { symbols: options.world.engine.symbols }),
+  });
+}
+
+/** Encodes and transmits any queued {@link PlayerEffect}s accumulated on {@code bridge.player}. */
+export function flushSessionEffects(bridge: SessionRuntimeBridge): void {
+  if (bridge.isClosed()) {
+    return;
+  }
+  const effects = bridge.player.drainEffects();
+  if (effects.length === 0) {
+    return;
+  }
+  const packets = encodePlayerEffects(effects, {
+    frameStyle: bridge.getFrameStyle(),
+    scene: bridge.options.scene,
+    nextSequence: () => bridge.nextSequence(),
+    rebuildScene: () => bridge.rebuildScene(),
+  });
+  bridge.sendPackets(packets);
+}
+
+/** Sends gameframe layout and live player state packets for login or resize reconciliation. */
 export function sendSessionFrameAndState(
   bridge: SessionRuntimeBridge,
   mode: number,
   includeMessages: boolean,
 ): void {
+  const { player } = bridge;
   bridge.sendPackets([
     ...buildGameframePackets(bridge.getFrameStyle(), mode, () => bridge.nextSequence()),
     ...buildPlayerStatePackets(
       {
-        skills: bridge.state.skills,
-        runEnergy: bridge.state.runEnergy,
-        weight: bridge.state.weight,
-        varps: bridge.state.varps,
-        varbits: bridge.state.varbits,
+        skills: player.state.skills,
+        runEnergy: player.state.runEnergy,
+        weight: player.state.weight,
+        varps: player.state.varps,
+        varbits: player.state.varbits,
         welcomeMessages: bridge.options.profile.welcomeMessages,
       },
-      bridge.movement.runMode,
+      player.movement.runMode,
       includeMessages,
     ),
   ]);
@@ -95,7 +138,7 @@ export function emitSessionLoginBurst(
   bridge.options.write(concatBytes([info, worldPacket]));
   sendSessionFrameAndState(bridge, 0, true);
   bridge.player.pendingAppearance = true;
-  bridge.sendPackets([buildPlayerInfo(bridge.gpi.buildTick())]);
+  bridge.sendPackets([buildPlayerInfo(bridge.gpi.buildTick(true))]);
   bridge.options.logger.info("session.entered_world", "Player entered Lumbridge world.", {
     username: profile.username,
     player_index: bridge.player.index,
@@ -106,7 +149,7 @@ export function emitSessionLoginBurst(
   });
 }
 
-/** Routes a single framed inbound client packet through {@link dispatchSessionInboundPacket}. */
+/** Routes a single framed inbound client packet through {@link dispatchSessionInboundPacket} and flushes effects. */
 export function dispatchSessionPacket(
   bridge: SessionRuntimeBridge,
   opcode: number,
@@ -134,24 +177,28 @@ export function dispatchSessionPacket(
       if (bridge.teleport.isLocked) {
         return;
       }
-      const dest = bridge.movement.routeTo(bridge.player, scene.clip, targetX, targetZ, ctrlRun);
+      const dest = bridge.player.movement.routeTo(
+        bridge.player,
+        scene.clip,
+        targetX,
+        targetZ,
+        ctrlRun,
+      );
       bridge.sendPackets([buildMinimapFlagForScene(scene, dest)]);
     },
     logout: () => {
       bridge.logout();
     },
     toggleRun: () => {
-      bridge.sendPackets([
-        bridge.state.setVarp(VARP_RUN_MODE, bridge.movement.toggleRunMode() ? 1 : 0),
-      ]);
+      bridge.player.setVarp(VARP_RUN_MODE, bridge.player.movement.toggleRunMode() ? 1 : 0);
     },
     sendMany: (packets) => {
       bridge.sendPackets(packets);
     },
     restoreFrame: () => {
       const batch: ServerPacket[] = [bridge.rebuildScene()];
-      if (bridge.movement.destination !== undefined) {
-        batch.push(buildMinimapFlagForScene(scene, bridge.movement.destination));
+      if (bridge.player.movement.destination !== undefined) {
+        batch.push(buildMinimapFlagForScene(scene, bridge.player.movement.destination));
       }
       bridge.sendPackets(batch);
       bridge.player.pendingAppearance = true;
@@ -161,29 +208,50 @@ export function dispatchSessionPacket(
       bridge.handleCheat(packet, rawBody);
     },
   });
+  flushSessionEffects(bridge);
 }
 
-/** Advances teleportation, movement, scene rebuild checks, minimap flag, and GPI for one 600ms tick. */
-export function advanceSessionTick(bridge: SessionRuntimeBridge): void {
+/** Phase 2 action tick: advances active teleport state and returns true if movement must remain locked. */
+export function runSessionActionTick(bridge: SessionRuntimeBridge): boolean {
+  if (bridge.isClosed()) {
+    return true;
+  }
+  const teleOutcome = bridge.teleport.tick(bridge.player);
+  return bridge.teleport.isLocked || teleOutcome.transferred;
+}
+
+/** Phase 4 sync tick: checks scene rebuilds, flushes queued effects, and emits {@code PLAYER_INFO}. */
+export function syncSessionTick(
+  bridge: SessionRuntimeBridge,
+  clearMinimapFlag: boolean,
+  clearGpiAfterBuild: boolean,
+): void {
   if (bridge.isClosed()) {
     return;
   }
   const { scene } = bridge.options;
-  const teleOutcome = bridge.teleport.tick(bridge.player);
-  const movementOutcome =
-    bridge.teleport.isLocked || teleOutcome.transferred
-      ? { clearMinimapFlag: false }
-      : bridge.movement.stepTick(bridge.player, scene.clip);
+  const { player } = bridge;
   const packets: ServerPacket[] = [];
-  const rebuilt = scene.needsRebuild(bridge.player.x, bridge.player.z, bridge.player.plane);
+  const rebuilt = scene.needsRebuild(player.x, player.z, player.plane);
   if (rebuilt) {
     packets.push(bridge.rebuildScene());
   }
-  if (movementOutcome.clearMinimapFlag) {
-    packets.push(buildMinimapFlag());
-  } else if (rebuilt && bridge.movement.destination !== undefined) {
-    packets.push(buildMinimapFlagForScene(scene, bridge.movement.destination));
+  const effects = player.drainEffects();
+  if (effects.length > 0) {
+    packets.push(
+      ...encodePlayerEffects(effects, {
+        frameStyle: bridge.getFrameStyle(),
+        scene,
+        nextSequence: () => bridge.nextSequence(),
+        rebuildScene: () => bridge.rebuildScene(),
+      }),
+    );
   }
-  packets.push(buildPlayerInfo(bridge.gpi.buildTick()));
+  if (clearMinimapFlag) {
+    packets.push(buildMinimapFlag());
+  } else if (rebuilt && player.movement.destination !== undefined) {
+    packets.push(buildMinimapFlagForScene(scene, player.movement.destination));
+  }
+  packets.push(buildPlayerInfo(bridge.gpi.buildTick(clearGpiAfterBuild)));
   bridge.sendPackets(packets);
 }

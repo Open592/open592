@@ -2,7 +2,22 @@ import type { ClipMap } from "./collisionMap.ts";
 import { canStep, findPath } from "./pathfinder.ts";
 import type { TilePoint } from "./pathfinder.ts";
 import { MOVE_TYPE, runDirectionCode } from "./playerAppearance.ts";
-import type { PlayerEntity } from "./playerAppearance.ts";
+
+/** Minimal mutable position and movement-flag surface required by {@link MovementQueue}. */
+export interface MovableEntity {
+  /** Absolute X coordinate. */
+  x: number;
+  /** Absolute Z coordinate. */
+  z: number;
+  /** Height plane index ({@code 0..3}). */
+  plane: number;
+  /** Pending movement delta taken during the current tick. */
+  step: readonly [number, number] | undefined;
+  /** Whether the pending {@link step} should encode as a 4-bit run direction. */
+  running: boolean;
+  /** Persistent movement interpolation speed for GPI mask {@code 0x1}. */
+  pendingMoveType: number | undefined;
+}
 
 /** Result of advancing a player's queued path by one 600ms tick. */
 export interface StepOutcome {
@@ -10,7 +25,7 @@ export interface StepOutcome {
   readonly clearMinimapFlag: boolean;
 }
 
-/** Manages queued corner waypoints and per-tick walk/run collision stepping for a {@link PlayerEntity}. */
+/** Manages queued corner waypoints and per-tick walk/run collision stepping for a {@link MovableEntity}. */
 export class MovementQueue {
   readonly #waypoints: TilePoint[] = [];
   #runMode: boolean;
@@ -51,7 +66,7 @@ export class MovementQueue {
 
   /** Replaces the queued route toward {@code (targetX, targetZ)} and returns the final destination tile. */
   routeTo(
-    player: PlayerEntity,
+    entity: MovableEntity,
     clip: ClipMap | undefined,
     targetX: number,
     targetZ: number,
@@ -66,7 +81,7 @@ export class MovementQueue {
       return target;
     }
 
-    const route = findPath(clip, player.plane, player.x, player.z, targetX, targetZ);
+    const route = findPath(clip, entity.plane, entity.x, entity.z, targetX, targetZ);
     if (route.waypoints.length === 0) {
       return undefined;
     }
@@ -74,24 +89,24 @@ export class MovementQueue {
     return route.waypoints.at(-1);
   }
 
-  /** Advances {@code player} one tile (walk) or two tiles (run), validating every step against {@code clip}. */
-  stepTick(player: PlayerEntity, clip: ClipMap | undefined): StepOutcome {
-    const first = this.#nextDelta(player);
+  /** Advances {@code entity} one tile (walk) or two tiles (run), validating every step against {@code clip}. */
+  stepTick(entity: MovableEntity, clip: ClipMap | undefined): StepOutcome {
+    const first = this.#nextDelta(entity);
     if (first === undefined) {
       return { clearMinimapFlag: false };
     }
-    if (!this.#tryCommitStep(player, clip, first[0], first[1])) {
+    if (!this.#tryCommitStep(entity, clip, first[0], first[1])) {
       return { clearMinimapFlag: true };
     }
 
-    player.step = first;
-    player.pendingMoveType = MOVE_TYPE.WALK;
+    entity.step = first;
+    entity.pendingMoveType = MOVE_TYPE.WALK;
 
     if (!this.#running) {
       return { clearMinimapFlag: this.#waypoints.length === 0 };
     }
 
-    const second = this.#nextDelta(player);
+    const second = this.#nextDelta(entity);
     if (second === undefined) {
       return { clearMinimapFlag: this.#waypoints.length === 0 };
     }
@@ -101,24 +116,24 @@ export class MovementQueue {
     if (runDirectionCode(combinedDx, combinedDz) === undefined) {
       return { clearMinimapFlag: false };
     }
-    if (!this.#tryCommitStep(player, clip, second[0], second[1])) {
+    if (!this.#tryCommitStep(entity, clip, second[0], second[1])) {
       return { clearMinimapFlag: true };
     }
 
-    player.step = [combinedDx, combinedDz];
-    player.running = true;
-    player.pendingMoveType = MOVE_TYPE.RUN;
+    entity.step = [combinedDx, combinedDz];
+    entity.running = true;
+    entity.pendingMoveType = MOVE_TYPE.RUN;
     return { clearMinimapFlag: this.#waypoints.length === 0 };
   }
 
-  #nextDelta(player: PlayerEntity): readonly [number, number] | undefined {
+  #nextDelta(entity: MovableEntity): readonly [number, number] | undefined {
     while (this.#waypoints.length > 0) {
       const head = this.#waypoints[0];
       if (head === undefined) {
         return undefined;
       }
-      const dx = Math.sign(head.x - player.x);
-      const dz = Math.sign(head.z - player.z);
+      const dx = Math.sign(head.x - entity.x);
+      const dz = Math.sign(head.z - entity.z);
       if (dx !== 0 || dz !== 0) {
         return [dx, dz];
       }
@@ -127,15 +142,20 @@ export class MovementQueue {
     return undefined;
   }
 
-  #tryCommitStep(player: PlayerEntity, clip: ClipMap | undefined, dx: number, dz: number): boolean {
-    if (clip !== undefined && !canStep(clip, player.plane, player.x, player.z, dx, dz)) {
+  #tryCommitStep(
+    entity: MovableEntity,
+    clip: ClipMap | undefined,
+    dx: number,
+    dz: number,
+  ): boolean {
+    if (clip !== undefined && !canStep(clip, entity.plane, entity.x, entity.z, dx, dz)) {
       this.#waypoints.length = 0;
       return false;
     }
-    player.x += dx;
-    player.z += dz;
+    entity.x += dx;
+    entity.z += dz;
     const head = this.#waypoints[0];
-    if (head !== undefined && head.x === player.x && head.z === player.z) {
+    if (head !== undefined && head.x === entity.x && head.z === entity.z) {
       this.#waypoints.shift();
     }
     return true;

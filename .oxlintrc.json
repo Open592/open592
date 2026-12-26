@@ -14,6 +14,7 @@
     "open592/no-ts-accessibility": "error",
     "open592/no-timers-in-engine": "error",
     "open592/import-order": "error",
+    "open592/layer-boundaries": "error",
     "eqeqeq": "error",
     "no-console": "off",
     "no-var": "error",

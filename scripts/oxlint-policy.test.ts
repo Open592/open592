@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -168,5 +168,60 @@ describe("open592 custom Oxlint rules", () => {
     );
     expect(missingBlankLine.status).not.toBe(0);
     expect(missingBlankLine.output).toContain("open592(import-order)");
+  });
+
+  it("enforces workspace layer-boundaries and timer isolation across protocol, engine, content, and world", () => {
+    const repoRoot = resolveRepoRoot();
+    const runVirtualPath = (
+      relPath: string,
+      content: string,
+    ): { status: number; output: string } => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), "open592-layers-"));
+      tempDirs.push(dir);
+      const filePath = path.join(dir, relPath);
+      mkdirSync(path.dirname(filePath), { recursive: true });
+      writeFileSync(filePath, content, "utf8");
+      const result = runCommand(
+        "pnpm",
+        [
+          "exec",
+          "oxlint",
+          "-c",
+          path.join(repoRoot, ".oxlintrc.json"),
+          "--deny-warnings",
+          filePath,
+        ],
+        { cwd: repoRoot, capture: true, allowFailure: true },
+      );
+      return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+    };
+
+    const engineImportsWorld = runVirtualPath(
+      "packages/engine/src/bad.ts",
+      'import type { WorldState } from "@open592/world";\n\n/** Bad. */\nexport type Bad = WorldState;\n',
+    );
+    expect(engineImportsWorld.status).not.toBe(0);
+    expect(engineImportsWorld.output).toContain("open592(layer-boundaries)");
+
+    const engineUsesTimer = runVirtualPath(
+      "packages/engine/src/timer.ts",
+      "/** Bad timer. */\nexport function bad(): void {\n  setTimeout(() => {}, 10);\n}\n",
+    );
+    expect(engineUsesTimer.status).not.toBe(0);
+    expect(engineUsesTimer.output).toContain("open592(no-timers-in-engine)");
+
+    const contentImportsNet = runVirtualPath(
+      "packages/content/src/net.ts",
+      'import net from "node:net";\n\n/** Bad net. */\nexport const ref = net;\n',
+    );
+    expect(contentImportsNet.status).not.toBe(0);
+    expect(contentImportsNet.output).toContain("open592(layer-boundaries)");
+
+    const worldImportsStorage = runVirtualPath(
+      "services/world/src/sql.ts",
+      'import type { Open592Storage } from "@open592/storage";\n\n/** Bad sql. */\nexport type BadSql = Open592Storage;\n',
+    );
+    expect(worldImportsStorage.status).not.toBe(0);
+    expect(worldImportsStorage.output).toContain("open592(layer-boundaries)");
   });
 });

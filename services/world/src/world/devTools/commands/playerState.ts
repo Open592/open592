@@ -1,15 +1,6 @@
+import { resolveSkillId } from "@open592/engine";
 import { MAX_SKILL_LEVEL, SKILL_NAMES, STAFF_RIGHTS } from "@open592/protocol";
 
-import { rootInterfaceForStyle } from "../../gameframe.ts";
-import {
-  SUB_INTERFACE_TYPE,
-  buildDebugServerTriggers,
-  buildIfCloseSub,
-  buildIfOpenSub,
-  buildRunClientScript,
-  buildVarc,
-} from "../../packets.ts";
-import { resolveSkillId } from "../../sessionState.ts";
 import type { DevCommand, DevCommandContext } from "../types.ts";
 
 function parseIntArg(raw: string | undefined): number | undefined {
@@ -39,7 +30,7 @@ function executeSetStat(ctx: DevCommandContext, args: readonly string[]): void {
     return;
   }
   if (skillArg === "all") {
-    ctx.session.sendPackets(ctx.session.state.setAllSkills(ctx.player, level));
+    ctx.player.setAllSkills(level);
     ctx.output.print(`Set all ${SKILL_NAMES.length} skills to level ${level}.`);
     return;
   }
@@ -48,7 +39,7 @@ function executeSetStat(ctx: DevCommandContext, args: readonly string[]): void {
     ctx.output.error(`Unknown skill '${skillArg}'.`);
     return;
   }
-  ctx.session.sendPackets([ctx.session.state.setSkill(ctx.player, skillId, level)]);
+  ctx.player.setSkill(skillId, level);
   ctx.output.print(`Set ${SKILL_NAMES[skillId] ?? skillId} to level ${level}.`);
 }
 
@@ -59,7 +50,7 @@ function executeCs2(ctx: DevCommandContext, args: readonly string[]): void {
     return;
   }
   const parsedArgs: (number | string)[] = args.slice(1).map((token) => parseIntArg(token) ?? token);
-  ctx.session.sendPackets([buildRunClientScript(scriptId, parsedArgs, ctx.session.nextSequence())]);
+  ctx.player.emitEffect({ kind: "run_cs2", scriptId, args: parsedArgs });
   ctx.output.print(`Sent RUNCLIENTSCRIPT ${scriptId} (${parsedArgs.length} arg(s)).`);
 }
 
@@ -82,7 +73,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
       usage: "master",
       summary: "Set every skill to level 99.",
       execute(ctx): void {
-        ctx.session.sendPackets(ctx.session.state.setAllSkills(ctx.player, MAX_SKILL_LEVEL));
+        ctx.player.setAllSkills(MAX_SKILL_LEVEL);
         ctx.output.print("Set all skills to 99.");
       },
     },
@@ -99,7 +90,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: varp <id> <value>");
           return;
         }
-        ctx.session.sendPackets([ctx.session.state.setVarp(id, value)]);
+        ctx.player.setVarp(id, value);
         ctx.output.print(`Set varp[${id}] = ${value}.`);
       },
     },
@@ -116,7 +107,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: varbit <id> <value>");
           return;
         }
-        ctx.session.sendPackets([ctx.session.state.setVarbit(id, value)]);
+        ctx.player.setVarbit(id, value);
         ctx.output.print(`Set varbit[${id}] = ${value}.`);
       },
     },
@@ -133,7 +124,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: varc <id> <value>");
           return;
         }
-        ctx.session.sendPackets([buildVarc(id, value, ctx.session.nextSequence())]);
+        ctx.player.setVarc(id, value);
         ctx.output.print(`Sent varc[${id}] = ${value}.`);
       },
     },
@@ -150,7 +141,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: runenergy <0..100>");
           return;
         }
-        ctx.session.sendPackets([ctx.session.state.setRunEnergy(value)]);
+        ctx.player.setRunEnergy(value);
         ctx.output.print(`Run energy set to ${value}%.`);
       },
     },
@@ -167,16 +158,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: ifopen <interfaceId>");
           return;
         }
-        const slot = ctx.session.frameStyle === "fixed" ? 16 : 8;
-        ctx.session.sendPackets([
-          buildIfOpenSub(
-            rootInterfaceForStyle(ctx.session.frameStyle),
-            slot,
-            id,
-            SUB_INTERFACE_TYPE.MODAL,
-            ctx.session.nextSequence(),
-          ),
-        ]);
+        ctx.player.emitEffect({ kind: "if_open_sub", interfaceId: id, modal: true });
         ctx.output.print(`Opened modal interface ${id}.`);
       },
     },
@@ -187,14 +169,7 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
       usage: "ifclose",
       summary: "Close the primary modal interface slot.",
       execute(ctx): void {
-        const slot = ctx.session.frameStyle === "fixed" ? 16 : 8;
-        ctx.session.sendPackets([
-          buildIfCloseSub(
-            rootInterfaceForStyle(ctx.session.frameStyle),
-            slot,
-            ctx.session.nextSequence(),
-          ),
-        ]);
+        ctx.player.emitEffect({ kind: "if_close_modal" });
         ctx.output.print("Closed modal interface slot.");
       },
     },
@@ -220,9 +195,13 @@ export function createPlayerStateCommands(): readonly DevCommand[] {
           ctx.output.error("Usage: triggers <ifId> <compId> <maskHex>");
           return;
         }
-        ctx.session.sendPackets([
-          buildDebugServerTriggers(ifId, compId, [mask], ctx.session.nextSequence()),
-        ]);
+        ctx.player.emitEffect({
+          kind: "debug_triggers",
+          interfaceId: ifId,
+          startComp: compId,
+          endComp: compId,
+          mask,
+        });
         ctx.output.print(
           `Sent DEBUG_SERVER_TRIGGERS for ${ifId}:${compId} = 0x${mask.toString(16)}.`,
         );

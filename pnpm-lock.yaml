@@ -241,6 +241,15 @@ importers:
         specifier: ^8.18.2
         version: 8.18.2
 
+  packages/engine:
+    dependencies:
+      '@open592/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@open592/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
   packages/logging: {}
 
   packages/protocol:
@@ -321,6 +330,9 @@ importers:
       '@open592/coordinator-api':
         specifier: workspace:*
         version: link:../../packages/coordinator-api
+      '@open592/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@open592/logging':
         specifier: workspace:*
         version: link:../../packages/logging

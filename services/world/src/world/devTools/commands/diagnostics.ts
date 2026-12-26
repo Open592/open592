@@ -1,8 +1,8 @@
 import process from "node:process";
 
+import { CLIP_FLAGS } from "@open592/engine";
 import { STAFF_RIGHTS } from "@open592/protocol";
 
-import { CLIP_FLAGS } from "../../clipFlags.ts";
 import type { DevCommand, DevCommandContext } from "../types.ts";
 
 const DIRECTION_BITS: readonly (readonly [number, string])[] = [

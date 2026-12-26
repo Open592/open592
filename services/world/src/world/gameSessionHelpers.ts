@@ -1,3 +1,4 @@
+import type { TilePoint } from "@open592/engine";
 import type { Logger } from "@open592/logging";
 import { PacketBuffer } from "@open592/protocol";
 import type { IsaacCipher, ServerPacket } from "@open592/protocol";
@@ -31,7 +32,6 @@ import {
   buildVarp,
   SUB_INTERFACE_TYPE,
 } from "./packets.ts";
-import type { TilePoint } from "./pathfinder.ts";
 import type { PlayerProfile } from "./playerProfile.ts";
 import type { Scene } from "./scene.ts";
 import type { WorldState } from "./worldState.ts";

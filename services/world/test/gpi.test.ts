@@ -1,19 +1,24 @@
 import { describe, expect, it } from "vitest";
 
+import { MOVE_TYPE, Player, createDefaultMaleAppearance } from "@open592/engine";
 import { GPI_MASKS } from "@open592/protocol";
 
 import { PlayerInfoEncoder } from "../src/world/gpi.ts";
-import {
-  MOVE_TYPE,
-  PlayerEntity,
-  createDefaultMaleAppearance,
-} from "../src/world/playerAppearance.ts";
 import { decodeClientGpiTick } from "./helpers/clientGpiDecoder.ts";
 import type { ClientSimState } from "./helpers/clientGpiDecoder.ts";
 
+function createTestPlayer(index = 1): Player {
+  return new Player({
+    index,
+    username: "Dev",
+    coord: { x: 3222, z: 3218, plane: 0 },
+    appearance: createDefaultMaleAppearance("Dev"),
+  });
+}
+
 describe("PlayerInfoEncoder GPI wire compatibility with revision-592 PlayerInfo", () => {
   it("encodes short-range 12-bit delta teleports with TEMP_MOVE_TYPE=127", () => {
-    const player = new PlayerEntity(1, 3222, 3218, 0, createDefaultMaleAppearance("Dev"));
+    const player = createTestPlayer(1);
     const encoder = new PlayerInfoEncoder(1);
     encoder.addPlayer(player);
     encoder.buildLoginBlock();
@@ -40,7 +45,7 @@ describe("PlayerInfoEncoder GPI wire compatibility with revision-592 PlayerInfo"
   });
 
   it("encodes long-range 30-bit modular delta teleports invariant under REBUILD_NORMAL", () => {
-    const player = new PlayerEntity(1, 3222, 3218, 0, createDefaultMaleAppearance("Dev"));
+    const player = createTestPlayer(1);
     const encoder = new PlayerInfoEncoder(1);
     encoder.addPlayer(player);
     encoder.buildLoginBlock();
@@ -76,7 +81,7 @@ describe("PlayerInfoEncoder GPI wire compatibility with revision-592 PlayerInfo"
   });
 
   it("encodes ANIM (0x8), FACE_DIRECTION (0x40), SPOTANIM_1 (0x1000), SPOTANIM_2 (0x40000), and SAY in exact client mask order", () => {
-    const player = new PlayerEntity(1, 3222, 3218, 0, createDefaultMaleAppearance("Dev"));
+    const player = createTestPlayer(1);
     const encoder = new PlayerInfoEncoder(1);
     encoder.addPlayer(player);
     encoder.buildLoginBlock();

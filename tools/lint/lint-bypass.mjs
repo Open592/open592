@@ -8,6 +8,7 @@ const ALLOWED_TS_BYPASS_RULES = new Set([
   "no-ts-accessibility",
   "no-timers-in-engine",
   "import-order",
+  "layer-boundaries",
 ]);
 const MIN_BYPASS_REASON_LENGTH = 10;
 

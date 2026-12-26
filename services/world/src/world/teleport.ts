@@ -1,4 +1,4 @@
-import type { PlayerEntity } from "./playerAppearance.ts";
+import type { Player } from "@open592/engine";
 
 /** Supported authentic revision-592 teleportation styles shared by dev tools, teletabs, and spells. */
 export type TeleportStyleName = "instant" | "tablet" | "standard" | "ancient" | "lunar";
@@ -181,13 +181,13 @@ function clampDestination(dest: TeleportDestination): TeleportDestination {
   };
 }
 
-function applyAnim(player: PlayerEntity, anim: AnimRequest | undefined): void {
+function applyAnim(player: Player, anim: AnimRequest | undefined): void {
   if (anim !== undefined) {
     player.playAnim(anim.id, anim.delay ?? 0);
   }
 }
 
-function applySpotAnim(player: PlayerEntity, spot: SpotAnimRequest | undefined): void {
+function applySpotAnim(player: Player, spot: SpotAnimRequest | undefined): void {
   if (spot !== undefined) {
     player.playSpotAnim(
       spot.id,
@@ -212,7 +212,7 @@ export class TeleportController {
   start(
     destination: TeleportDestination,
     style: TeleportStyle,
-    player: PlayerEntity,
+    player: Player,
     emitSound: (sound: SynthSoundRequest) => void,
   ): boolean {
     if (this.#active !== undefined) {
@@ -239,7 +239,7 @@ export class TeleportController {
   }
 
   /** Advances an active teleport by one 600ms game tick, applying mid-stage, transfer, and unlock events. */
-  tick(player: PlayerEntity): TeleportTickOutcome {
+  tick(player: Player): TeleportTickOutcome {
     const active = this.#active;
     if (active === undefined) {
       return { transferred: false };

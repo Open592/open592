@@ -1,9 +1,9 @@
 import { expect } from "vitest";
 
+import { MOVE_TYPE } from "@open592/engine";
 import { BitReader, GPI_MASKS, PacketBuffer } from "@open592/protocol";
 
 import { MAX_PLAYERS } from "../../src/world/gpi.ts";
-import { MOVE_TYPE } from "../../src/world/playerAppearance.ts";
 
 /** Simulated revision-592 client GPI coordinate and scene state. */
 export interface ClientSimState {

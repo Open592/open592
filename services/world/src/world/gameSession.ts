@@ -1,49 +1,36 @@
-import { concatBytes, createPlayerPrivileges, frameServerPacket } from "@open592/protocol";
+import type { Player, PlayerMessenger, PlayerState } from "@open592/engine";
+import { concatBytes, frameServerPacket } from "@open592/protocol";
 import type { ClientCheatPacket, PlayerSnapshot, ServerPacket } from "@open592/protocol";
 
-import { VARP_RUN_MODE } from "./gameframe.ts";
 import type { FrameStyle } from "./gameframe.ts";
 import type { GameSessionOptions } from "./gameSessionHelpers.ts";
 import { PlayerInfoEncoder } from "./gpi.ts";
 import { InboundPacketReader } from "./inboundReader.ts";
-import { createPlayerMessenger } from "./messaging.ts";
-import type { PlayerMessenger } from "./messaging.ts";
-import { MovementQueue } from "./movementQueue.ts";
+import { buildLogout, buildUpdateRebootTimer } from "./packets.ts";
 import {
-  buildLogout,
-  buildMinimapFlag,
-  buildSynthSound,
-  buildUpdateRebootTimer,
-} from "./packets.ts";
-import { PlayerEntity } from "./playerAppearance.ts";
-import {
-  advanceSessionTick,
+  createSessionPlayer,
   dispatchSessionPacket,
   emitSessionLoginBurst,
+  flushSessionEffects,
+  runSessionActionTick,
+  syncSessionTick,
 } from "./sessionDispatch.ts";
 import type { SessionRuntimeBridge } from "./sessionDispatch.ts";
-import { buildPlayerSnapshot } from "./sessionSnapshot.ts";
-import { LivePlayerState } from "./sessionState.ts";
 import { TELEPORT_STYLES, TeleportController } from "./teleport.ts";
 import type { SynthSoundRequest, TeleportDestination, TeleportStyle } from "./teleport.ts";
 
 export type { GameSessionOptions, PacketWriter } from "./gameSessionHelpers.ts";
 
-/** Active in-game revision-592 player session handling login burst, movement, teleporting, messaging, and GPI ticks. */
+/** Thin network, scene, and GPI session adapter attached to an engine domain {@link Player}. */
 export class GameSession {
-  /** Live player entity holding coordinates, privileges, appearance, and pending GPI masks. */
-  readonly player: PlayerEntity;
-  /** Mutable live skills, varps, varbits, and run energy state synced to persistence snapshots. */
-  readonly state: LivePlayerState;
-  /** Unified chatbox and developer console messaging facade. */
-  readonly messages: PlayerMessenger;
+  /** Unified engine domain player owning coordinates, privileges, live state, movement, and messaging. */
+  readonly player: Player;
   /** Active scene window and collision grid for this session. */
   readonly scene: GameSessionOptions["scene"];
 
   readonly #options: GameSessionOptions;
   readonly #inbound: InboundPacketReader;
   readonly #gpi: PlayerInfoEncoder;
-  readonly #movement: MovementQueue;
   readonly #teleport = new TeleportController();
   readonly #bridge: SessionRuntimeBridge;
   #frameStyle: FrameStyle;
@@ -51,7 +38,7 @@ export class GameSession {
   #sequence = 0;
   #closed = false;
 
-  /** Initializes a logged-in player session before sending the login burst. */
+  /** Initializes a logged-in network session and its backing domain {@link Player}. */
   constructor(options: GameSessionOptions) {
     this.#options = options;
     this.scene = options.scene;
@@ -59,26 +46,24 @@ export class GameSession {
     this.#frameStyle = options.frameStyle;
     this.#saveSeq = options.initialSaveSeq ?? 0;
     this.#gpi = new PlayerInfoEncoder(options.playerIndex);
-    this.player = new PlayerEntity(
-      options.playerIndex,
-      options.profile.spawnX,
-      options.profile.spawnZ,
-      options.profile.spawnPlane,
-      options.profile.appearance,
-      createPlayerPrivileges(options.profile.rights, options.profile.playerModLevel ?? 0),
-    );
+    this.player = createSessionPlayer(options);
     this.#gpi.addPlayer(this.player);
-    this.state = new LivePlayerState(options.profile);
-    this.#movement = new MovementQueue((options.profile.varps.get(VARP_RUN_MODE) ?? 0) !== 0);
-    this.messages = createPlayerMessenger((packets) => {
-      this.sendPackets(packets);
-    });
     this.#bridge = this.#createBridge(options);
+  }
+
+  /** Mutable live skills, varps, varbits, and run energy state owned by {@link player}. */
+  get state(): PlayerState {
+    return this.player.state;
+  }
+
+  /** Unified chatbox and developer console messaging facade owned by {@link player}. */
+  get messages(): PlayerMessenger {
+    return this.player.messages;
   }
 
   /** Optional persistent Coordinator account UUIDv7. */
   get accountId(): string | undefined {
-    return this.#options.profile.accountId;
+    return this.player.accountId;
   }
 
   /** Fencing lease epoch issued by the Coordinator (0 when running unleased in unit tests). */
@@ -128,9 +113,9 @@ export class GameSession {
     return this.#sequence;
   }
 
-  /** Captures an immutable {@link PlayerSnapshot} of this player's live world state for checkpointing. */
+  /** Captures an immutable {@link PlayerSnapshot} from the backing domain {@link Player}. */
   captureSnapshot(): PlayerSnapshot {
-    return buildPlayerSnapshot(this.player, this.state, this.#movement.runMode);
+    return this.player.captureSnapshot();
   }
 
   /** Sends the 10 inline info bytes, login world packet, gameframe, player state, and initial GPI. */
@@ -138,7 +123,7 @@ export class GameSession {
     emitSessionLoginBurst(this.#bridge, this.#options.encodeCipher);
   }
 
-  /** Initiates an instant or animated teleport shared by dev tools, teletabs, and spells. */
+  /** Initiates an instant or animated teleport and immediately flushes any departure effects. */
   teleport(
     destination: TeleportDestination,
     style: TeleportStyle = TELEPORT_STYLES.instant,
@@ -146,30 +131,35 @@ export class GameSession {
     if (this.#closed) {
       return false;
     }
-    const hadDestination = this.#movement.destination !== undefined;
     const started = this.#teleport.start(destination, style, this.player, (sound) => {
       this.playSound(sound);
     });
     if (!started) {
       return false;
     }
-    this.#movement.clear();
-    if (hadDestination) {
-      this.sendPackets([buildMinimapFlag()]);
-    }
+    this.player.stopMovement();
+    this.flushEffects();
     return true;
   }
 
-  /** Plays an Archive 4 synth sound effect via {@code SYNTH_SOUND (19)}. */
+  /** Plays an Archive 4 synth sound effect via {@link Player.playSound} and flushes immediately. */
   playSound(sound: SynthSoundRequest): void {
-    this.sendPackets([
-      buildSynthSound(sound.id, sound.loops ?? 1, sound.delayCycles ?? 0, sound.volume ?? 255),
-    ]);
+    this.player.playSound(sound.id, {
+      ...(sound.loops === undefined ? {} : { loops: sound.loops }),
+      ...(sound.delayCycles === undefined ? {} : { delayCycles: sound.delayCycles }),
+      ...(sound.volume === undefined ? {} : { volume: sound.volume }),
+    });
+    this.flushEffects();
   }
 
   /** Forces an immediate {@code REBUILD_NORMAL} scene refresh centered on the player. */
   forceRebuildScene(): void {
     this.sendPackets([this.#rebuildScene()]);
+  }
+
+  /** Encodes and transmits any queued {@link PlayerEffect}s on {@link player}. */
+  flushEffects(): void {
+    flushSessionEffects(this.#bridge);
   }
 
   /** Sends one or more server packets framed with this session's ISAAC cipher. */
@@ -202,9 +192,26 @@ export class GameSession {
     }
   }
 
-  /** Advances teleportation and movement, rebuilds the scene if needed, and emits {@code PLAYER_INFO}. */
+  /** Phase 2 world-tick hook: advances action state and returns true if movement is locked this tick. */
+  tickActions(): boolean {
+    return runSessionActionTick(this.#bridge);
+  }
+
+  /** Phase 4 world-tick hook: rebuilds scene if needed, flushes effects, and emits {@code PLAYER_INFO}. */
+  syncTick(clearMinimapFlag: boolean, clearGpiAfterBuild = false): void {
+    syncSessionTick(this.#bridge, clearMinimapFlag, clearGpiAfterBuild);
+  }
+
+  /** Standalone single-session tick helper for isolated unit tests not driven by {@link World}. */
   tick(): void {
-    advanceSessionTick(this.#bridge);
+    if (this.#closed) {
+      return;
+    }
+    const locked = this.tickActions();
+    const outcome = locked
+      ? { clearMinimapFlag: false }
+      : this.player.movement.stepTick(this.player, this.scene.clip);
+    this.syncTick(outcome.clearMinimapFlag, true);
   }
 
   /** Transmits {@code UPDATE_REBOOT_TIMER} (opcode 92) with remaining 600ms ticks. */
@@ -233,7 +240,7 @@ export class GameSession {
       this.sendPackets([buildLogout()]);
     }
     this.#options.logger.info("session.logout", "Player logged out.", {
-      username: this.#options.profile.username,
+      username: this.player.username,
       player_index: this.player.index,
     });
     this.markClosed();
@@ -263,9 +270,7 @@ export class GameSession {
     return {
       options,
       player: this.player,
-      state: this.state,
       gpi: this.#gpi,
-      movement: this.#movement,
       teleport: this.#teleport,
       getFrameStyle: () => this.#frameStyle,
       setFrameStyle: (next) => {

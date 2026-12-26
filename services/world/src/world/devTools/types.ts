@@ -1,8 +1,7 @@
+import type { ConsoleOutput, Player } from "@open592/engine";
 import type { StaffRights } from "@open592/protocol";
 
 import type { GameSession } from "../gameSession.ts";
-import type { ConsoleOutput } from "../messaging.ts";
-import type { PlayerEntity } from "../playerAppearance.ts";
 import type { Scene } from "../scene.ts";
 import type { WorldState } from "../worldState.ts";
 import type { DevCommandRegistry } from "./registry.ts";
@@ -12,8 +11,8 @@ export type DevCommandCategory = "help" | "navigation" | "diagnostics" | "player
 
 /** Execution context handed to every registered {@link DevCommand}. */
 export interface DevCommandContext {
-  /** Invoking player entity with coordinates, privileges, and GPI mask helpers. */
-  readonly player: PlayerEntity;
+  /** Invoking domain player with coordinates, privileges, live state, and messaging. */
+  readonly player: Player;
   /** Invoking player session providing teleport, state mutation, and packet helpers. */
   readonly session: GameSession;
   /** Invoking player's active scene window and collision grid. */

@@ -13,6 +13,7 @@
   "dependencies": {
     "@open592/assets": "workspace:*",
     "@open592/coordinator-api": "workspace:*",
+    "@open592/engine": "workspace:*",
     "@open592/logging": "workspace:*",
     "@open592/protocol": "workspace:*"
   }

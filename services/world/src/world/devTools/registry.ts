@@ -1,7 +1,7 @@
+import type { Player } from "@open592/engine";
 import type { Logger } from "@open592/logging";
 import type { ClientCheatPacket } from "@open592/protocol";
 
-import type { PlayerEntity } from "../playerAppearance.ts";
 import { findClientPrefixTrap, parseCommandInput } from "./parsing.ts";
 import type { DevCommand, DevCommandCategory, DevCommandContext } from "./types.ts";
 
@@ -64,7 +64,7 @@ export class DevCommandRegistry {
   }
 
   /** Returns all registered commands the given {@code player} has sufficient rights to invoke. */
-  listFor(player: PlayerEntity): readonly DevCommand[] {
+  listFor(player: Player): readonly DevCommand[] {
     return [...this.#commands.values()]
       .filter((cmd) => player.hasRights(cmd.minRights))
       .toSorted((a, b) => {

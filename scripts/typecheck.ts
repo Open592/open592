@@ -10,6 +10,9 @@ export function runTypecheck(): void {
   runCommand("pnpm", ["exec", "tsc", "--noEmit", "-p", "packages/protocol/tsconfig.json"], {
     cwd: repoRoot,
   });
+  runCommand("pnpm", ["exec", "tsc", "--noEmit", "-p", "packages/engine/tsconfig.json"], {
+    cwd: repoRoot,
+  });
   runCommand("pnpm", ["exec", "tsc", "--noEmit", "-p", "packages/coordinator-api/tsconfig.json"], {
     cwd: repoRoot,
   });

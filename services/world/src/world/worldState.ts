@@ -1,14 +1,13 @@
 import type { ActiveLeaseReport } from "@open592/coordinator-api";
+import { World } from "@open592/engine";
 import type { Logger } from "@open592/logging";
-import { TickClock } from "@open592/protocol";
-import type { ClientCheatPacket, XteaKey } from "@open592/protocol";
+import type { ClientCheatPacket, TickClock, XteaKey } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { ClipSource } from "./clipSource.ts";
 import { createDefaultDevCommandRegistry } from "./devTools/index.ts";
 import type { DevCommandRegistry } from "./devTools/index.ts";
 import type { GameSession } from "./gameSession.ts";
-import { MAX_PLAYERS } from "./gpi.ts";
 import { Scene } from "./scene.ts";
 
 /** Options configuring shared world data for {@link WorldState}. */
@@ -19,24 +18,32 @@ export interface WorldStateOptions {
   readonly cacheStore?: CacheStore;
   /** Optional custom developer command registry (defaults to {@link createDefaultDevCommandRegistry}). */
   readonly devCommands?: DevCommandRegistry;
+  /** Optional pre-configured deterministic simulation {@link World}. */
+  readonly engine?: World;
 }
 
-/** Shared server world state coordinating XTEA keys, collision caches, player slots, and ticks. */
+/** Shared server world state pairing the deterministic {@link World} engine with cache collision and network sessions. */
 export class WorldState {
+  readonly #engine: World;
   readonly #keys: ReadonlyMap<number, XteaKey>;
   readonly #clipSource: ClipSource | undefined;
-  readonly #clock = new TickClock();
   readonly #sessions = new Map<number, GameSession>();
   readonly #devCommands: DevCommandRegistry;
 
-  /** Initializes shared world state and optional cache-backed collision source. */
+  /** Initializes shared world state, simulation engine, and optional cache-backed collision source. */
   constructor(options: WorldStateOptions) {
+    this.#engine = options.engine ?? new World();
     this.#keys = options.xteaKeys;
     this.#clipSource =
       options.cacheStore === undefined
         ? undefined
         : new ClipSource(options.cacheStore, options.xteaKeys);
     this.#devCommands = options.devCommands ?? createDefaultDevCommandRegistry();
+  }
+
+  /** Underlying pure deterministic {@link World} simulation kernel. */
+  get engine(): World {
+    return this.#engine;
   }
 
   /** Registered server-side developer command registry shared across sessions. */
@@ -46,13 +53,13 @@ export class WorldState {
 
   /** Dispatches a decoded {@code CLIENT_CHEAT (78)} command against this world's command registry. */
   dispatchClientCheat(session: GameSession, packet: ClientCheatPacket, logger: Logger): boolean {
-    return this.#devCommands.dispatch(
+    const handled = this.#devCommands.dispatch(
       {
         player: session.player,
         session,
         scene: session.scene,
         world: this,
-        output: session.messages.console,
+        output: session.player.messages.console,
         registry: this.#devCommands,
         fromShortcut: packet.fromShortcut,
         raw: packet.raw,
@@ -60,11 +67,13 @@ export class WorldState {
       packet,
       logger,
     );
+    session.flushEffects();
+    return handled;
   }
 
-  /** Deterministic 600ms game tick clock. */
+  /** Deterministic 600ms game tick clock owned by {@link engine}. */
   get clock(): TickClock {
-    return this.#clock;
+    return this.#engine.clock;
   }
 
   /** Number of currently active player sessions in the world. */
@@ -105,12 +114,7 @@ export class WorldState {
 
   /** Allocates the lowest free player slot in {@code 1..2047}, or {@code undefined} if full. */
   allocatePlayerSlot(): number | undefined {
-    for (let slot = 1; slot < MAX_PLAYERS; slot += 1) {
-      if (!this.#sessions.has(slot)) {
-        return slot;
-      }
-    }
-    return undefined;
+    return this.#engine.allocatePlayerSlot();
   }
 
   /** Creates a fresh {@link Scene} backed by the world's XTEA keys and collision source. */
@@ -118,9 +122,16 @@ export class WorldState {
     return new Scene(this.#keys, this.#clipSource);
   }
 
-  /** Registers an active {@link GameSession} so it receives 600ms world ticks. */
+  /** Registers an active {@link GameSession} and mounts its {@link Player} onto {@link engine}. */
   registerSession(session: GameSession): void {
     this.#sessions.set(session.playerIndex, session);
+    this.#engine.addPlayer(session.player, {
+      onActionTick: () => session.tickActions(),
+      getClip: () => session.scene.clip,
+      onSync: (_player, clearMinimapFlag) => {
+        session.syncTick(clearMinimapFlag, false);
+      },
+    });
   }
 
   /** Removes a disconnected {@link GameSession} and frees its slot if it still owns {@code playerIndex}. */
@@ -131,6 +142,7 @@ export class WorldState {
     }
     existing.markClosed();
     this.#sessions.delete(playerIndex);
+    this.#engine.removePlayer(playerIndex, existing.player);
     return true;
   }
 
@@ -141,20 +153,17 @@ export class WorldState {
     }
   }
 
-  /** Advances the deterministic {@link TickClock} by one 600ms cycle and ticks every session. */
+  /** Advances the canonical multi-phase 600ms tick across all registered players in lockstep. */
   tick(): number {
-    const currentTick = this.#clock.advance();
-    for (const session of this.#sessions.values()) {
-      session.tick();
-    }
-    return currentTick;
+    return this.#engine.tick();
   }
 
-  /** Marks all active sessions closed during server shutdown. */
+  /** Marks all active sessions closed and clears engine player registrations on shutdown. */
   clearSessions(): void {
     for (const session of this.#sessions.values()) {
       session.markClosed();
     }
     this.#sessions.clear();
+    this.#engine.clearPlayers();
   }
 }

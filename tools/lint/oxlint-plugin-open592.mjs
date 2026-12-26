@@ -6,6 +6,7 @@ import {
   isPublicClassMember,
   isReExport,
 } from "./doc-targets.mjs";
+import { layerBoundariesRule } from "./layer-boundaries.mjs";
 import {
   collectBypassedLines,
   containsThirdPartySuppression,
@@ -14,24 +15,21 @@ import {
 
 const EXPORTED_CLASS_TYPES = ["ClassDeclaration", "ClassExpression"];
 
+const IMPORT_GROUP_LABELS = ["external", "@open592/ project", "local"];
+const ENGINE_TIMER_FORBIDDEN_PATHS = [
+  "/packages/protocol/src/",
+  "/packages/engine/src/",
+  "/packages/content/src/",
+  "/services/world/src/engine/",
+  "/server/src/engine/",
+];
+
 function classifyImportGroup(specifier) {
-  if (specifier.startsWith(".")) {
-    return 2;
-  }
-  if (specifier.startsWith("@open592/")) {
-    return 1;
-  }
-  return 0;
+  return specifier.startsWith(".") ? 2 : specifier.startsWith("@open592/") ? 1 : 0;
 }
 
 function groupLabel(group) {
-  if (group === 0) {
-    return "external";
-  }
-  if (group === 1) {
-    return "@open592/ project";
-  }
-  return "local";
+  return IMPORT_GROUP_LABELS[group] ?? "local";
 }
 
 function reportNonDocComment(context, comment, fallbackMessage) {
@@ -210,11 +208,7 @@ export default {
       },
       create(context) {
         const normalizedPath = context.filename.replaceAll("\\", "/");
-        if (
-          !normalizedPath.includes("/packages/protocol/src/") &&
-          !normalizedPath.includes("/services/world/src/engine/") &&
-          !normalizedPath.includes("/server/src/engine/")
-        ) {
+        if (!ENGINE_TIMER_FORBIDDEN_PATHS.some((frag) => normalizedPath.includes(frag))) {
           return {};
         }
         const bypassedLines = collectBypassedLines(
@@ -234,7 +228,7 @@ export default {
               context.report({
                 node,
                 message:
-                  "Wall-clock timers are forbidden in server/src/engine; use the tick scheduler.",
+                  "Wall-clock timers are forbidden in pure protocol, engine, and content packages; use the tick scheduler.",
               });
             }
           },
@@ -296,5 +290,6 @@ export default {
         };
       },
     },
+    "layer-boundaries": layerBoundariesRule,
   },
 };

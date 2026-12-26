@@ -1,4 +1,6 @@
 import type { AccountSummary } from "@open592/coordinator-api";
+import { createDefaultMaleAppearance } from "@open592/engine";
+import type { PlayerAppearance } from "@open592/engine";
 import {
   LUMBRIDGE_SPAWN,
   MAX_SKILL_LEVEL,
@@ -7,9 +9,6 @@ import {
   xpForLevel,
 } from "@open592/protocol";
 import type { PlayerSnapshot, SkillStat } from "@open592/protocol";
-
-import { createDefaultMaleAppearance } from "./playerAppearance.ts";
-import type { PlayerAppearance } from "./playerAppearance.ts";
 
 export { LUMBRIDGE_SPAWN, MAX_SKILL_LEVEL, SKILL_NAMES, xpForLevel };
 export type { SkillStat };

@@ -17,7 +17,7 @@ When an internal invariant (such as hardware alignment constraints or protocol q
 - **Format:** `// open592-lint-ignore(<rule>): <reason>` or `/* open592-lint-ignore(<rule>): <reason> */` (and `# open592-lint-ignore(cmake-comments): <reason>` in CMake files).
 - **Mandatory rationale:** Every directive must name a recognized rule and include a descriptive reason of at least 10 characters; malformed, short, or unknown-rule directives fail lint.
 - **Supported rules:**
-  - **TypeScript (`oxlint`):** `doc-comments-only`, `require-public-jsdoc`, `no-ts-accessibility`, `no-timers-in-engine`, `import-order`
+  - **TypeScript (`oxlint`):** `doc-comments-only`, `require-public-jsdoc`, `no-ts-accessibility`, `no-timers-in-engine`, `import-order`, `layer-boundaries`
   - **Java (`Checkstyle`):** `doc-comments-only`
   - **Native C++/ObjC++ (`lint-natives.ts`):** `doc-comments-only`, `platform-ifdef`
   - **CMake (`lint-repo.ts`):** `cmake-comments`
@@ -36,8 +36,9 @@ All behavioral explanations, protocol details, architecture decisions, and invar
   - `open592/doc-comments-only`: Enforces JSDoc-only on exported/public APIs and bans inline suppressions.
   - `open592/require-public-jsdoc`: Requires JSDoc on every exported declaration and public class member.
   - `open592/no-ts-accessibility`: Bans TypeScript `private` and `public` modifiers in favor of native JS `#private` and default-public members.
-  - `open592/no-timers-in-engine`: Forbids `setTimeout` and `setInterval` inside `packages/protocol/src/`, `services/world/src/engine/`, and `server/src/engine/`.
+  - `open592/no-timers-in-engine`: Forbids `setTimeout` and `setInterval` inside `packages/protocol/src/`, `packages/engine/src/`, `packages/content/src/`, `services/world/src/engine/`, and `server/src/engine/`.
   - `open592/import-order`: Enforces import group order—external dependencies (Node builtins and npm packages), `@open592/` project packages, then local relative imports—separated by blank lines.
+  - `open592/layer-boundaries`: Enforces one-way workspace dependency direction across `protocol`, `engine`, `content`, and `world`, and bans raw socket/HTTP/`ws`/`capnweb` imports inside pure layers.
 
 ### Java (`client/`)
 

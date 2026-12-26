@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { MOVE_TYPE, Player, createDefaultMaleAppearance } from "@open592/engine";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   CONSOLE_COLUMN_SEPARATOR,
@@ -12,9 +13,8 @@ import {
   createPlayerPrivileges,
 } from "@open592/protocol";
 
+import { encodePlayerEffects } from "../src/world/effectEncoder.ts";
 import { GameSession } from "../src/world/gameSession.ts";
-import { createPlayerMessenger } from "../src/world/messaging.ts";
-import { MOVE_TYPE } from "../src/world/playerAppearance.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
 import { Scene } from "../src/world/scene.ts";
 import { TELEPORT_STYLES } from "../src/world/teleport.ts";
@@ -118,17 +118,29 @@ function createSessionHarness(rights: number = STAFF_RIGHTS.JAGEX_MOD): {
 
 describe("PlayerMessenger unified chatbox and console delivery", () => {
   it("emits varbyte-safe MESSAGE_GAME packets for game chat and console columns", () => {
-    const emitted: CapturedPacket[] = [];
-    const messenger = createPlayerMessenger((packets) => {
-      for (const pkt of packets) {
-        emitted.push(pkt);
-      }
+    const player = new Player({
+      index: 1,
+      username: "Tester",
+      coord: { x: 3222, z: 3218, plane: 0 },
+      appearance: createDefaultMaleAppearance("Tester"),
     });
+    const scene = new Scene(new Map());
 
-    messenger.sendGame("You break the teleport tablet.");
-    messenger.console.columns(["tele", "tele <loc>", "Jump to coords"]);
-    messenger.console.table(["A", "B"], [["1", "2"]]);
-    messenger.console.print("x".repeat(480));
+    player.messages.sendGame("You break the teleport tablet.");
+    player.messages.console.columns(["tele", "tele <loc>", "Jump to coords"]);
+    player.messages.console.table(["A", "B"], [["1", "2"]]);
+    player.messages.console.print("x".repeat(480));
+
+    let seq = 0;
+    const emitted = encodePlayerEffects(player.drainEffects(), {
+      frameStyle: "fixed",
+      scene,
+      nextSequence: () => {
+        seq += 1;
+        return seq;
+      },
+      rebuildScene: () => scene.rebuild(player.x, player.z, player.plane, true),
+    });
 
     expect(emitted.every((p) => p.opcode === SERVER_OPCODES.MESSAGE)).toBe(true);
     expect(emitted.every((p) => p.body.length <= 255)).toBe(true);

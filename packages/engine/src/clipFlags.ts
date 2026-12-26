@@ -1,3 +1,49 @@
+/** Clipping attributes of a scenery location definition decoupled from cache decoding. */
+export interface ClipLocDefinition {
+  /** Base tile footprint width (X axis at rotation 0). */
+  readonly width: number;
+  /** Base tile footprint length (Z axis at rotation 0). */
+  readonly length: number;
+  /** Authoritative clip type ({@code 0} walk-through, {@code 1} floor-deco/normal, {@code 2} solid). */
+  readonly clipType: number;
+  /** Whether projectiles and line-of-sight are blocked (Tier 2). */
+  readonly blockProjectile: boolean;
+  /** Whether client route-finding is blocked (Tier 3; cleared by Archive 16 opcode 74). */
+  readonly blockRoute: boolean;
+}
+
+/** Single scenery placement decoded from a 64x64 map square. */
+export interface ClipPlacedLoc {
+  /** Archive 16 location definition id. */
+  readonly id: number;
+  /** Placement shape ({@code 0..22}). */
+  readonly shape: number;
+  /** Orientation ({@code 0..3}). */
+  readonly rotation: number;
+  /** Plane index ({@code 0..3}). */
+  readonly level: number;
+  /** Map-square local X ({@code 0..63}). */
+  readonly x: number;
+  /** Map-square local Z ({@code 0..63}). */
+  readonly z: number;
+}
+
+/** Four-plane terrain render flag matrix for a 64x64 map square. */
+export interface ClipTerrainSquare {
+  /** Flattened {@code 4 * 64 * 64} byte array of terrain flags. */
+  readonly flags: Uint8Array;
+}
+
+/** Read-only source supplying terrain, scenery placements, and loc clip metadata to {@link ClipMap}. */
+export interface ClipMapDataSource {
+  /** Loads terrain flags for map square {@code (mapX, mapZ)}, or {@code undefined} if unavailable. */
+  getTerrain(mapX: number, mapZ: number): ClipTerrainSquare | undefined;
+  /** Loads placed locs for map square {@code (mapX, mapZ)}, or {@code undefined} if unavailable. */
+  getLocs(mapX: number, mapZ: number): readonly ClipPlacedLoc[] | undefined;
+  /** Looks up clipping metadata for Archive 16 loc {@code id}. */
+  getLocDef(id: number): ClipLocDefinition;
+}
+
 /** Directional and occupancy flag bits matching {@code Class213}. */
 export const CLIP_FLAGS = {
   WALL_NW: 0x1,

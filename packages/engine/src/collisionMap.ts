@@ -1,6 +1,17 @@
-import type { LocClipDefinition, LocDefinitionStore } from "../cache/locDefinitions.ts";
-import type { MapSquareStore, PlacedLoc, TerrainSquare } from "../cache/mapData.ts";
 import { CLIP_FLAGS, createFreshClipGrid, wallEdgesFor } from "./clipFlags.ts";
+import type {
+  ClipLocDefinition,
+  ClipMapDataSource,
+  ClipPlacedLoc,
+  ClipTerrainSquare,
+} from "./clipFlags.ts";
+
+export type {
+  ClipLocDefinition,
+  ClipMapDataSource,
+  ClipPlacedLoc,
+  ClipTerrainSquare,
+} from "./clipFlags.ts";
 
 const SQUARE_SIZE = 64;
 const PLANE_COUNT = 4;
@@ -17,14 +28,8 @@ export class ClipMap {
   readonly dim: number;
   readonly #planes: readonly Int32Array[];
 
-  /** Builds a collision map from cached map squares, or an open blank area when {@code squares} is omitted. */
-  constructor(
-    baseX: number,
-    baseZ: number,
-    size: number,
-    squares?: MapSquareStore,
-    defs?: LocDefinitionStore,
-  ) {
+  /** Builds a collision map from {@code source}, or an open blank area when omitted. */
+  constructor(baseX: number, baseZ: number, size: number, source?: ClipMapDataSource) {
     this.baseX = baseX;
     this.baseZ = baseZ;
     this.size = size;
@@ -36,10 +41,10 @@ export class ClipMap {
       createFreshClipGrid(this.dim),
     ];
 
-    if (squares === undefined || defs === undefined) {
+    if (source === undefined) {
       this.#clearWholeScene();
     } else {
-      this.#buildFromCache(squares, defs);
+      this.#buildFromSource(source);
     }
   }
 
@@ -80,7 +85,7 @@ export class ClipMap {
     rotation: number,
     x: number,
     z: number,
-    def: LocClipDefinition,
+    def: ClipLocDefinition,
   ): void {
     const grid = this.#planes[plane];
     if (grid === undefined || def.clipType === 0) {
@@ -160,7 +165,7 @@ export class ClipMap {
     }
   }
 
-  #buildFromCache(squares: MapSquareStore, defs: LocDefinitionStore): void {
+  #buildFromSource(source: ClipMapDataSource): void {
     const firstX = Math.floor(this.baseX / SQUARE_SIZE);
     const lastX = Math.floor((this.baseX + this.size - 1) / SQUARE_SIZE);
     const firstZ = Math.floor(this.baseZ / SQUARE_SIZE);
@@ -169,11 +174,11 @@ export class ClipMap {
     const loaded: Array<{
       readonly mapX: number;
       readonly mapZ: number;
-      readonly terrain: TerrainSquare;
+      readonly terrain: ClipTerrainSquare;
     }> = [];
     for (let sx = firstX; sx <= lastX; sx += 1) {
       for (let sz = firstZ; sz <= lastZ; sz += 1) {
-        const terrain = squares.getTerrain(sx, sz);
+        const terrain = source.getTerrain(sx, sz);
         if (terrain !== undefined) {
           loaded.push({ mapX: sx, mapZ: sz, terrain });
           this.#clearSquare(sx, sz);
@@ -185,14 +190,14 @@ export class ClipMap {
       this.#applyTerrain(item.mapX, item.mapZ, item.terrain);
     }
     for (const item of loaded) {
-      const locs = squares.getLocs(item.mapX, item.mapZ);
+      const locs = source.getLocs(item.mapX, item.mapZ);
       if (locs !== undefined) {
-        this.#applyLocs(item.mapX, item.mapZ, item.terrain, locs, defs);
+        this.#applyLocs(item.mapX, item.mapZ, item.terrain, locs, source);
       }
     }
   }
 
-  #applyTerrain(mapX: number, mapZ: number, terrain: TerrainSquare): void {
+  #applyTerrain(mapX: number, mapZ: number, terrain: ClipTerrainSquare): void {
     const originX = mapX * SQUARE_SIZE;
     const originZ = mapZ * SQUARE_SIZE;
     const flags = terrain.flags;
@@ -217,9 +222,9 @@ export class ClipMap {
   #applyLocs(
     mapX: number,
     mapZ: number,
-    terrain: TerrainSquare,
-    locs: readonly PlacedLoc[],
-    defs: LocDefinitionStore,
+    terrain: ClipTerrainSquare,
+    locs: readonly ClipPlacedLoc[],
+    source: ClipMapDataSource,
   ): void {
     const originX = mapX * SQUARE_SIZE;
     const originZ = mapZ * SQUARE_SIZE;
@@ -234,7 +239,7 @@ export class ClipMap {
       const bridgeFlag = terrain.flags[(SQUARE_SIZE + loc.x) * SQUARE_SIZE + loc.z] ?? 0;
       const plane = (bridgeFlag & 0x2) === 0 ? loc.level : loc.level - 1;
       if (plane >= 0) {
-        this.placeLoc(plane, loc.shape, loc.rotation, worldX, worldZ, defs.get(loc.id));
+        this.placeLoc(plane, loc.shape, loc.rotation, worldX, worldZ, source.getLocDef(loc.id));
       }
     }
   }

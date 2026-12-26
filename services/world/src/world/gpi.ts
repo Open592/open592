@@ -1,12 +1,11 @@
-import { BitWriter, GPI_MASKS, GPI_MASK_ORDER, PacketBuffer, concatBytes } from "@open592/protocol";
-
 import {
   MOVE_TYPE,
   encodeAppearanceBlob,
   runDirectionCode,
   walkDirectionCode,
-} from "./playerAppearance.ts";
-import type { PlayerEntity } from "./playerAppearance.ts";
+} from "@open592/engine";
+import type { Player } from "@open592/engine";
+import { BitWriter, GPI_MASKS, GPI_MASK_ORDER, PacketBuffer, concatBytes } from "@open592/protocol";
 
 /** Total player slots in the revision-592 GPI array (indices 1..2047 are valid players). */
 export const MAX_PLAYERS = 2048;
@@ -34,7 +33,7 @@ function writeSkipRun(writer: BitWriter, count: number): void {
 /** Stateful revision-592 GPI encoder maintaining the client's 4-block skip flags. */
 export class PlayerInfoEncoder {
   readonly #localIndex: number;
-  readonly #players = new Map<number, PlayerEntity>();
+  readonly #players = new Map<number, Player>();
   readonly #flags = new Uint8Array(MAX_PLAYERS);
   #baseX = 0;
   #baseZ = 0;
@@ -50,7 +49,7 @@ export class PlayerInfoEncoder {
   }
 
   /** Registers a player entity into the encoder's known set. */
-  addPlayer(entity: PlayerEntity): void {
+  addPlayer(entity: Player): void {
     this.#players.set(entity.index, entity);
   }
 
@@ -96,7 +95,7 @@ export class PlayerInfoEncoder {
   }
 
   /** Builds one tick's opcode-97 {@code PLAYER_INFO} payload and advances client skip flags. */
-  buildTick(): Uint8Array {
+  buildTick(clearAfterBuild = true): Uint8Array {
     const known: number[] = [];
     const unknown: number[] = [];
     for (let i = 1; i < MAX_PLAYERS; i += 1) {
@@ -107,7 +106,7 @@ export class PlayerInfoEncoder {
       }
     }
 
-    const extended: PlayerEntity[] = [];
+    const extended: Player[] = [];
     const parts: Uint8Array[] = [
       this.#encodeKnownBlock(known, false, extended),
       this.#encodeKnownBlock(known, true, extended),
@@ -121,9 +120,11 @@ export class PlayerInfoEncoder {
     for (let i = 1; i < MAX_PLAYERS; i += 1) {
       this.#flags[i] = (this.#flags[i] ?? 0) >>> 1;
     }
-    for (const entity of this.#players.values()) {
-      entity.markSynced();
-      entity.clearTick();
+    if (clearAfterBuild) {
+      for (const entity of this.#players.values()) {
+        entity.markSynced();
+        entity.clearTick();
+      }
     }
     return concatBytes(parts);
   }
@@ -132,11 +133,7 @@ export class PlayerInfoEncoder {
     return ((this.#flags[index] ?? 0) & 0x1) === (wantSet ? 1 : 0);
   }
 
-  #encodeKnownBlock(
-    indices: readonly number[],
-    wantSet: boolean,
-    extended: PlayerEntity[],
-  ): Uint8Array {
+  #encodeKnownBlock(indices: readonly number[], wantSet: boolean, extended: Player[]): Uint8Array {
     const writer = new BitWriter(32);
     let skipped = 0;
 
@@ -180,7 +177,7 @@ export class PlayerInfoEncoder {
     return writer.toUint8Array();
   }
 
-  #writeUpdate(writer: BitWriter, entity: PlayerEntity, extended: PlayerEntity[]): void {
+  #writeUpdate(writer: BitWriter, entity: Player, extended: Player[]): void {
     const mask = entity.extendedMask();
     writer.writeBits(1, 1);
     writer.writeBits(mask === 0 ? 0 : 1, 1);
@@ -222,7 +219,7 @@ export class PlayerInfoEncoder {
     writer.writeBits(0, 2);
   }
 
-  #encodeExtendedSection(entity: PlayerEntity): Uint8Array {
+  #encodeExtendedSection(entity: Player): Uint8Array {
     let mask = entity.extendedMask();
     if (mask > 0xffff) {
       mask |= GPI_MASKS.CONTINUATION_BYTE2 | GPI_MASKS.CONTINUATION_BYTE3;

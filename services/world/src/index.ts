@@ -1,3 +1,55 @@
+export {
+  CLIP_FLAGS,
+  ClipMap,
+  MOVE_TYPE,
+  MovementQueue,
+  Player,
+  PlayerState,
+  SymbolRegistry,
+  World,
+  canStep,
+  coordEquals,
+  coordOffset,
+  createCoord,
+  createDefaultMaleAppearance,
+  createFreshClipGrid,
+  decomposeCoord,
+  encodeAppearanceBlob,
+  findPath,
+  packCoord,
+  resolveSkillId,
+  runDirectionCode,
+  unpackCoord,
+  walkDirectionCode,
+  wallEdgesFor,
+} from "@open592/engine";
+export type {
+  ClipLocDefinition,
+  ClipMapDataSource,
+  ClipPlacedLoc,
+  ClipTerrainSquare,
+  ConsoleOutput,
+  Coord,
+  InitialPlayerState,
+  MapSquareDecomposition,
+  PathResult,
+  PendingAnim,
+  PendingSpotAnim,
+  PlayerAppearance,
+  PlayerEffect,
+  PlayerMessenger,
+  PlayerOptions,
+  PlayerTickHooks,
+  SpotAnimOptions,
+  StepOutcome,
+  SymbolCategory,
+  SymbolRef,
+  SynthSoundOptions,
+  TilePoint,
+  WallEdge,
+  WorldOptions,
+} from "@open592/engine";
+
 export { ARCHIVE_COUNT, CacheStore, MASTER_ARCHIVE_ID } from "./cache/cacheStore.ts";
 export type { MasterIndexEntry } from "./cache/cacheStore.ts";
 export {
@@ -70,10 +122,24 @@ export { TcpGameServer } from "./runtime/tcpServer.ts";
 export type { TcpGameServerOptions } from "./runtime/tcpServer.ts";
 export { WorldRuntime } from "./runtime/worldRuntime.ts";
 export type { StartedWorldInfo, WorldRuntimeOptions } from "./runtime/worldRuntime.ts";
-export { CLIP_FLAGS, createFreshClipGrid, wallEdgesFor } from "./world/clipFlags.ts";
-export type { WallEdge } from "./world/clipFlags.ts";
 export { ClipSource } from "./world/clipSource.ts";
-export { ClipMap } from "./world/collisionMap.ts";
+export {
+  CLIENT_PREFIX_TRAPS,
+  DevCommandRegistry,
+  createDefaultDevCommandRegistry,
+  findClientPrefixTrap,
+  parseCommandInput,
+  parseTeleportTarget,
+} from "./world/devTools/index.ts";
+export type {
+  DevCommand,
+  DevCommandCategory,
+  DevCommandContext,
+  ParsedCommandInput,
+  ParsedTeleportTarget,
+} from "./world/devTools/index.ts";
+export { encodePlayerEffects } from "./world/effectEncoder.ts";
+export type { EffectEncodeContext } from "./world/effectEncoder.ts";
 export {
   DEFAULT_ACTIVE_TAB,
   GAMEFRAME_INTERFACES,
@@ -97,24 +163,6 @@ export { resolveGameframeButtonAction } from "./world/gameSessionHelpers.ts";
 export type { ButtonActionResult } from "./world/gameSessionHelpers.ts";
 export { GPI_LOGIN_BLOCK_BYTES, MAX_PLAYERS, PlayerInfoEncoder } from "./world/gpi.ts";
 export { InboundPacketReader } from "./world/inboundReader.ts";
-export {
-  CLIENT_PREFIX_TRAPS,
-  DevCommandRegistry,
-  createDefaultDevCommandRegistry,
-  findClientPrefixTrap,
-  parseCommandInput,
-  parseTeleportTarget,
-} from "./world/devTools/index.ts";
-export type {
-  DevCommand,
-  DevCommandCategory,
-  DevCommandContext,
-  ParsedCommandInput,
-  ParsedTeleportTarget,
-} from "./world/devTools/index.ts";
-export { createPlayerMessenger } from "./world/messaging.ts";
-export type { ConsoleOutput, PlayerMessenger } from "./world/messaging.ts";
-export { MovementQueue } from "./world/movementQueue.ts";
 export {
   BUILD_SIZES,
   DEFAULT_BUILD_SIZE,
@@ -145,17 +193,6 @@ export {
   buildVarp,
 } from "./world/packets.ts";
 export type { LoginInfoBlockOptions } from "./world/packets.ts";
-export { canStep, findPath } from "./world/pathfinder.ts";
-export type { TilePoint } from "./world/pathfinder.ts";
-export {
-  MOVE_TYPE,
-  PlayerEntity,
-  createDefaultMaleAppearance,
-  encodeAppearanceBlob,
-  runDirectionCode,
-  walkDirectionCode,
-} from "./world/playerAppearance.ts";
-export type { PendingAnim, PendingSpotAnim, PlayerAppearance } from "./world/playerAppearance.ts";
 export {
   LUMBRIDGE_SPAWN,
   MAX_SKILL_LEVEL,
@@ -168,7 +205,6 @@ export type { PlayerProfile, SkillStat } from "./world/playerProfile.ts";
 export { Scene } from "./world/scene.ts";
 export type { MapSquareCoord } from "./world/scene.ts";
 export { buildPlayerSnapshot } from "./world/sessionSnapshot.ts";
-export { LivePlayerState, resolveSkillId } from "./world/sessionState.ts";
 export {
   TELEPORT_LANDMARKS,
   TELEPORT_STYLES,

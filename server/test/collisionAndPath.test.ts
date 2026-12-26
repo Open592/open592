@@ -10,7 +10,7 @@ import {
   DEFAULT_LOC_CLIP,
   MOVE_TYPE,
   MovementQueue,
-  PlayerEntity,
+  Player,
   canStep,
   createDefaultMaleAppearance,
   decodeLocDefinition,
@@ -49,7 +49,12 @@ describe("ClipMap, pathfinder, and MovementQueue", () => {
     expect(canStep(clip, 0, 3221, 3220, -1, 0)).toBe(false);
     expect(canStep(clip, 0, 3220, 3220, 0, 1)).toBe(true);
 
-    const player = new PlayerEntity(1, 3210, 3210, 0, createDefaultMaleAppearance("tester"));
+    const player = new Player({
+      index: 1,
+      username: "tester",
+      coord: { x: 3210, z: 3210, plane: 0 },
+      appearance: createDefaultMaleAppearance("tester"),
+    });
     const movement = new MovementQueue(false);
     movement.routeTo(player, clip, 3213, 3210, false);
 
@@ -67,7 +72,12 @@ describe("ClipMap, pathfinder, and MovementQueue", () => {
     expect(outcome.clearMinimapFlag).toBe(true);
 
     const openClip = ClipMap.blank(3200, 3200, 104);
-    const runner = new PlayerEntity(2, 3210, 3210, 0, createDefaultMaleAppearance("runner"));
+    const runner = new Player({
+      index: 2,
+      username: "runner",
+      coord: { x: 3210, z: 3210, plane: 0 },
+      appearance: createDefaultMaleAppearance("runner"),
+    });
     const runQueue = new MovementQueue(true);
     runQueue.routeTo(runner, openClip, 3214, 3210, false);
     openClip.blockTile(0, 3211, 3210);

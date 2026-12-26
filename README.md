@@ -6,7 +6,7 @@ Clean-room revision 592 game server, deterministic client deobfuscation pipeline
 
 ## Layout
 
-- `packages/` — Shared TypeScript 7 (Node 26 LTS) libraries (`@open592/logging`, `@open592/protocol`, `@open592/coordinator-api`, `@open592/storage`).
+- `packages/` — Shared TypeScript 7 (Node 26 LTS) libraries (`@open592/logging`, `@open592/protocol`, `@open592/engine`, `@open592/coordinator-api`, `@open592/storage`).
 - `services/` — Standalone deployable TypeScript backend services (`@open592/assets`, `@open592/coordinator`, `@open592/world`).
 - `server/` — Thin unified cluster composition root (`just server` defaults to two-world `WTQA`; `just server-live` runs single-world `LIVE`).
 - `client/` — Java 27 (Gradle 9.9) clean-room runtime (`applet`, `pack200`), deobfuscation pipeline, mappings, and patches.
