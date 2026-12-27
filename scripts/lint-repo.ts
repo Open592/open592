@@ -12,6 +12,7 @@ const VERSIONED_PACKAGE_MANIFESTS = [
   "packages/logging/package.json",
   "packages/protocol/package.json",
   "packages/engine/package.json",
+  "packages/content/package.json",
   "packages/coordinator-api/package.json",
   "packages/storage/package.json",
   "services/assets/package.json",

@@ -222,6 +222,21 @@ importers:
         specifier: 12.4.1
         version: 12.4.1
 
+  packages/content:
+    dependencies:
+      '@open592/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@open592/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@open592/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
   packages/coordinator-api:
     dependencies:
       '@open592/logging':
@@ -327,6 +342,9 @@ importers:
       '@open592/assets':
         specifier: workspace:*
         version: link:../assets
+      '@open592/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@open592/coordinator-api':
         specifier: workspace:*
         version: link:../../packages/coordinator-api

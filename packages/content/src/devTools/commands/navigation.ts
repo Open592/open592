@@ -2,24 +2,24 @@ import { decomposeCoord } from "@open592/engine";
 import type { CommandEvent, ContentRegistrar, Coord } from "@open592/engine";
 import { STAFF_RIGHTS } from "@open592/protocol";
 
+import type { LocationRegistry } from "../../data/yamlLoader.ts";
 import {
-  TELEPORT_LANDMARKS,
   TELEPORT_PRESENTATIONS,
   performTeleport,
-  resolveTeleportLandmark,
   resolveTeleportStyle,
-} from "../../teleport.ts";
-import type { TeleportStyleName } from "../../teleport.ts";
+} from "../../magic/teleports.ts";
+import type { TeleportStyleName } from "../../magic/teleports.ts";
 import { parseTeleportTarget } from "../parsing.ts";
 
-function formatLandmarkList(): string {
-  const names = [...TELEPORT_LANDMARKS.keys()].join(", ");
+function formatLandmarkList(locations: LocationRegistry): string {
+  const names = locations.canonicalNames().join(", ");
   const styles = Object.keys(TELEPORT_PRESENTATIONS).join(", ");
   return `Landmarks: ${names}\nStyles: ${styles}`;
 }
 
 function resolveTeleInvocation(
   event: CommandEvent,
+  locations: LocationRegistry,
 ): { readonly destination: Coord; readonly style: TeleportStyleName } | undefined {
   const { player, args, fromShortcut } = event;
   const output = player.messages.console;
@@ -47,7 +47,7 @@ function resolveTeleInvocation(
     };
   }
 
-  const landmark = resolveTeleportLandmark(args[0]);
+  const landmark = locations.resolve(args[0]);
   if (landmark === undefined) {
     output.error(
       "Usage: tele <x> <z> [plane] [style] | tele <p,mx,mz,lx,lz> | tele <landmark> [style] | tele list",
@@ -65,8 +65,11 @@ function resolveTeleInvocation(
   return { destination: landmark, style };
 }
 
-/** Registers navigation commands ({@code tele}, {@code pos}, {@code up}, {@code down}). */
-export function registerNavigationCommands(content: ContentRegistrar): void {
+/** Registers navigation commands ({@code tele}, {@code pos}, {@code up}, {@code down}) backed by {@code locations}. */
+export function registerNavigationCommands(
+  content: ContentRegistrar,
+  locations: LocationRegistry,
+): void {
   content.onCommand(
     {
       name: "tele",
@@ -79,10 +82,10 @@ export function registerNavigationCommands(content: ContentRegistrar): void {
     (event) => {
       const output = event.player.messages.console;
       if (event.args[0]?.toLowerCase() === "list") {
-        output.print(formatLandmarkList());
+        output.print(formatLandmarkList(locations));
         return;
       }
-      const resolved = resolveTeleInvocation(event);
+      const resolved = resolveTeleInvocation(event, locations);
       if (resolved === undefined) {
         return;
       }

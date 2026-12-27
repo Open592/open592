@@ -117,7 +117,7 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 
 ### Unified Teleportation & Generator `ActionQueue`
 
-`performTeleport` and `TELEPORT_PRESENTATIONS` (`services/world/src/world/teleport.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`) as `strong` actions. Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, symbolic anim/spotanim/sound names (`SymbolRegistry`), GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
+`performTeleport` and `TELEPORT_PRESENTATIONS` (`packages/content/src/magic/teleports.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`) as `strong` actions. Every animation, spot-animation, synth sound, and landmark coordinate is loaded from strict YAML 1.2 registries under `data/` (`data/ids/{anims,spotanims,sounds}.yaml`, `data/locations.yaml`), referenced via compile-time typed symbol unions (`ANIM_SYMBOL`, `SPOTANIM_SYMBOL`, `SOUND_SYMBOL`, `LANDMARK_SYMBOL`), and validated against the revision-592 cache JS5 reference tables at world startup (`assertSymbolsValidInCache`). Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
 
 | Style      | Tick `0` (Depart)                                      | Mid Tick             | Transfer & Arrival Tick                                    | Unlock |
 | ---------- | ------------------------------------------------------ | -------------------- | ---------------------------------------------------------- | ------ |
@@ -127,9 +127,9 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 | `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                    | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `5`    |
 | `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                    | Tick `5`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `6`    |
 
-### Built-In Server Commands (`ContentModule` + `CommandRegistry`)
+### Built-In Server Commands (`@open592/content` + `CommandRegistry`)
 
-`createDevToolsModule()` registers all server console commands against `@open592/engine`'s unified `ContentRegistrar` (`onCommand` receiving `{ player, world, args, raw, fromShortcut }`, with zero custom context containers or session dependencies). Its `assertNoClientPrefixTrap` trigger validator rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup, and client `fps <n>` fallthrough packets are silently ignored:
+`createDevToolsModule()` (`packages/content/src/devTools/`) registers all server console commands against `@open592/engine`'s unified `ContentRegistrar` (`onCommand` receiving `{ player, world, args, raw, fromShortcut }`, with zero custom context containers or session dependencies). Its `assertNoClientPrefixTrap` trigger validator rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup, and client `fps <n>` fallthrough packets are silently ignored:
 
 | Category        | Commands                                                                                                                                       |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

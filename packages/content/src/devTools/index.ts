@@ -1,5 +1,7 @@
 import type { ContentModule } from "@open592/engine";
 
+import { loadLocationsFromDataDir } from "../data/yamlLoader.ts";
+import type { LocationRegistry } from "../data/yamlLoader.ts";
 import { registerDiagnosticCommands } from "./commands/diagnostics.ts";
 import { registerHelpCommands } from "./commands/help.ts";
 import { registerNavigationCommands } from "./commands/navigation.ts";
@@ -25,14 +27,16 @@ export function assertNoClientPrefixTrap(trigger: string): void {
 }
 
 /** Built-in Open592 developer tools {@link ContentModule} registering all server console commands. */
-export function createDevToolsModule(): ContentModule {
+export function createDevToolsModule(
+  locations: LocationRegistry = loadLocationsFromDataDir(),
+): ContentModule {
   return {
     id: "open592.dev-tools",
     register(content): void {
       content.addCommandTriggerValidator(assertNoClientPrefixTrap);
       content.addIgnoredCommandPrefix("fps ");
       registerHelpCommands(content);
-      registerNavigationCommands(content);
+      registerNavigationCommands(content, locations);
       registerDiagnosticCommands(content);
       registerPlayerStateCommands(content);
     },

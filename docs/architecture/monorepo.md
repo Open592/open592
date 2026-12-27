@@ -13,6 +13,7 @@ flowchart TD
     LOG["@open592/logging (NDJSON logs + build-info)"]
     PROTO["@open592/protocol (Wire codecs, RSA/ISAAC/XTEA, opcodes, PlayerSnapshot)"]
     ENG["@open592/engine (World, Player, ActionQueue, ContentRegistrar, collision, symbols)"]
+    CONT["@open592/content (YAML 1.2 data loader, magic teleports, dev tools)"]
     API["@open592/coordinator-api (Cap'n Web RPC, InProcess + ws transports)"]
     STORE["@open592/storage (Kysely SQLite + PostgreSQL adapters & repos)"]
   end
@@ -34,6 +35,9 @@ flowchart TD
   PROTO --> LOG
   ENG --> PROTO
   ENG --> LOG
+  CONT --> ENG
+  CONT --> PROTO
+  CONT --> LOG
   API --> PROTO
   API --> LOG
   STORE --> PROTO
@@ -43,6 +47,7 @@ flowchart TD
   COORD --> PROTO
   WORLD --> ASSETS
   WORLD --> API
+  WORLD --> CONT
   WORLD --> ENG
   WORLD --> PROTO
   DEV --> ASSETS
@@ -57,6 +62,8 @@ flowchart TD
 | `packages/logging`         | TypeScript 7, Node 26                       | Unified structured NDJSON logging and build provenance metadata                                                                                                                         |
 | `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types                                                               |
 | `packages/engine`          | TypeScript 7, Node 26                       | Pure deterministic simulation kernel (`World`, `Player`, synchronous generator `ActionQueue`, `ContentRegistrar`, `CommandRegistry`, `Coord`, collision, pathfinding, `SymbolRegistry`) |
+| `packages/content`         | TypeScript 7, Node 26, `yaml`               | Pure gameplay modules (magic teleports, developer tools) and strict YAML 1.2 loader with typed symbol unions backed by `data/`                                                          |
+| `data/`                    | Strict YAML 1.2 (Core schema)               | Declarative symbolic cache IDs (`data/ids/{anims,spotanims,sounds}.yaml`) and named world landmarks (`data/locations.yaml`) verified against the rev-592 cache at startup               |
 | `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports                                                    |
 | `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                                                                            |
 | `services/assets`          | TypeScript 7, Node 26                       | Static HTTP asset server (`jav_config.ws` with `modewhere`/`worldid` rewriting, client jars, high-ratio native `.lib` deflate)                                                          |
@@ -70,7 +77,7 @@ flowchart TD
 
 ## Enforced Module Boundaries
 
-1. **Deterministic engine & layer boundaries (`packages/protocol`, `packages/engine`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `packages/engine/src/`, and `packages/content/src/`. One-way dependency direction and transport-free isolation are enforced mechanically by `open592/layer-boundaries` (forbidding sockets/HTTP/`ws`/`capnweb` in pure packages and forbidding reverse imports from `engine` to `content` or `services/*`).
+1. **Deterministic engine, content & layer boundaries (`packages/protocol`, `packages/engine`, `packages/content`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `packages/engine/src/`, and `packages/content/src/`. One-way dependency direction and transport-free isolation are enforced mechanically by `open592/layer-boundaries` (forbidding sockets/HTTP/`ws`/`capnweb` in pure packages, forbidding reverse imports from `engine` to `content` or `services/*`, and forbidding `content` from importing `services/*`).
 2. **SQL isolation (`packages/storage`):** Only the Coordinator (and storage tests) may import `@open592/storage`. Game worlds never query SQL directly; all player loads, checkpoints, and logout saves pass through `CoordinatorClient` with `leaseEpoch` fencing.
 3. **RPC encapsulation (`packages/coordinator-api`):** Only `@open592/coordinator-api` imports `capnweb` and `ws`. Its public entry point exports plain TypeScript interfaces and factories (`CoordinatorClient`, `CoordinatorWebSocketServer`, `createInProcessCoordinatorClient`, `createWebSocketCoordinatorClient`), keeping downstream packages decoupled and free of third-party `.d.ts` leakage.
 4. **Version sync:** Root `VERSION` is the single source of truth enforced across `package.json`, every `packages/*/package.json`, every `services/*/package.json`, and `server/package.json` by `scripts/lint-repo.ts`.

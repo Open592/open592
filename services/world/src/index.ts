@@ -1,4 +1,40 @@
 export {
+  ANIM_SYMBOL,
+  CLIENT_PREFIX_TRAPS,
+  LANDMARK_SYMBOL,
+  LocationRegistry,
+  SOUND_SYMBOL,
+  SPOTANIM_SYMBOL,
+  TELEPORT_PRESENTATIONS,
+  assertNoClientPrefixTrap,
+  createCoreContentModules,
+  createDevToolsModule,
+  findClientPrefixTrap,
+  loadContentData,
+  loadLocationsFromDataDir,
+  parseCommandInput,
+  parseIdRegistryYaml,
+  parseLocationsYaml,
+  parseTeleportTarget,
+  performTeleport,
+  populateSymbolsFromDataDir,
+  resolveDefaultDataDir,
+  resolveTeleportStyle,
+} from "@open592/content";
+export type {
+  AnimSymbol,
+  LandmarkSymbol,
+  LoadedContentData,
+  NamedLocationEntry,
+  ParsedCommandInput,
+  ParsedTeleportTarget,
+  PerformTeleportOptions,
+  SoundSymbol,
+  SpotAnimSymbol,
+  TeleportPresentation,
+  TeleportStyleName,
+} from "@open592/content";
+export {
   ActionQueue,
   CLIP_FLAGS,
   ClipMap,
@@ -100,6 +136,13 @@ export {
 export type { PlacedLoc, TerrainSquare } from "./cache/mapData.ts";
 export { findGroupByName, parseReferenceTable } from "./cache/referenceTable.ts";
 export type { GroupEntry, ReferenceTable } from "./cache/referenceTable.ts";
+export { assertSymbolsValidInCache, validateSymbolsAgainstCache } from "./cache/symbolValidator.ts";
+export type {
+  CacheReferenceTableReader,
+  MissingCacheSymbol,
+  SymbolValidationOptions,
+  SymbolValidationReport,
+} from "./cache/symbolValidator.ts";
 export { serveJaggrabConnection } from "./js5/jaggrabSession.ts";
 export {
   JS5_BLOCK_SIZE,
@@ -147,15 +190,6 @@ export type { TcpGameServerOptions } from "./runtime/tcpServer.ts";
 export { WorldRuntime } from "./runtime/worldRuntime.ts";
 export type { StartedWorldInfo, WorldRuntimeOptions } from "./runtime/worldRuntime.ts";
 export { ClipSource } from "./world/clipSource.ts";
-export {
-  CLIENT_PREFIX_TRAPS,
-  assertNoClientPrefixTrap,
-  createDevToolsModule,
-  findClientPrefixTrap,
-  parseCommandInput,
-  parseTeleportTarget,
-} from "./world/devTools/index.ts";
-export type { ParsedCommandInput, ParsedTeleportTarget } from "./world/devTools/index.ts";
 export { encodePlayerEffects } from "./world/effectEncoder.ts";
 export type { EffectEncodeContext } from "./world/effectEncoder.ts";
 export {
@@ -223,18 +257,5 @@ export type { PlayerProfile, SkillStat } from "./world/playerProfile.ts";
 export { Scene } from "./world/scene.ts";
 export type { MapSquareCoord } from "./world/scene.ts";
 export { buildPlayerSnapshot } from "./world/sessionSnapshot.ts";
-export {
-  TELEPORT_LANDMARKS,
-  TELEPORT_PRESENTATIONS,
-  performTeleport,
-  registerTeleportSymbols,
-  resolveTeleportLandmark,
-  resolveTeleportStyle,
-} from "./world/teleport.ts";
-export type {
-  PerformTeleportOptions,
-  TeleportPresentation,
-  TeleportStyleName,
-} from "./world/teleport.ts";
 export { WorldState } from "./world/worldState.ts";
 export type { WorldStateOptions } from "./world/worldState.ts";

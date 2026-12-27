@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { performTeleport, populateSymbolsFromDataDir } from "@open592/content";
 import { MOVE_TYPE, Player, World, createDefaultMaleAppearance, delay } from "@open592/engine";
 import { Logger, MemorySink } from "@open592/logging";
 import {
@@ -16,7 +17,6 @@ import { encodePlayerEffects } from "../src/world/effectEncoder.ts";
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
 import { Scene } from "../src/world/scene.ts";
-import { performTeleport, registerTeleportSymbols } from "../src/world/teleport.ts";
 import { decodeClientGpiTick } from "./helpers/clientGpiDecoder.ts";
 import type { ClientSimState } from "./helpers/clientGpiDecoder.ts";
 import { decodeServerFrames } from "./helpers/serverFrameDecoder.ts";
@@ -212,7 +212,7 @@ describe("Generator-based performTeleport and GameSession teleportation timeline
 
   it("enforces beforeTeleport vetoes, cost callbacks, and onTeleportLand hooks without leaking strong locks", () => {
     const world = new World();
-    registerTeleportSymbols(world.symbols);
+    populateSymbolsFromDataDir(world.symbols);
     let teleblockActive = true;
     const landed: string[] = [];
 

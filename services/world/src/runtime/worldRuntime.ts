@@ -5,6 +5,7 @@ import type { Logger } from "@open592/logging";
 import { GAME_TICK_MS } from "@open592/protocol";
 import type { WorldLifecycleState, WorldMetadata } from "@open592/protocol";
 
+import { assertSymbolsValidInCache } from "../cache/symbolValidator.ts";
 import type { GameSession } from "../world/gameSession.ts";
 import { WorldState } from "../world/worldState.ts";
 import { SessionCheckpointManager } from "./checkpointManager.ts";
@@ -93,11 +94,7 @@ export class WorldRuntime {
       };
     }
 
-    let archivesIndexed = 0;
-    if (this.#options.cacheStore !== undefined) {
-      this.#options.cacheStore.getMasterIndex();
-      archivesIndexed = this.#options.cacheStore.archives.length;
-    }
+    const archivesIndexed = this.#warmAndValidateCache();
 
     const gamePort = await this.#tcpServer.start();
     const control: WorldControlHandler = {
@@ -119,22 +116,15 @@ export class WorldRuntime {
     this.#state = "ONLINE";
     this.#started = true;
     this.#stopping = false;
-
     this.#tickTimer = setInterval(() => {
       this.#runTick();
     }, tickIntervalMs);
-
     if (registered.heartbeatIntervalMs > 0) {
       this.#heartbeatTimer = setInterval(() => {
         void this.sendHeartbeat();
       }, registered.heartbeatIntervalMs);
     }
-
-    return {
-      gamePort,
-      xteaKeysLoaded: this.#world.xteaKeyCount,
-      archivesIndexed,
-    };
+    return { gamePort, xteaKeysLoaded: this.#world.xteaKeyCount, archivesIndexed };
   }
 
   /** Sends one liveness heartbeat and lease renewal batch, self-fencing immediately if evicted. */
@@ -265,6 +255,22 @@ export class WorldRuntime {
     await this.#tcpServer.stop();
   }
 
+  #warmAndValidateCache(): number {
+    const cacheStore = this.#options.cacheStore;
+    if (cacheStore === undefined) {
+      return 0;
+    }
+    cacheStore.getMasterIndex();
+    const checked = assertSymbolsValidInCache(this.#world.engine.symbols, cacheStore, {
+      skipMissingArchives: true,
+    });
+    this.#logger.info("world.symbols_validated", "Validated YAML symbols against rev-592 cache.", {
+      world_id: this.#options.metadata.worldId,
+      symbols_checked: checked,
+    });
+    return cacheStore.archives.length;
+  }
+
   #stopTimers(): void {
     if (this.#tickTimer !== undefined) {
       clearInterval(this.#tickTimer);
@@ -280,11 +286,9 @@ export class WorldRuntime {
     const start = performance.now();
     const tick = this.#world.tick();
     this.#lastTickDurationMs = performance.now() - start;
-
     if (this.#checkpointIntervalTicks > 0 && tick % this.#checkpointIntervalTicks === 0) {
       this.#checkpoints.schedulePeriodicCheckpoints();
     }
-
     if (this.#drainTicksRemaining !== undefined) {
       this.#drainTicksRemaining -= 1;
       if (this.#drainTicksRemaining <= 0) {

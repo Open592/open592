@@ -1,0 +1,18 @@
+{
+  "name": "@open592/content",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@open592/engine": "workspace:*",
+    "@open592/logging": "workspace:*",
+    "@open592/protocol": "workspace:*",
+    "yaml": "2.9.1"
+  }
+}

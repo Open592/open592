@@ -1,10 +1,12 @@
 import { delay } from "@open592/engine";
-import type { Coord, Player, PlayerAction, SymbolRegistry } from "@open592/engine";
+import type { Coord, Player, PlayerAction } from "@open592/engine";
+
+import { ANIM_SYMBOL, SOUND_SYMBOL, SPOTANIM_SYMBOL } from "../data/symbols.ts";
 
 /** Supported authentic revision-592 teleport presentation styles shared by spells, teletabs, and dev tools. */
 export type TeleportStyleName = "instant" | "tablet" | "standard" | "ancient" | "lunar";
 
-/** Synchronous presentation function staging departure audio/visuals, tick delays, placement, and arrival visuals. */
+/** Presentation function staging departure audio/visuals, tick delays, placement, and arrival visuals. */
 export type TeleportPresentation = (player: Player, dest: Coord) => void | PlayerAction;
 
 /** Options controlling teleport validation and cost deduction in {@link performTeleport}. */
@@ -15,75 +17,37 @@ export interface PerformTeleportOptions {
   readonly onConsumeCost?: () => boolean;
 }
 
-/** Registers cache-verified revision-592 teleport anim, spotanim, and sound symbols onto {@code symbols}. */
-export function registerTeleportSymbols(symbols: SymbolRegistry): void {
-  const anims: Readonly<Record<string, number>> = {
-    teleport_tablet_break: 9597,
-    teleport_tablet_crouch: 9598,
-    teleport_standard_depart: 8939,
-    teleport_standard_arrive: 8941,
-    teleport_ancient_depart: 9599,
-    teleport_lunar_depart: 9606,
-  };
-  for (const [name, id] of Object.entries(anims)) {
-    if (symbols.findId("anim", name) === undefined) {
-      symbols.register("anim", name, id);
-    }
-  }
-  const spotanims: Readonly<Record<string, number>> = {
-    teleport_tablet_glow: 1680,
-    teleport_standard_depart: 1576,
-    teleport_standard_arrive: 1577,
-    teleport_ancient_depart: 1681,
-    teleport_lunar_depart: 1685,
-  };
-  for (const [name, id] of Object.entries(spotanims)) {
-    if (symbols.findId("spotanim", name) === undefined) {
-      symbols.register("spotanim", name, id);
-    }
-  }
-  const sounds: Readonly<Record<string, number>> = {
-    teleport_tablet_break: 965,
-    teleport_standard: 200,
-  };
-  for (const [name, id] of Object.entries(sounds)) {
-    if (symbols.findId("sound", name) === undefined) {
-      symbols.register("sound", name, id);
-    }
-  }
-}
-
-/** Composable revision-592 teleport presentations built purely on {@link Player} + {@link delay} generators. */
+/** Composable revision-592 teleport presentations built purely on typed symbols and {@link delay} generators. */
 export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, TeleportPresentation>> = {
   instant: (player, dest): void => {
     player.telejump(dest);
   },
 
   tablet: function* (player, dest) {
-    player.playSound("teleport_tablet_break");
-    player.anim("teleport_tablet_break");
-    player.spotAnim("teleport_tablet_glow");
+    player.playSound(SOUND_SYMBOL.teleport_tablet_break);
+    player.anim(ANIM_SYMBOL.teleport_tablet_break);
+    player.spotAnim(SPOTANIM_SYMBOL.teleport_tablet_glow);
     yield delay(2);
-    player.anim("teleport_tablet_crouch");
+    player.anim(ANIM_SYMBOL.teleport_tablet_crouch);
     yield delay(2);
     player.telejump(dest);
     player.clearAnim();
   },
 
   standard: function* (player, dest) {
-    player.playSound("teleport_standard");
-    player.anim("teleport_standard_depart");
-    player.spotAnim("teleport_standard_depart");
+    player.playSound(SOUND_SYMBOL.teleport_standard);
+    player.anim(ANIM_SYMBOL.teleport_standard_depart);
+    player.spotAnim(SPOTANIM_SYMBOL.teleport_standard_depart);
     yield delay(3);
     player.telejump(dest);
-    player.anim("teleport_standard_arrive");
-    player.spotAnim("teleport_standard_arrive");
+    player.anim(ANIM_SYMBOL.teleport_standard_arrive);
+    player.spotAnim(SPOTANIM_SYMBOL.teleport_standard_arrive);
     yield delay(2);
   },
 
   ancient: function* (player, dest) {
-    player.anim("teleport_ancient_depart");
-    player.spotAnim("teleport_ancient_depart");
+    player.anim(ANIM_SYMBOL.teleport_ancient_depart);
+    player.spotAnim(SPOTANIM_SYMBOL.teleport_ancient_depart);
     yield delay(4);
     player.telejump(dest);
     player.clearAnim();
@@ -91,32 +55,14 @@ export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, Teleport
   },
 
   lunar: function* (player, dest) {
-    player.anim("teleport_lunar_depart");
-    player.spotAnim("teleport_lunar_depart");
+    player.anim(ANIM_SYMBOL.teleport_lunar_depart);
+    player.spotAnim(SPOTANIM_SYMBOL.teleport_lunar_depart);
     yield delay(5);
     player.telejump(dest);
     player.clearAnim();
     yield delay(1);
   },
 };
-
-/** Named landmark coordinates available to {@code tele <landmark>}. */
-export const TELEPORT_LANDMARKS: ReadonlyMap<string, Coord> = new Map([
-  ["lumbridge", { x: 3222, z: 3218, plane: 0 }],
-  ["lumby", { x: 3222, z: 3218, plane: 0 }],
-  ["varrock", { x: 3212, z: 3424, plane: 0 }],
-  ["ge", { x: 3164, z: 3485, plane: 0 }],
-  ["falador", { x: 2964, z: 3378, plane: 0 }],
-  ["fally", { x: 2964, z: 3378, plane: 0 }],
-  ["edgeville", { x: 3087, z: 3496, plane: 0 }],
-  ["edge", { x: 3087, z: 3496, plane: 0 }],
-  ["draynor", { x: 3093, z: 3244, plane: 0 }],
-  ["alkharid", { x: 3293, z: 3174, plane: 0 }],
-  ["camelot", { x: 2757, z: 3477, plane: 0 }],
-  ["ardougne", { x: 2662, z: 3305, plane: 0 }],
-  ["yanille", { x: 2606, z: 3093, plane: 0 }],
-  ["burthorpe", { x: 2899, z: 3544, plane: 0 }],
-]);
 
 /** Resolves a case-insensitive teleport style name, or {@code undefined} if unrecognized. */
 export function resolveTeleportStyle(raw: string | undefined): TeleportStyleName | undefined {
@@ -134,14 +80,6 @@ export function resolveTeleportStyle(raw: string | undefined): TeleportStyleName
     return normalized;
   }
   return undefined;
-}
-
-/** Resolves a case-insensitive landmark name to world coordinates, or {@code undefined} if unknown. */
-export function resolveTeleportLandmark(raw: string | undefined): Coord | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  return TELEPORT_LANDMARKS.get(raw.trim().toLowerCase());
 }
 
 /** Executes an instant or animated teleport on {@code player} using {@link Player.queue} and {@link World.events}. */

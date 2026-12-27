@@ -1,3 +1,5 @@
+import { performTeleport } from "@open592/content";
+import type { TeleportStyleName } from "@open592/content";
 import type {
   Coord,
   Player,
@@ -22,8 +24,6 @@ import {
   syncSessionTick,
 } from "./sessionDispatch.ts";
 import type { SessionRuntimeBridge } from "./sessionDispatch.ts";
-import { performTeleport } from "./teleport.ts";
-import type { TeleportStyleName } from "./teleport.ts";
 
 export type { GameSessionOptions, PacketWriter } from "./gameSessionHelpers.ts";
 

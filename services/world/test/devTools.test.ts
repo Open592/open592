@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CLIENT_PREFIX_TRAPS,
+  assertNoClientPrefixTrap,
+  createDevToolsModule,
+  findClientPrefixTrap,
+  parseCommandInput,
+  parseTeleportTarget,
+} from "@open592/content";
 import { CommandRegistry, World } from "@open592/engine";
 import { Logger, MemorySink } from "@open592/logging";
 import {
@@ -11,14 +19,6 @@ import {
   STAFF_RIGHTS,
 } from "@open592/protocol";
 
-import {
-  CLIENT_PREFIX_TRAPS,
-  assertNoClientPrefixTrap,
-  createDevToolsModule,
-  findClientPrefixTrap,
-  parseCommandInput,
-  parseTeleportTarget,
-} from "../src/world/devTools/index.ts";
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
 import { WorldState } from "../src/world/worldState.ts";

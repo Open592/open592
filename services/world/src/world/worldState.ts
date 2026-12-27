@@ -1,3 +1,5 @@
+import { createCoreContentModules, loadContentData } from "@open592/content";
+import type { LocationRegistry } from "@open592/content";
 import type { ActiveLeaseReport } from "@open592/coordinator-api";
 import { World } from "@open592/engine";
 import type { CommandRegistry, ContentModule } from "@open592/engine";
@@ -6,10 +8,8 @@ import type { ClientCheatPacket, TickClock, XteaKey } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { ClipSource } from "./clipSource.ts";
-import { createDevToolsModule } from "./devTools/index.ts";
 import type { GameSession } from "./gameSession.ts";
 import { Scene } from "./scene.ts";
-import { registerTeleportSymbols } from "./teleport.ts";
 
 /** Options configuring shared world data for {@link WorldState}. */
 export interface WorldStateOptions {
@@ -17,30 +17,37 @@ export interface WorldStateOptions {
   readonly xteaKeys: ReadonlyMap<number, XteaKey>;
   /** Optional revision-592 cache store enabling live terrain and loc collision maps. */
   readonly cacheStore?: CacheStore;
-  /** Optional content modules mounted onto the engine world (defaults to {@link createDevToolsModule}). */
+  /** Optional content modules mounted onto the engine world (defaults to {@link createCoreContentModules}). */
   readonly modules?: readonly ContentModule[];
   /** Optional pre-configured deterministic simulation {@link World}. */
   readonly engine?: World;
+  /** Optional override for the YAML 1.2 {@code data/} directory (defaults to repository {@code data/}). */
+  readonly dataDir?: string;
 }
 
 /** Shared server world state pairing the deterministic {@link World} engine with cache collision and network sessions. */
 export class WorldState {
   readonly #engine: World;
+  readonly #locations: LocationRegistry;
   readonly #keys: ReadonlyMap<number, XteaKey>;
   readonly #clipSource: ClipSource | undefined;
   readonly #sessions = new Map<number, GameSession>();
 
-  /** Initializes shared world state, simulation engine, content modules, and optional cache collision source. */
+  /** Initializes shared world state, YAML 1.2 symbols/locations, content modules, and optional cache collision. */
   constructor(options: WorldStateOptions) {
     this.#keys = options.xteaKeys;
     this.#clipSource =
       options.cacheStore === undefined
         ? undefined
         : new ClipSource(options.cacheStore, options.xteaKeys);
+    const loaded = loadContentData(options.dataDir);
+    this.#locations = loaded.locations;
     if (options.engine === undefined) {
-      this.#engine = new World({ xteaKeyCount: options.xteaKeys.size });
-      registerTeleportSymbols(this.#engine.symbols);
-      for (const mod of options.modules ?? [createDevToolsModule()]) {
+      this.#engine = new World({
+        symbols: loaded.symbols,
+        xteaKeyCount: options.xteaKeys.size,
+      });
+      for (const mod of options.modules ?? createCoreContentModules(loaded.locations)) {
         this.#engine.registerModule(mod);
       }
     } else {
@@ -51,6 +58,11 @@ export class WorldState {
   /** Underlying pure deterministic {@link World} simulation kernel. */
   get engine(): World {
     return this.#engine;
+  }
+
+  /** Named world landmarks loaded from {@code data/locations.yaml}. */
+  get locations(): LocationRegistry {
+    return this.#locations;
   }
 
   /** Registered server-side command registry owned by {@link engine}. */

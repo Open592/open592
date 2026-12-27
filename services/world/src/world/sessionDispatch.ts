@@ -1,3 +1,4 @@
+import { populateSymbolsFromDataDir } from "@open592/content";
 import { Player, SymbolRegistry } from "@open592/engine";
 import {
   SERVER_OPCODES,
@@ -20,7 +21,6 @@ import type { PlayerInfoEncoder } from "./gpi.ts";
 import { buildLoginInfoBlock, buildMinimapFlag, buildPlayerInfo } from "./packets.ts";
 import { dispatchSessionInboundPacket } from "./sessionInbound.ts";
 import { buildLoginInfoOptions } from "./sessionSnapshot.ts";
-import { registerTeleportSymbols } from "./teleport.ts";
 
 /** Internal dependencies passed from {@link GameSession} to its login, inbound, and tick helpers. */
 export interface SessionRuntimeBridge {
@@ -50,11 +50,7 @@ export interface SessionRuntimeBridge {
 
 /** Constructs the domain {@link Player} backing a {@link GameSession} from {@code options}. */
 export function createSessionPlayer(options: GameSessionOptions): Player {
-  let symbols = options.world?.engine.symbols;
-  if (symbols === undefined) {
-    symbols = new SymbolRegistry();
-    registerTeleportSymbols(symbols);
-  }
+  const symbols = options.world?.engine.symbols ?? populateSymbolsFromDataDir(new SymbolRegistry());
   return new Player({
     index: options.playerIndex,
     username: options.profile.username,
