@@ -136,18 +136,15 @@ describe("ClipMap, pathfinder, and MovementQueue", () => {
   it("blocks walking into live revision-592 bank booths when cache is present", () => {
     const parent = path.resolve(import.meta.dirname, "..", "..", "..");
     const cacheDir = [
+      path.join(parent, "open592-nonfree", "cache", "original"),
       path.join(parent, "file-server", "etc", "cache"),
       path.join(parent, "rs2-file-server", "cache"),
     ].find((candidate) => fs.existsSync(path.join(candidate, "main_file_cache.dat2")));
-    const keysPath = path.join(
-      parent,
-      "open592-nonfree",
-      "reference",
-      "cache",
-      "derived",
-      "keys.json",
-    );
-    if (cacheDir === undefined || !fs.existsSync(keysPath)) {
+    const keysPath = [
+      ...(cacheDir === undefined ? [] : [path.join(cacheDir, "keys.json")]),
+      path.join(parent, "open592-nonfree", "reference", "cache", "derived", "keys.json"),
+    ].find((candidate) => fs.existsSync(candidate));
+    if (cacheDir === undefined || keysPath === undefined) {
       return;
     }
 

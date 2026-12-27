@@ -93,6 +93,7 @@ describe("Cache startup symbol validator (validateSymbolsAgainstCache)", () => {
   it("verifies every symbol in data/ids/*.yaml against the real revision-592 cache when present", () => {
     const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
     const candidates = [
+      path.resolve(repoRoot, "..", "open592-nonfree", "cache", "original"),
       path.resolve(repoRoot, "..", "file-server", "etc", "cache"),
       path.resolve(repoRoot, "..", "rs2-file-server", "cache"),
     ];

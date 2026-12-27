@@ -63,8 +63,8 @@ just client-run
 
 On launch, `just client-run` probes `<codebase>/jav_config.ws` (default `http://127.0.0.1:8000/jav_config.ws`) to adopt `param=worldid` and `param=modewhere` automatically unless overridden with `--world` or `--modewhere`. Running against `just server` activates `ModeWhere.WTQA` (`modewhere=2`), which enables world switching on `127.0.0.1:40000+worldId` alongside the client's built-in FPS overlay and developer console.
 
-Environment variables such as `OPEN592_NONFREE_DIR`, `OPEN592_CACHE_DIR`, `OPEN592_LOG_DIR`, `OPEN592_LOG_LEVEL`, and `OPEN592_LOG_CONSOLE` control corpus/cache discovery and unified NDJSON logging across the server, client pipeline, and native libraries.
+Environment variables such as `OPEN592_NONFREE_DIR`, `OPEN592_CACHE_DIR`, `OPEN592_MAP_PATCHES_DIR`, `OPEN592_ORIGINAL_CACHE_ONLY`, `OPEN592_LOG_DIR`, `OPEN592_LOG_LEVEL`, and `OPEN592_LOG_CONSOLE` control corpus/cache discovery and unified NDJSON logging across the server, client pipeline, and native libraries.
 
 ## Private Corpus Boundary
 
-Historical revision 592 binaries and cache files live outside this repository in `open592-nonfree`. Build and run tasks locate the corpus via `--nonfree` or `OPEN592_NONFREE_DIR` (falling back to sibling `../open592-nonfree`) and verify all 46 SHA-256 digests in Stage 0 before reading any bytes.
+Historical revision 592 binaries and cache files live outside this repository in `open592-nonfree`. Build and run tasks locate the corpus via `--nonfree` or `OPEN592_NONFREE_DIR` (falling back to sibling `../open592-nonfree`), verify all 46 `ClientFiles.sha256` digests in Stage 0 before client builds, and default the server to `open592-nonfree/cache/original/` (tracked via Git LFS and verified by `Cache.sha256`) overlaid in memory with `open592-nonfree/cache/map-patches/`.

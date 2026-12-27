@@ -5,6 +5,7 @@ import { crc32 } from "node:zlib";
 import { PacketBuffer } from "@open592/protocol";
 
 import { decompressContainer, unpackGroupFiles, wireContainer } from "./container.ts";
+import { loadMapPatchOverlay, MAP_ARCHIVE_ID } from "./mapPatches.ts";
 import { parseReferenceTable } from "./referenceTable.ts";
 import type { ReferenceTable } from "./referenceTable.ts";
 
@@ -35,18 +36,27 @@ export interface MasterIndexEntry {
   readonly version: number;
 }
 
+/** Optional configuration for {@link CacheStore}. */
+export interface CacheStoreOptions {
+  /** Optional directory containing audited {@code map-patches/manifest.json} and unencrypted {@code l<x>_<z>.dat} containers. */
+  readonly mapPatchesDir?: string | undefined;
+}
+
 /** Random-access reader for the revision-592 {@code main_file_cache.dat2} + {@code .idx*} store. */
 export class CacheStore {
   readonly #cacheDir: string;
   readonly #datFd: number;
   readonly #indexBuffers = new Map<number, Uint8Array>();
   readonly #referenceTables = new Map<number, ReferenceTable>();
+  readonly #mapPatchOverrides: ReadonlyMap<number, Uint8Array>;
+  readonly #patchedMapSquares: ReadonlySet<number>;
+  readonly #archive5TableOverride: Uint8Array | undefined;
   #masterIndex: Uint8Array | undefined;
   #masterEntries: readonly MasterIndexEntry[] | undefined;
   #closed = false;
 
   /** Opens a revision-592 cache directory containing {@code main_file_cache.dat2} and {@code .idx*} files. */
-  constructor(cacheDir: string) {
+  constructor(cacheDir: string, options?: CacheStoreOptions) {
     this.#cacheDir = cacheDir;
     const dataPath = path.join(cacheDir, "main_file_cache.dat2");
     if (!fs.existsSync(dataPath)) {
@@ -69,11 +79,41 @@ export class CacheStore {
         new Uint8Array(rawIdx.buffer, rawIdx.byteOffset, rawIdx.byteLength),
       );
     }
+
+    if (options?.mapPatchesDir === undefined) {
+      this.#mapPatchOverrides = new Map();
+      this.#patchedMapSquares = new Set();
+    } else {
+      try {
+        const baseTable = this.getReferenceTable(MAP_ARCHIVE_ID);
+        if (baseTable === undefined) {
+          throw new Error(`Archive ${MAP_ARCHIVE_ID} reference table missing in ${cacheDir}`);
+        }
+        const overlay = loadMapPatchOverlay(options.mapPatchesDir, baseTable);
+        this.#mapPatchOverrides = overlay.groupOverrides;
+        this.#patchedMapSquares = overlay.patchedMapSquares;
+        this.#archive5TableOverride = overlay.patchedArchive5Container;
+        this.#referenceTables.set(MAP_ARCHIVE_ID, overlay.patchedArchive5Table);
+      } catch (error) {
+        this.close();
+        throw error;
+      }
+    }
   }
 
   /** Absolute or configured directory path of the opened cache. */
   get cacheDir(): string {
     return this.#cacheDir;
+  }
+
+  /** Packed {@code (mapX << 8) | mapZ} identifiers backed by unencrypted in-memory map patches. */
+  get patchedMapSquares(): ReadonlySet<number> {
+    return this.#patchedMapSquares;
+  }
+
+  /** Total number of Archive 5 map squares supplied by the active in-memory patch overlay. */
+  get mapPatchCount(): number {
+    return this.#mapPatchOverrides.size;
   }
 
   /** Sorted list of non-master archive ids present on disk. */
@@ -97,6 +137,19 @@ export class CacheStore {
 
   /** Reads raw stored container bytes (including any 2-byte version trailer) for an archive group. */
   readRawGroup(archive: number, group: number): Uint8Array | undefined {
+    if (
+      archive === MASTER_ARCHIVE_ID &&
+      group === MAP_ARCHIVE_ID &&
+      this.#archive5TableOverride !== undefined
+    ) {
+      return this.#archive5TableOverride;
+    }
+    if (archive === MAP_ARCHIVE_ID) {
+      const patched = this.#mapPatchOverrides.get(group);
+      if (patched !== undefined) {
+        return patched;
+      }
+    }
     const idx = this.#indexBuffers.get(archive);
     if (idx === undefined) {
       return undefined;
@@ -220,10 +273,6 @@ export class CacheStore {
       const tableCrc = crc32(wire) >>> 0;
       const table = this.getReferenceTable(archive);
       const tableVersion = (table?.version ?? 0) >>> 0;
-
-      if (crc32(wire) >>> 0 !== tableCrc) {
-        throw new Error(`Master index CRC verification failed for archive ${archive}`);
-      }
       entries.push({ archive, crc: tableCrc, version: tableVersion });
       payload.p4(tableCrc).p4(tableVersion);
     }

@@ -47,7 +47,12 @@ export class ClusterRuntime {
         ? new Map<number, XteaKey>()
         : loadXteaKeysFromFile(topology.xteaKeysPath);
     if (topology.cacheDir !== undefined) {
-      this.#cacheStore = new CacheStore(topology.cacheDir);
+      this.#cacheStore = new CacheStore(
+        topology.cacheDir,
+        topology.mapPatchesDir === undefined
+          ? undefined
+          : { mapPatchesDir: topology.mapPatchesDir },
+      );
     }
 
     const storage = createSqliteStorage({ filename: topology.sqlitePath ?? ":memory:" });
@@ -148,6 +153,7 @@ export class ClusterRuntime {
         })),
         xteaKeysLoaded: this.#xteaKeys.size,
         archivesIndexed: this.#cacheStore?.archives.length ?? 0,
+        mapPatchesLoaded: this.#cacheStore?.mapPatchCount ?? 0,
       };
     }
 
@@ -178,6 +184,7 @@ export class ClusterRuntime {
       worlds: startedWorlds,
       xteaKeysLoaded: this.#xteaKeys.size,
       archivesIndexed: this.#cacheStore?.archives.length ?? 0,
+      mapPatchesLoaded: this.#cacheStore?.mapPatchCount ?? 0,
     };
   }
 

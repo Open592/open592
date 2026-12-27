@@ -111,10 +111,11 @@ export type {
 } from "@open592/engine";
 
 export { ARCHIVE_COUNT, CacheStore, MASTER_ARCHIVE_ID } from "./cache/cacheStore.ts";
-export type { MasterIndexEntry } from "./cache/cacheStore.ts";
+export type { CacheStoreOptions, MasterIndexEntry } from "./cache/cacheStore.ts";
 export {
   COMPRESSION,
   decompressContainer,
+  encodeGzipContainer,
   nameHash,
   unpackGroupFiles,
   wireContainer,
@@ -134,7 +135,19 @@ export {
   mapSquareKey,
 } from "./cache/mapData.ts";
 export type { PlacedLoc, TerrainSquare } from "./cache/mapData.ts";
-export { findGroupByName, parseReferenceTable } from "./cache/referenceTable.ts";
+export { MAP_ARCHIVE_ID, loadMapPatchOverlay, resolveMapPatchesDir } from "./cache/mapPatches.ts";
+export type {
+  LoadedMapPatchOverlay,
+  MapPatchEntry,
+  MapPatchKind,
+  MapPatchManifest,
+  MapPatchTier,
+} from "./cache/mapPatches.ts";
+export {
+  encodeReferenceTable,
+  findGroupByName,
+  parseReferenceTable,
+} from "./cache/referenceTable.ts";
 export type { GroupEntry, ReferenceTable } from "./cache/referenceTable.ts";
 export { assertSymbolsValidInCache, validateSymbolsAgainstCache } from "./cache/symbolValidator.ts";
 export type {

@@ -1,4 +1,4 @@
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 import { decompressJagexBzip2 } from "./bzip2.ts";
 
@@ -43,6 +43,30 @@ export function wireContainer(raw: Uint8Array): Uint8Array {
     throw new Error(`JS5 container truncated: header requires ${exactLength}, got ${raw.length}`);
   }
   return raw.slice(0, exactLength);
+}
+
+/** Encodes a raw payload into a deterministic GZIP JS5 container with optional 2-byte version trailer. */
+export function encodeGzipContainer(payload: Uint8Array, version?: number): Uint8Array {
+  const compressed = gzipSync(payload, { level: 9 });
+  const gzipBytes = new Uint8Array(compressed.buffer, compressed.byteOffset, compressed.byteLength);
+  if (gzipBytes.length >= 10) {
+    gzipBytes[4] = 0;
+    gzipBytes[5] = 0;
+    gzipBytes[6] = 0;
+    gzipBytes[7] = 0;
+    gzipBytes[9] = 0xff;
+  }
+  const trailerLen = version === undefined ? 0 : 2;
+  const out = new Uint8Array(9 + gzipBytes.length + trailerLen);
+  const view = new DataView(out.buffer);
+  out[0] = COMPRESSION.GZIP;
+  view.setUint32(1, gzipBytes.length, false);
+  view.setUint32(5, payload.length, false);
+  out.set(gzipBytes, 9);
+  if (version !== undefined) {
+    view.setUint16(9 + gzipBytes.length, version & 0xffff, false);
+  }
+  return out;
 }
 
 /** Decompresses a stored or wire JS5 container envelope into its raw payload bytes. */

@@ -39,6 +39,7 @@ export async function startServer(topologyOverride?: ClusterTopology): Promise<R
       worlds: info.worlds.map((w) => `${w.worldId}:${w.gamePort}`).join(","),
       xtea_keys: info.xteaKeysLoaded,
       archives_indexed: info.archivesIndexed,
+      map_patches: info.mapPatchesLoaded,
     });
   } catch (error) {
     await runtime.stop();

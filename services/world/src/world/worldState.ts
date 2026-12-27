@@ -35,17 +35,26 @@ export class WorldState {
 
   /** Initializes shared world state, YAML 1.2 symbols/locations, content modules, and optional cache collision. */
   constructor(options: WorldStateOptions) {
-    this.#keys = options.xteaKeys;
+    const patched = options.cacheStore?.patchedMapSquares;
+    if (patched !== undefined && patched.size > 0) {
+      const effectiveKeys = new Map<number, XteaKey>();
+      for (const [mapsquare, key] of options.xteaKeys) {
+        if (!patched.has(mapsquare)) {
+          effectiveKeys.set(mapsquare, key);
+        }
+      }
+      this.#keys = effectiveKeys;
+    } else {
+      this.#keys = options.xteaKeys;
+    }
     this.#clipSource =
-      options.cacheStore === undefined
-        ? undefined
-        : new ClipSource(options.cacheStore, options.xteaKeys);
+      options.cacheStore === undefined ? undefined : new ClipSource(options.cacheStore, this.#keys);
     const loaded = loadContentData(options.dataDir);
     this.#locations = loaded.locations;
     if (options.engine === undefined) {
       this.#engine = new World({
         symbols: loaded.symbols,
-        xteaKeyCount: options.xteaKeys.size,
+        xteaKeyCount: this.#keys.size,
       });
       for (const mod of options.modules ?? createCoreContentModules(loaded.locations)) {
         this.#engine.registerModule(mod);

@@ -87,11 +87,10 @@ export class WorldRuntime {
   /** Warms cache metadata, binds TCP, registers with Coordinator, and starts tick/heartbeat loops. */
   async start(tickIntervalMs: number = GAME_TICK_MS): Promise<StartedWorldInfo> {
     if (this.#started) {
-      return {
-        gamePort: this.#tcpServer.port,
-        xteaKeysLoaded: this.#world.xteaKeyCount,
-        archivesIndexed: this.#options.cacheStore?.archives.length ?? 0,
-      };
+      return this.#startedInfo(
+        this.#tcpServer.port,
+        this.#options.cacheStore?.archives.length ?? 0,
+      );
     }
 
     const archivesIndexed = this.#warmAndValidateCache();
@@ -124,7 +123,7 @@ export class WorldRuntime {
         void this.sendHeartbeat();
       }, registered.heartbeatIntervalMs);
     }
-    return { gamePort, xteaKeysLoaded: this.#world.xteaKeyCount, archivesIndexed };
+    return this.#startedInfo(gamePort, archivesIndexed);
   }
 
   /** Sends one liveness heartbeat and lease renewal batch, self-fencing immediately if evicted. */
@@ -193,11 +192,8 @@ export class WorldRuntime {
       reason,
     });
     try {
-      await this.#options.coordinator.setWorldState(
-        this.#options.metadata.worldId,
-        this.#options.metadata.instanceId,
-        "DRAINING",
-      );
+      const { worldId, instanceId } = this.#options.metadata;
+      await this.#options.coordinator.setWorldState(worldId, instanceId, "DRAINING");
     } catch {
       this.#logger.warn(
         "world.drain_state_notify_failed",
@@ -241,10 +237,8 @@ export class WorldRuntime {
 
     if (this.#started && this.#options.coordinator.isConnected()) {
       try {
-        await this.#options.coordinator.deregisterWorld(
-          this.#options.metadata.worldId,
-          this.#options.metadata.instanceId,
-        );
+        const { worldId, instanceId } = this.#options.metadata;
+        await this.#options.coordinator.deregisterWorld(worldId, instanceId);
       } catch {
         this.#logger.warn("world.deregister_failed", "Failed to deregister world on shutdown.");
       }
@@ -253,6 +247,15 @@ export class WorldRuntime {
     this.#state = "OFFLINE";
     this.#started = false;
     await this.#tcpServer.stop();
+  }
+
+  #startedInfo(gamePort: number, archivesIndexed: number): StartedWorldInfo {
+    return {
+      gamePort,
+      xteaKeysLoaded: this.#world.xteaKeyCount,
+      archivesIndexed,
+      mapPatchesLoaded: this.#options.cacheStore?.mapPatchCount ?? 0,
+    };
   }
 
   #warmAndValidateCache(): number {
@@ -267,19 +270,16 @@ export class WorldRuntime {
     this.#logger.info("world.symbols_validated", "Validated YAML symbols against rev-592 cache.", {
       world_id: this.#options.metadata.worldId,
       symbols_checked: checked,
+      map_patches: cacheStore.mapPatchCount,
     });
     return cacheStore.archives.length;
   }
 
   #stopTimers(): void {
-    if (this.#tickTimer !== undefined) {
-      clearInterval(this.#tickTimer);
-      this.#tickTimer = undefined;
-    }
-    if (this.#heartbeatTimer !== undefined) {
-      clearInterval(this.#heartbeatTimer);
-      this.#heartbeatTimer = undefined;
-    }
+    clearInterval(this.#tickTimer);
+    clearInterval(this.#heartbeatTimer);
+    this.#tickTimer = undefined;
+    this.#heartbeatTimer = undefined;
   }
 
   #runTick(): void {

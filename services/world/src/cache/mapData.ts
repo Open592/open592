@@ -82,6 +82,16 @@ export function decodeTerrainFlags(data: Uint8Array): TerrainSquare {
   return { flags };
 }
 
+function readSmartsExtend(buf: PacketBuffer): number {
+  let total = 0;
+  let value = buf.gSmart1Or2();
+  while (value === 32_767 && buf.remaining > 0) {
+    total += 32_767;
+    value = buf.gSmart1Or2();
+  }
+  return total + value;
+}
+
 /** Decodes placed scenery objects from a decrypted, decompressed {@code l<x>_<z>} group. */
 export function decodePlacedLocs(data: Uint8Array): PlacedLoc[] {
   const buf = new PacketBuffer(data);
@@ -89,7 +99,7 @@ export function decodePlacedLocs(data: Uint8Array): PlacedLoc[] {
   let locId = -1;
 
   while (buf.remaining > 0) {
-    const idDelta = buf.gSmart1Or2();
+    const idDelta = readSmartsExtend(buf);
     if (idDelta === 0) {
       break;
     }
@@ -214,7 +224,7 @@ export class MapSquareStore {
     if (entry !== undefined) {
       let raw = this.#store.readRawGroup(MAP_ARCHIVE_ID, entry.groupId);
       if (raw !== undefined) {
-        const xtea = this.#keys.get(key);
+        const xtea = this.#store.patchedMapSquares.has(key) ? undefined : this.#keys.get(key);
         if (xtea !== undefined && !isZeroXteaKey(xtea)) {
           raw = xteaDecryptContainer(raw, xtea);
         }

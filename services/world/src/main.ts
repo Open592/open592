@@ -9,6 +9,7 @@ import { DEV_RSA_KEYPAIR, GAME_TICK_MS, RsaDecryptor, WORLD_FLAGS } from "@open5
 
 import { CacheStore } from "./cache/cacheStore.ts";
 import { loadXteaKeysFromFile } from "./cache/mapData.ts";
+import { resolveMapPatchesDir } from "./cache/mapPatches.ts";
 import { WorldRuntime } from "./runtime/worldRuntime.ts";
 
 function parseIntOrDefault(raw: string | undefined, fallback: number): number {
@@ -49,8 +50,14 @@ export async function runStandaloneWorld(
   });
 
   const cacheDir = existingPath(env["OPEN592_CACHE_DIR"]);
-  const cacheStore = cacheDir === undefined ? undefined : new CacheStore(cacheDir);
-  const keysPath = existingPath(env["OPEN592_KEYS_PATH"]);
+  const mapPatchesDir = resolveMapPatchesDir(cacheDir, env);
+  const cacheStore =
+    cacheDir === undefined
+      ? undefined
+      : new CacheStore(cacheDir, mapPatchesDir === undefined ? undefined : { mapPatchesDir });
+  const keysPath =
+    existingPath(env["OPEN592_KEYS_PATH"]) ??
+    (cacheDir === undefined ? undefined : existingPath(path.join(cacheDir, "keys.json")));
   const xteaKeys = keysPath === undefined ? new Map() : loadXteaKeysFromFile(keysPath);
   const clientFilesDir = existingPath(env["OPEN592_CLIENT_FILES_DIR"]);
 
@@ -101,6 +108,7 @@ export async function runStandaloneWorld(
       game_port: info.gamePort,
       xtea_keys: info.xteaKeysLoaded,
       archives_indexed: info.archivesIndexed,
+      map_patches: info.mapPatchesLoaded,
     });
   } catch (error) {
     await runtime.stop();

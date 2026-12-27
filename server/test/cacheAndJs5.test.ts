@@ -260,6 +260,7 @@ describe("CacheStore and JS5 protocol", () => {
   it("verifies live 592 cache master index and Lumbridge map square when present", () => {
     const parent = path.resolve(import.meta.dirname, "..", "..", "..");
     const candidates = [
+      path.join(parent, "open592-nonfree", "cache", "original"),
       path.join(parent, "file-server", "etc", "cache"),
       path.join(parent, "rs2-file-server", "cache"),
     ];
@@ -276,15 +277,11 @@ describe("CacheStore and JS5 protocol", () => {
       expect(master.length).toBe(5 + ARCHIVE_COUNT * 8);
       expect(store.getMasterEntries().length).toBe(ARCHIVE_COUNT);
 
-      const keysPath = path.join(
-        parent,
-        "open592-nonfree",
-        "reference",
-        "cache",
-        "derived",
-        "keys.json",
-      );
-      if (fs.existsSync(keysPath)) {
+      const keysPath = [
+        path.join(cacheDir, "keys.json"),
+        path.join(parent, "open592-nonfree", "reference", "cache", "derived", "keys.json"),
+      ].find((candidate) => fs.existsSync(candidate));
+      if (keysPath !== undefined) {
         const keys = loadXteaKeysFromFile(keysPath);
         const maps = new MapSquareStore(store, keys);
         expect(maps.getTerrain(50, 50)?.flags.length).toBe(4 * 64 * 64);

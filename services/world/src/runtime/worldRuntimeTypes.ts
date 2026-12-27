@@ -36,4 +36,6 @@ export interface StartedWorldInfo {
   readonly xteaKeysLoaded: number;
   /** Number of JS5 archives indexed, or 0 if no cache is configured. */
   readonly archivesIndexed: number;
+  /** Number of Archive 5 map squares served from the verified map-patches overlay. */
+  readonly mapPatchesLoaded: number;
 }

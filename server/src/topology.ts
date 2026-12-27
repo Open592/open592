@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -12,6 +11,9 @@ import {
   normalizeStaffRights,
 } from "@open592/protocol";
 import type { ModeWhere, RsaKeyPair, StaffRights } from "@open592/protocol";
+import { resolveMapPatchesDir } from "@open592/world";
+
+import { resolveCacheDir, resolveClientFilesDir, resolveXteaKeysPath } from "./topologyPaths.ts";
 
 /** Built-in cluster topology presets accepted by {@code server/src/main.ts}. */
 export type ClusterPreset = "wtqa-multi" | "single-live";
@@ -52,6 +54,8 @@ export interface ClusterTopology {
   readonly clientFilesDir?: string | undefined;
   /** Optional revision-592 cache directory shared read-only across worlds. */
   readonly cacheDir?: string | undefined;
+  /** Optional audited Archive 5 {@code map-patches/} overlay directory applied in memory. */
+  readonly mapPatchesDir?: string | undefined;
   /** Optional XTEA map-square key file shared across worlds. */
   readonly xteaKeysPath?: string | undefined;
   /** SQLite path or {@code ":memory:"} for the Coordinator database. */
@@ -90,6 +94,8 @@ export interface StartedClusterInfo {
   readonly xteaKeysLoaded: number;
   /** Number of JS5 archives indexed. */
   readonly archivesIndexed: number;
+  /** Number of Archive 5 map squares served from the verified map-patches overlay. */
+  readonly mapPatchesLoaded: number;
 }
 
 /** Default two-world WTQA topology (World 1 :40001 Members, World 2 :40002 Free). */
@@ -163,44 +169,6 @@ function parseOptionalRights(raw: string | undefined): StaffRights | undefined {
   return Number.isInteger(value) ? normalizeStaffRights(value) : undefined;
 }
 
-function firstExisting(candidates: readonly string[], kind: "dir" | "file"): string | undefined {
-  for (const candidate of candidates) {
-    const resolved = path.resolve(candidate);
-    if (!fs.existsSync(resolved)) {
-      continue;
-    }
-    const stat = fs.statSync(resolved);
-    if (kind === "dir" ? stat.isDirectory() : stat.isFile()) {
-      return resolved;
-    }
-  }
-  return undefined;
-}
-
-function resolveClientFilesDir(raw: string | undefined, parentDir: string): string | undefined {
-  const trimmed = raw?.trim();
-  if (trimmed !== undefined && trimmed.length > 0) {
-    const explicit = path.resolve(trimmed);
-    const nested = path.join(explicit, "ClientFiles");
-    return fs.existsSync(nested) && fs.statSync(nested).isDirectory() ? nested : explicit;
-  }
-  return firstExisting([path.join(parentDir, "open592-nonfree", "ClientFiles")], "dir");
-}
-
-function resolveCacheDir(raw: string | undefined, parentDir: string): string | undefined {
-  const trimmed = raw?.trim();
-  if (trimmed !== undefined && trimmed.length > 0) {
-    return path.resolve(trimmed);
-  }
-  return firstExisting(
-    [
-      path.join(parentDir, "file-server", "etc", "cache"),
-      path.join(parentDir, "rs2-file-server", "cache"),
-    ],
-    "dir",
-  );
-}
-
 function resolveRsaKeyPair(env: Readonly<Record<string, string | undefined>>): RsaKeyPair {
   const modRaw = env["OPEN592_RSA_MODULUS"];
   const pubRaw = env["OPEN592_RSA_PUBLIC_EXPONENT"];
@@ -241,15 +209,14 @@ export function loadClusterTopologyFromEnv(
   const httpPort = parseBoundedInt(env["OPEN592_HTTP_PORT"], 0, 65_535, DEFAULT_HTTP_PORT);
 
   const clientFilesDir = resolveClientFilesDir(env["OPEN592_NONFREE_DIR"], parentDir);
-  const cacheDir = resolveCacheDir(env["OPEN592_CACHE_DIR"], parentDir);
-  const explicitKeys = env["OPEN592_KEYS_PATH"]?.trim();
-  const xteaKeysPath =
-    explicitKeys !== undefined && explicitKeys.length > 0
-      ? path.resolve(explicitKeys)
-      : firstExisting(
-          [path.join(parentDir, "open592-nonfree", "reference", "cache", "derived", "keys.json")],
-          "file",
-        );
+  const cacheDir = resolveCacheDir(env["OPEN592_CACHE_DIR"], env["OPEN592_NONFREE_DIR"], parentDir);
+  const mapPatchesDir = resolveMapPatchesDir(cacheDir, env);
+  const xteaKeysPath = resolveXteaKeysPath(
+    env["OPEN592_KEYS_PATH"],
+    cacheDir,
+    env["OPEN592_NONFREE_DIR"],
+    parentDir,
+  );
 
   const sqlitePath = env["OPEN592_SQLITE_PATH"]?.trim();
   const defaultModeWhere = preset === "single-live" ? MODE_WHERE.LIVE : MODE_WHERE.WTQA;
@@ -287,6 +254,7 @@ export function loadClusterTopologyFromEnv(
     grantAccountCreationMembership: !useStrictAuth,
     clientFilesDir,
     cacheDir,
+    mapPatchesDir,
     xteaKeysPath,
     ...(sqlitePath === undefined || sqlitePath.length === 0 ? {} : { sqlitePath }),
   };
