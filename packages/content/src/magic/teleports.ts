@@ -27,10 +27,12 @@ export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, Teleport
     player.playSound(SOUND_SYMBOL.teleport_tablet_break);
     player.anim(ANIM_SYMBOL.teleport_tablet_break);
     player.spotAnim(SPOTANIM_SYMBOL.teleport_tablet_glow);
-    yield delay(2);
-    player.anim(ANIM_SYMBOL.teleport_tablet_crouch);
+    yield delay(1);
+    player.anim(ANIM_SYMBOL.teleport_tablet_shrink);
     yield delay(2);
     player.telejump(dest);
+    player.anim(ANIM_SYMBOL.teleport_tablet_arrive);
+    yield delay(2);
     player.clearAnim();
   },
 
@@ -48,8 +50,9 @@ export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, Teleport
   ancient: function* (player, dest) {
     player.anim(ANIM_SYMBOL.teleport_ancient_depart);
     player.spotAnim(SPOTANIM_SYMBOL.teleport_ancient_depart);
-    yield delay(4);
+    yield delay(6);
     player.telejump(dest);
+    player.spotAnim(-1);
     player.clearAnim();
     yield delay(1);
   },
@@ -57,8 +60,9 @@ export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, Teleport
   lunar: function* (player, dest) {
     player.anim(ANIM_SYMBOL.teleport_lunar_depart);
     player.spotAnim(SPOTANIM_SYMBOL.teleport_lunar_depart);
-    yield delay(5);
+    yield delay(6);
     player.telejump(dest);
+    player.spotAnim(-1);
     player.clearAnim();
     yield delay(1);
   },

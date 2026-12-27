@@ -119,13 +119,13 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 
 `performTeleport` and `TELEPORT_PRESENTATIONS` (`packages/content/src/magic/teleports.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`) as `strong` actions. Every animation, spot-animation, synth sound, and landmark coordinate is loaded from strict YAML 1.2 registries under `data/` (`data/ids/{anims,spotanims,sounds}.yaml`, `data/locations.yaml`), referenced via compile-time typed symbol unions (`ANIM_SYMBOL`, `SPOTANIM_SYMBOL`, `SOUND_SYMBOL`, `LANDMARK_SYMBOL`), and validated against the revision-592 cache JS5 reference tables at world startup (`assertSymbolsValidInCache`). Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
 
-| Style      | Tick `0` (Depart)                                      | Mid Tick             | Transfer & Arrival Tick                                    | Unlock |
-| ---------- | ------------------------------------------------------ | -------------------- | ---------------------------------------------------------- | ------ |
-| `instant`  | _(immediate)_                                          | —                    | Tick `0`: GPI delta + `TEMP_MOVE_TYPE=127`                 | `0`    |
-| `tablet`   | `seq 9597` (71c) + `spot 1680` (71c) + `synth 965`     | Tick `2`: `seq 9598` | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `4`    |
-| `standard` | `seq 8939` (190c) + `spot 1576` (190c) + `synth 200`   | —                    | Tick `3`: GPI delta + `seq 8941` (90c) + `spot 1577` (90c) | `5`    |
-| `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                    | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `5`    |
-| `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                    | Tick `5`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `6`    |
+| Style      | Tick `0` (Depart)                                      | Mid Tick                                           | Transfer & Arrival Tick                                           | Unlock         |
+| ---------- | ------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
+| `instant`  | _(immediate)_                                          | —                                                  | Tick `0`: GPI delta + `TEMP_MOVE_TYPE=127`                        | `0`            |
+| `tablet`   | `seq 9597` (71c) + `spot 1680` (71c) + `synth 965`     | Tick `1`: `seq 4731` (41c shrink into fire, `71c`) | Tick `3`: GPI delta + `seq 9598` (52c emerge at destination)      | `5` (`seq -1`) |
+| `standard` | `seq 8939` (190c) + `spot 1576` (190c) + `synth 200`   | —                                                  | Tick `3`: GPI delta + `seq 8941` (90c) + `spot 1577` (90c)        | `5`            |
+| `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                                                  | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
+| `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                                                  | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
 
 ### Built-In Server Commands (`@open592/content` + `CommandRegistry`)
 

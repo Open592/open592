@@ -126,7 +126,7 @@ describe("PlayerMessenger unified chatbox and console delivery", () => {
 });
 
 describe("Generator-based performTeleport and GameSession teleportation timelines", () => {
-  it("executes authentic teletab (tablet) multi-tick sequence with tick-0 sound+anim sync, crouch, GPI delta, and lock", () => {
+  it("executes authentic teletab (tablet) multi-tick sequence with break (9597), shrink into fire (4731), and destination arrival (9598)", () => {
     const { session, drainPackets, clientState } = createSessionHarness();
     expect(session.player.privileges.rights).toBe(createPlayerPrivileges(2, 0).rights);
     expect(session.player.isJagexMod()).toBe(true);
@@ -147,29 +147,41 @@ describe("Generator-based performTeleport and GameSession teleportation timeline
     expect(soundBuf.g1()).toBe(255);
 
     const gpi0 = decodeClientGpiTick(tick0.at(-1)?.body ?? new Uint8Array(), clientState);
+    expect(gpi0.x).toBe(3222);
+    expect(gpi0.z).toBe(3218);
     expect(gpi0.anim).toEqual({ id: 9597, delay: 0 });
     expect(gpi0.spotAnim1).toEqual({ id: 1680, height: 0, delay: 0, rotation: 0 });
     expect(session.isTeleporting).toBe(true);
 
-    const nextTickGpi = (): ReturnType<typeof decodeClientGpiTick> => {
-      session.tick();
-      return decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
-    };
-    nextTickGpi();
-    expect(nextTickGpi().anim).toEqual({ id: 9598, delay: 0 });
-    nextTickGpi();
+    session.tick();
+    const gpi1 = decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    expect(gpi1.x).toBe(3222);
+    expect(gpi1.z).toBe(3218);
+    expect(gpi1.anim).toEqual({ id: 4731, delay: 0 });
 
     session.tick();
-    const tick4 = drainPackets();
-    expect(tick4.some((p) => p.opcode === SERVER_OPCODES.REBUILD_NORMAL)).toBe(true);
+    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+
+    session.tick();
+    const tick3 = drainPackets();
+    expect(tick3.some((p) => p.opcode === SERVER_OPCODES.REBUILD_NORMAL)).toBe(true);
     clientState.baseX = session.scene.baseX;
     clientState.baseZ = session.scene.baseZ;
-    const gpi4 = decodeClientGpiTick(tick4.at(-1)?.body ?? new Uint8Array(), clientState);
-    expect(gpi4.x).toBe(3212);
-    expect(gpi4.z).toBe(3424);
-    expect(gpi4.movedViaTeleport).toBe(true);
-    expect(gpi4.tempMoveType).toBe(MOVE_TYPE.TELEPORT);
-    expect(gpi4.anim).toEqual({ id: -1, delay: 0 });
+    const gpi3 = decodeClientGpiTick(tick3.at(-1)?.body ?? new Uint8Array(), clientState);
+    expect(gpi3.x).toBe(3212);
+    expect(gpi3.z).toBe(3424);
+    expect(gpi3.movedViaTeleport).toBe(true);
+    expect(gpi3.tempMoveType).toBe(MOVE_TYPE.TELEPORT);
+    expect(gpi3.anim).toEqual({ id: 9598, delay: 0 });
+    expect(session.isTeleporting).toBe(true);
+
+    session.tick();
+    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+
+    session.tick();
+    const tick5 = drainPackets();
+    const gpi5 = decodeClientGpiTick(tick5.at(-1)?.body ?? new Uint8Array(), clientState);
+    expect(gpi5.anim).toEqual({ id: -1, delay: 0 });
     expect(session.isTeleporting).toBe(false);
   });
 
@@ -267,7 +279,7 @@ describe("Generator-based performTeleport and GameSession teleportation timeline
     expect(consumed).toBe(1);
     expect(weakCancelled).toBe(true);
 
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       world.tick();
     }
     expect(player.coord).toEqual(dest);

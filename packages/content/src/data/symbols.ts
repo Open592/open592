@@ -1,7 +1,8 @@
 /** Compile-time verified Archive 20 animation sequence symbol names backed by {@code data/ids/anims.yaml}. */
 export const ANIM_SYMBOL = {
   teleport_tablet_break: "teleport_tablet_break",
-  teleport_tablet_crouch: "teleport_tablet_crouch",
+  teleport_tablet_shrink: "teleport_tablet_shrink",
+  teleport_tablet_arrive: "teleport_tablet_arrive",
   teleport_standard_depart: "teleport_standard_depart",
   teleport_standard_arrive: "teleport_standard_arrive",
   teleport_ancient_depart: "teleport_ancient_depart",

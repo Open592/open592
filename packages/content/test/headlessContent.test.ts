@@ -91,7 +91,7 @@ describe("@open592/content pure headless execution on @open592/engine", () => {
 
     allow = true;
     expect(performTeleport(player, varrock, "ancient")).toBe(true);
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       world.tick();
     }
     expect(player.coord).toEqual(varrock);
