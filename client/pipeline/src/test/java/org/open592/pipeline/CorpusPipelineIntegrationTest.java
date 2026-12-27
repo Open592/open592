@@ -225,7 +225,7 @@ public final class CorpusPipelineIntegrationTest {
         RecompileReport recompiled = runner.recompile(nonfreeRoot, tempDir.resolve("recompiled"),
                 ClientLaunchConfig.localDefault(), mappings);
         assertTrue(recompiled.bytecodeValidationReport().isValid());
-        assertEquals(543, recompiled.clientDecompileResult().classesDecompiled());
+        assertEquals(544, recompiled.clientDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.clientDecompileResult().errorCount());
         assertEquals(7, recompiled.signLinkDecompileResult().classesDecompiled());
         assertEquals(0, recompiled.signLinkDecompileResult().errorCount());
@@ -279,6 +279,37 @@ public final class CorpusPipelineIntegrationTest {
                 tempDir.resolve("recompiled/sources/client/SpotAnimType.java"),
                 StandardCharsets.UTF_8);
         assertTrue(spotAnimTypeSource.contains("int seqId;"));
+
+        String pathingEntitySource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PathingEntity.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(pathingEntitySource.contains(
+                "final void setSpotAnim(int rotation, int heightAndDelay, boolean secondarySlot, int spotAnimId)"));
+
+        String varBitTypeListSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/VarBitTypeList.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(varBitTypeListSource.contains("static VarBitTypeList instance;"));
+        assertTrue(varBitTypeListSource.contains("fetchFile(groupId(id), fileId(id))"));
+
+        String playerVarDomainSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/PlayerVarDomain.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(
+                playerVarDomainSource.contains("final class PlayerVarDomain implements VarDomain"));
+        assertTrue(playerVarDomainSource.contains("static PlayerVarDomain instance;"));
+
+        String chatMessageSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/ChatMessage.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(chatMessageSource.contains("static final String[] messages = new String[100];"));
+        assertTrue(chatMessageSource.contains("static final void addChatMessage("));
+
+        String soundEffectSource = Files.readString(
+                tempDir.resolve("recompiled/sources/client/SoundEffect.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(soundEffectSource
+                .contains("static SoundEffect[] soundQueue = new SoundEffect[50];"));
 
         String collisionMapSource = Files.readString(
                 tempDir.resolve("recompiled/sources/client/CollisionMap.java"),
@@ -416,7 +447,7 @@ public final class CorpusPipelineIntegrationTest {
         assertFalse(glEmissiveSource.contains("var10000"));
         assertTrue(glEmissiveSource.contains("return GlSprite.a(var4, var3, 0);"));
 
-        assertTrue(packetSource.contains("if (var1.e < (var1.l == 2 ? -1500 : -10))"));
+        assertTrue(soundEffectSource.contains("if (var1.delay < (var1.type == 2 ? -1500 : -10))"));
 
         assertFalse(delayedStateSource.contains("<< 0"));
         assertTrue(delayedStateSource
