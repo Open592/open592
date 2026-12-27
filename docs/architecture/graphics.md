@@ -5,7 +5,7 @@ description: Revision 592 rendering abstraction and the Safe Mode, OpenGL (jaggl
 
 ## Toolkit Abstraction
 
-All 2D UI and 3D scene rendering flows through one abstract toolkit interface (`ya`, pinned by the `sw3d` JNI ABI). `ya.createToolkit` allocates one of 8 toolkit slots and instantiates the active backend for `nt.gameCanvas`:
+All 2D UI and 3D scene rendering flows through one abstract toolkit interface (`ya`, pinned by the `sw3d` JNI ABI; see [Native Libraries](/architecture/natives/) and [Client Pipeline Architecture](/architecture/client-pipeline/)). `ya.createToolkit` allocates one of 8 toolkit slots and instantiates the active backend for `nt.gameCanvas`:
 
 ```mermaid
 flowchart TD

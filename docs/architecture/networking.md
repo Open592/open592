@@ -5,14 +5,15 @@ description: Revision 592 multiplexed TCP services, JS5 cache streaming and loca
 
 ## Transport & Service Multiplexing
 
-Revision 592 uses two endpoints: an HTTP asset server (`:8000` in dev) serving `jav_config.ws` and client jars, and a single multiplexed TCP port (`:43594`, fallback `:443`) routed by the first handshake byte (`LoginProt`):
+Revision 592 uses two endpoints: an HTTP asset server (`:8000` in dev) serving `jav_config.ws` and client jars, and a single multiplexed TCP port (`:43594`, fallback `:443` in `LIVE`, or `40000 + worldId` such as `:40001`/`:40002` in `WTQA` dev) routed by the first handshake byte (`LoginProt`):
 
 ```mermaid
 flowchart TD
   Client["Client (BufferedSocket + PingRequester)"] -->|"HTTP :8000"| HTTP["HTTP Asset Server (jav_config.ws, jars, .lib)"]
-  Client -->|"TCP :43594"| Mux["First-Byte Service Demux (TcpGameServer)"]
+  Client -->|"TCP :43594 / :40000+id"| Mux["First-Byte Service Demux (TcpGameServer)"]
   Mux -->|"15"| JS5["JS5 Update Stream (Js5NetQueue)"]
   Mux -->|"17"| JAG["JAGGRAB Fallback (ASCII path fetch)"]
+  Mux -->|"20-22"| Create["Account Creation (AccountCreationManager)"]
   Mux -->|"23"| WL["World List (GWCWorld / GWCLocation)"]
   Mux -->|"24"| Lobby["World Suitability Check (RSA -> 101 redirect)"]
   Mux -->|"14"| World["World Login (16/18 -> ISAAC GameSession)"]
@@ -76,4 +77,4 @@ sequenceDiagram
   - `ClientProt` (`0..81`, written via `PingRequester.writePacket` into `ab.outBuffer`): 1-byte ISAAC-masked opcode, fixed or `u8` var-byte payload (`MOVE_GAMECLICK`, `MOVE_MINIMAPCLICK`, `IF_BUTTON1..10`, `OPLOC1..5`, `WINDOW_STATUS`, `NO_TIMEOUT`).
   - `ServerProt` (`0..109`, table in `ServerProt.values`, read into `hh.inBuffer`): 1-or-2-byte ISAAC-masked opcode (`>= 128` spans two bytes), sized as fixed (`>= 0`), `u8` (`-1`), or `u16` (`-2`).
   - `ZoneProt` (`15` sub-opcodes): zone-relative map/object/projectile updates batched inside `UPDATE_ZONE_PARTIAL_ENCLOSED` (`ServerProt` 8).
-- **Tick loop:** Once logged in, `GameSession` runs on an authoritative 600 ms tick—stepping BFS movement, emitting `SET_MAP_FLAG` / `REBUILD_NORMAL` when crossing scene thresholds, and streaming 4-pass skip-encoded `PLAYER_INFO` GPI frames decoded by `PlayerInfo` (`decodeGpiLogin`, `decodePlayerPositions`, `decodeLocalPlayerUpdate`, `decodeOutsidePlayerUpdate`, `decodePlayerMasks`) and `ExternalPlayerInfo`.
+- **Tick loop:** Once logged in, `WorldRuntime` drives `@open592/engine`'s deterministic 600 ms `World.tick()` across all players (`Clock` → `Actions` → `Movement` → `Sync/GPI` → `Cleanup`; see [Content and Engine Architecture](/architecture/content-and-engine/) and [Server Architecture](/architecture/server/)), while each player's `GameSession` drains `PlayerEffect` intents, emits `SET_MAP_FLAG` / `REBUILD_NORMAL` on scene thresholds, and streams 4-pass skip-encoded `PLAYER_INFO` GPI frames decoded by `PlayerInfo` (`decodeGpiLogin`, `decodePlayerPositions`, `decodeLocalPlayerUpdate`, `decodeOutsidePlayerUpdate`, `decodePlayerMasks`) and `ExternalPlayerInfo`. See [SignLink Architecture](/architecture/signlink/) for socket thread delegation and [Client Pipeline Architecture](/architecture/client-pipeline/) for Stage 3 RSA key substitution.

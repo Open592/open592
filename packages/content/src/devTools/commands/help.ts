@@ -100,7 +100,7 @@ export function registerHelpCommands(content: ContentRegistrar): void {
         commands.map((cmd) => [cmd.name, cmd.usage, cmd.summary]),
       );
       event.player.messages.console.print(
-        "Tip: Run 'help client' for all 49 built-in client commands & shortcuts.",
+        "Tip: Run 'help client' for all 63 built-in client commands & shortcuts.",
       );
     },
   );

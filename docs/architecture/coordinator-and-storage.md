@@ -5,7 +5,7 @@ description: Multi-world Coordinator architecture, Cap'n Web in-process and WebS
 
 ## Multi-World Control Plane (`@open592/coordinator`)
 
-Open592 separates cross-world authority from the 600ms game simulation loop:
+Open592 separates cross-world authority from the 600ms game simulation loop (see [Monorepo Architecture](/architecture/monorepo/) and [Server Architecture](/architecture/server/)):
 
 - **Coordinator (`services/coordinator`):** Implemented by `CoordinatorService`, `WorldDirectory`, `AccountAuthenticator` (`StrictAuthenticator` default vs. injected `DevAutoCreateAuthenticator`), and `CoordinatorRuntime`. Owns credential verification, account creation (`20-22`), exclusive player leases (`leaseEpoch`), the live `GWCWorld` directory (`23`), world suitability routing (`24`), periodic heartbeat-TTL world eviction, and SQL persistence. Exposes HTTP `/healthz` and Cap'n Web WebSocket `/rpc` when run standalone (`just coordinator`), or in-process Cap'n Web clients via `CoordinatorRuntime.createInProcessClient()`.
 - **Game Worlds (`services/world`):** Implemented by `WorldRuntime`, `SessionCheckpointManager`, `TcpGameServer`, and `GameSession`. Own deterministic 600ms ticks, 4-plane collision/BFS pathing, `PlayerInfo` GPI framing, JS5 (`15`) / JAGGRAB (`17`), multiplexed TCP services `14`/`20-24`, off-tick fenced checkpointing, `UPDATE_REBOOT_TIMER (92)` graceful drain, and immediate self-fencing on Coordinator eviction. Run standalone via `just world` (`runStandaloneWorld`) or embedded via `just server` / `just server-live`.
@@ -17,14 +17,14 @@ Worlds and entry services consume a single `CoordinatorClient` interface regardl
 ```mermaid
 flowchart LR
   subgraph Dev["Dev / Tests (In-Process)"]
-    W1["WorldServer"] --> M1["ManagedCoordinatorClient"]
+    W1["WorldRuntime"] --> M1["ManagedCoordinatorClient"]
     M1 --> S1["capnweb RpcSession"]
     S1 --> T1["InProcessTransport (serialized JSON queues + fault controls)"]
     T1 --> CS1["CoordinatorRpcRoot -> CoordinatorServiceHandler"]
   end
 
   subgraph Prod["Production / Browser Console (Networked)"]
-    W2["WorldServer / Admin UI"] --> M2["ManagedCoordinatorClient"]
+    W2["WorldRuntime / Admin UI"] --> M2["ManagedCoordinatorClient"]
     M2 --> S2["capnweb RpcSession"]
     S2 --> T2["NodeWsRpcTransport (ws RFC 6455 + Bearer auth)"]
     T2 -.->|"WS / WSS"| CS2["CoordinatorWebSocketServer -> CoordinatorServiceHandler"]

@@ -42,7 +42,7 @@ sequenceDiagram
   Con->>Con: open() -> acquire Clipboard, fade alpha 0..102
   User->>Con: Type / Ctrl+V batch / PageUp history + Enter
   Con->>Con: print("--> " + cmd) then executeCommand(cmd, false)
-  alt Built-in Client Command (49 commands)
+  alt Built-in Client Command (63 handlers)
     Con->>Con: Execute locally -> print(result)
   else Unrecognized Command (gameState == 30) or JMod Shortcut
     Con->>Net: ClientProt.CLIENT_CHEAT (78): u8 fromShortcut, cp1252 cmd
@@ -93,9 +93,9 @@ When `LoginManager.playerRights > 0`, three modifier interactions synthesize `"t
 | `tween` / `nonpcs`          | `forceTween` / `hideNpcs`              | Forces sequence frame interpolation everywhere (`tween`) or hides all NPCs from rendering (`nonpcs`).                                                                                 |
 | `shiftclick`                | `ClientConsole.shiftClickEnabled`      | Holding `Shift` left-clicks the second menu entry (default on in Stellar Dawn).                                                                                                       |
 
-## Built-In Client Commands (49 Total)
+## Built-In Client Commands (63 Handlers)
 
-Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallthrough (except `fps <n>`):
+`ClientConsole.executeCommand` implements **63** built-in command handlers (62 pre-`CLIENT_CHEAT` interceptors plus `fps <n>`, covering 64 command strings including the `rp` alias for `renderprofile`):
 
 | Category         | Commands                                                                                                                                                                                                                                                                  | Notes & Quirks                                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 | **Network/Vars** | `clientdrop`, `clientjs5drop`, `serverjs5drop`, `breakcon`, `autoworld`, `pc <name> <msg>`, `savevarcs`, `scramblevarcs`, `getclientvarp <id>`, `getclientvarpbit <id>`                                                                                                   | `breakcon` faults sockets for 5 s across SignLink, game, and JS5; `scramblevarcs` fuzzes persistent varcs for QA.                                                                           |
 | **Fault Tests**  | `errortest`, `nativememerror`                                                                                                                                                                                                                                             | Intentionally throws `RuntimeException` or `OutOfMemoryError("native(MPR")` (triggers SafeMode fallback).                                                                                   |
 
-> **Server command naming constraint:** Fifteen client handlers match with `String.startsWith(...)` (`shadows`, `textures`, `setba`, `setparticles`, `rect_debug`, `bloom`, `mc`, `cachespace`, `pc`, `cpuusage`, `getclientvarpbit`, `getclientvarp`, `csprofileclear`, `csprofileoutputc`, `csprofileoutputt`, `texsize`). Never name a server command starting with any of these prefixes (especially `pc` or `mc`), or the client intercepts it before `CLIENT_CHEAT` is emitted.
+> **Server command naming constraint:** Sixteen client handlers match with `String.startsWith(...)` (`shadows`, `textures`, `setba`, `setparticles`, `rect_debug`, `bloom`, `mc`, `cachespace`, `pc`, `cpuusage`, `getclientvarpbit`, `getclientvarp`, `csprofileclear`, `csprofileoutputc`, `csprofileoutputt`, `texsize`). Never name a server command starting with any of these prefixes (especially `pc` or `mc`), or the client intercepts it before `CLIENT_CHEAT` is emitted.
 
 ## Open592 Server Implementation
 
@@ -117,23 +117,23 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 
 ### Unified Teleportation & Generator `ActionQueue`
 
-`performTeleport` and `TELEPORT_PRESENTATIONS` (`packages/content/src/magic/teleports.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`) as `strong` actions. Every animation, spot-animation, synth sound, and landmark coordinate is loaded from strict YAML 1.2 registries under `data/` (`data/ids/{anims,spotanims,sounds}.yaml`, `data/locations.yaml`), referenced via compile-time typed symbol unions (`ANIM_SYMBOL`, `SPOTANIM_SYMBOL`, `SOUND_SYMBOL`, `LANDMARK_SYMBOL`), and validated against the revision-592 cache JS5 reference tables at world startup (`assertSymbolsValidInCache`). Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
+`performTeleport` and `TELEPORT_PRESENTATIONS` (`packages/content/src/magic/teleports.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`, see [Content and Engine Architecture](/architecture/content-and-engine/)) as `strong` actions. Every animation, spot-animation, synth sound, and landmark coordinate is loaded from strict YAML 1.2 registries under `data/` (`data/ids/{anims,spotanims,sounds}.yaml`, `data/locations.yaml`), referenced via compile-time typed symbol unions (`ANIM_SYMBOL`, `SPOTANIM_SYMBOL`, `SOUND_SYMBOL`, `LANDMARK_SYMBOL`), and validated against the revision-592 cache JS5 reference tables at world startup (`assertSymbolsValidInCache`). Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
 
-| Style      | Tick `0` (Depart)                                      | Mid Tick                                           | Transfer & Arrival Tick                                           | Unlock         |
-| ---------- | ------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
-| `instant`  | _(immediate)_                                          | —                                                  | Tick `0`: GPI delta + `TEMP_MOVE_TYPE=127`                        | `0`            |
-| `tablet`   | `seq 9597` (71c) + `spot 1680` (71c) + `synth 965`     | Tick `1`: `seq 4731` (41c shrink into fire, `71c`) | Tick `3`: GPI delta + `seq 9598` (52c emerge at destination)      | `5` (`seq -1`) |
-| `standard` | `seq 8939` (190c) + `spot 1576` (190c) + `synth 200`   | —                                                  | Tick `3`: GPI delta + `seq 8941` (90c) + `spot 1577` (90c)        | `5`            |
-| `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                                                  | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
-| `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                                                  | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
+| Style      | Tick `0` (Depart)                                      | Mid Tick                                                     | Transfer & Arrival Tick                                           | Unlock         |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------------- | -------------- |
+| `instant`  | _(immediate)_                                          | —                                                            | Tick `0`: GPI delta + `TEMP_MOVE_TYPE=127`                        | `0`            |
+| `tablet`   | `seq 9597` (71c) + `spot 1680` (71c) + `synth 965`     | Tick `1`: `seq 4731` (41c shrink into fire, finishes at 71c) | Tick `3`: GPI delta + `seq 9598` (52c emerge at destination)      | `5` (`seq -1`) |
+| `standard` | `seq 8939` (190c) + `spot 1576` (190c) + `synth 200`   | —                                                            | Tick `3`: GPI delta + `seq 8941` (90c) + `spot 1577` (90c)        | `5`            |
+| `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                                                            | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
+| `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                                                            | Tick `6`: GPI delta + `TEMP_MOVE_TYPE=127` + `spot -1` + `seq -1` | `7`            |
 
 ### Built-In Server Commands (`@open592/content` + `CommandRegistry`)
 
 `createDevToolsModule()` (`packages/content/src/devTools/`) registers all server console commands against `@open592/engine`'s unified `ContentRegistrar` (`onCommand` receiving `{ player, world, args, raw, fromShortcut }`, with zero custom context containers or session dependencies). Its `assertNoClientPrefixTrap` trigger validator rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup, and client `fps <n>` fallthrough packets are silently ignored:
 
-| Category        | Commands                                                                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Help**        | `help` (`--help`, `?`, `commands`), `help client` (lists all 49 client built-ins & shortcuts in columns)                                       |
-| **Navigation**  | `tele` (`tp`) `<x z [p] \| p,mx,mz,lx,lz \| landmark> [style]`, `tele list`, `pos` (`coords`), `up`, `down`                                    |
-| **Diagnostics** | `clip [x z [p]]`, `anim <id\|symbol\|reset> [delay]`, `gfx <id\|symbol\|reset> [h] [d] [slot]`, `sound <id\|symbol>`, `serverstats`, `rebuild` |
-| **Player / UI** | `setstat` (`advancestat`), `master`, `varp`, `varbit`, `varc`, `runenergy`, `ifopen`, `ifclose`, `cs2`, `triggers`                             |
+| Category        | Commands                                                                                                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Help**        | `help` (`--help`, `?`, `commands`), `help client` (lists all 63 client built-ins & shortcuts in columns)                                                                                      |
+| **Navigation**  | `tele` (`tp`) `<x z [p] \| p,mx,mz,lx,lz \| landmark> [style]`, `tele list`, `pos` (`coords`), `up`, `down`                                                                                   |
+| **Diagnostics** | `clip [x z [p]]`, `anim` (`seq`) `<id\|symbol\|reset> [delay]`, `gfx` (`spotanim`) `<id\|symbol\|reset> [h] [d] [slot]`, `sound` (`synth`) `<id\|symbol>`, `serverstats` (`stats`), `rebuild` |
+| **Player / UI** | `setstat` (`advancestat`), `master`, `varp`, `varbit`, `varc`, `runenergy` (`energy`), `ifopen` (`inter`), `ifclose`, `cs2`, `triggers`                                                       |

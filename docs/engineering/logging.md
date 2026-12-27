@@ -49,20 +49,20 @@ Each line is one self-contained JSON object terminated by `\n`:
 }
 ```
 
-| Field                              | Type            | Purpose                                                                                                                   |
-| ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `schema`                           | `1`             | Fixed schema version for safe evolution                                                                                   |
-| `ts`                               | RFC 3339 UTC    | Timestamp (`DateTime64(6, 'UTC')` in ClickHouse)                                                                          |
-| `level` / `severity`               | string / int    | OpenTelemetry severity mapping: `trace` (`1`), `debug` (`5`), `info` (`9`), `warn` (`13`), `error` (`17`), `fatal` (`21`) |
-| `service`                          | string          | Low-cardinality process identifier (`server`, `client`, `client-pipeline`, `natives.jaggl`, `diagnostics`)                |
-| `component`                        | string          | Dotted subsystem hierarchy (`engine.tick`, `engine.login`, `js5.cache`, `jaggl.context`)                                  |
-| `event`                            | string          | Stable low-cardinality machine event key for grouping and alerting                                                        |
-| `msg`                              | string          | Concise human-readable summary                                                                                            |
-| `pid` / `host`                     | int / string    | Process ID and hostname for multi-process or clustered deployments                                                        |
-| `build`                            | object          | Build identity (`version`, `commit`, `dirty`, and `dirty_hash` when `dirty` is `true`)                                    |
-| `trace_id` / `session_id` / `tick` | optional        | Top-level correlation columns for tracing across 2,000+ concurrent clients and 600ms ticks                                |
-| `fields`                           | optional object | Flat primitive event attributes (`string`, `number`, `boolean`, `null`)                                                   |
-| `error`                            | optional object | Structured failure detail (`type`, `message`, optional `code`, optional `stack`)                                          |
+| Field                              | Type            | Purpose                                                                                                                                                |
+| ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`                           | `1`             | Fixed schema version for safe evolution                                                                                                                |
+| `ts`                               | RFC 3339 UTC    | Timestamp (`DateTime64(6, 'UTC')` in ClickHouse)                                                                                                       |
+| `level` / `severity`               | string / int    | OpenTelemetry severity mapping: `trace` (`1`), `debug` (`5`), `info` (`9`), `warn` (`13`), `error` (`17`), `fatal` (`21`)                              |
+| `service`                          | string          | Low-cardinality process identifier (`server`, `server-live`, `coordinator`, `world-<id>`, `client`, `client-pipeline`, `natives.jaggl`, `diagnostics`) |
+| `component`                        | string          | Dotted subsystem hierarchy (`engine.tick`, `engine.login`, `js5.cache`, `jaggl.context`)                                                               |
+| `event`                            | string          | Stable low-cardinality machine event key for grouping and alerting                                                                                     |
+| `msg`                              | string          | Concise human-readable summary                                                                                                                         |
+| `pid` / `host`                     | int / string    | Process ID and hostname for multi-process or clustered deployments                                                                                     |
+| `build`                            | object          | Build identity (`version`, `commit`, `dirty`, and `dirty_hash` when `dirty` is `true`)                                                                 |
+| `trace_id` / `session_id` / `tick` | optional        | Top-level correlation columns for tracing across 2,000+ concurrent clients and 600ms ticks                                                             |
+| `fields`                           | optional object | Flat primitive event attributes (`string`, `number`, `boolean`, `null`)                                                                                |
+| `error`                            | optional object | Structured failure detail (`type`, `message`, optional `code`, optional `stack`)                                                                       |
 
 ## Project Version & Build Identity
 
@@ -115,7 +115,7 @@ Every service uses its language's `ServiceLifecycle` helper to emit uniform life
 - `service.stopping` — emitted on signal or clean shutdown request with `reason`.
 - `service.stopped` — emitted immediately before flushing and closing sinks with `uptime_ms`.
 - `service.failed` — emitted with structured `error` details and synchronously flushed before exit.
-- `error.unhandled` — emitted by global uncaught exception handlers.
+- `error.unhandled` — reserved for global uncaught exception hooks.
 
 ## Rotating File Sink Contract
 

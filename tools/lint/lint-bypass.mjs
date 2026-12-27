@@ -45,7 +45,7 @@ export function parseBypassDirective(rawBody) {
   if (!ALLOWED_TS_BYPASS_RULES.has(rule)) {
     return {
       kind: "invalid",
-      message: `Unknown open592 lint bypass rule '${rule}'; allowed rules: doc-comments-only, require-public-jsdoc, no-ts-accessibility, no-timers-in-engine.`,
+      message: `Unknown open592 lint bypass rule '${rule}'; allowed rules: ${[...ALLOWED_TS_BYPASS_RULES].join(", ")}.`,
     };
   }
   if (reason.length < MIN_BYPASS_REASON_LENGTH) {

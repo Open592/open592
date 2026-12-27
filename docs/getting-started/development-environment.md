@@ -57,3 +57,7 @@ Two repository hooks live in `.githooks/` and execute via native Node 26 TypeScr
 
 1. **`commit-msg` (`scripts/git-commit-msg.ts`):** Verifies a non-empty subject line, rejects disallowed attribution trailers, confirms an author email is configured, and checks `open592.requiredEmail` when locally set.
 2. **`pre-commit` (`scripts/git-pre-commit.ts`):** Runs formatting verification, all linters, comment policy checks, and TypeScript typechecking before allowing a commit.
+
+## Next Steps
+
+See [Build System](/engineering/build-system/) for daily workspace commands (`just server`, `just client-run`, `just check`) and [Monorepo Architecture](/architecture/monorepo/) for package and service boundaries.

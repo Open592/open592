@@ -7,7 +7,7 @@ description: Isolated platform service worker, two-tier class-loader ABI boundar
 
 In original revision 592 browser applets, a signed loader jar held privileged OS access while the game client ran untrusted; the client delegated every socket, file, thread, display-mode, and native-library call to `SignLink` injected via `client.providesignlink(signLink)`.
 
-Open592 preserves this exact two-tier isolation on JDK 27 inside `PipelineRunner`:
+Open592 preserves this exact two-tier isolation on JDK 27 inside `PipelineRunner` (see [Client Pipeline Architecture](/architecture/client-pipeline/) and [Networking Architecture](/architecture/networking/)):
 
 ```mermaid
 flowchart TD

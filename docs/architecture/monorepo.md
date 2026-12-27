@@ -25,7 +25,8 @@ flowchart TD
     DEV["@open592/server (Unified ClusterRuntime: just server / just server-live)"]
   end
 
-  subgraph Other["Client, Natives, Tooling & Docs"]
+  subgraph Other["Data, Client, Natives, Tooling & Docs"]
+    DATA["data/ (Strict YAML 1.2 ids & landmarks)"]
     CLI["client/ (JDK 27 / Gradle 9.9 runtime & Stage 0-6 pipeline)"]
     NAT["natives/ (C++23 / CMake jagmisc, jaggl, sw3d, browsercontrol)"]
     SCR["scripts/ (Node 26 native TS fmt, lint, typecheck, test, build)"]
@@ -35,6 +36,7 @@ flowchart TD
   PROTO --> LOG
   ENG --> PROTO
   ENG --> LOG
+  CONT --> DATA
   CONT --> ENG
   CONT --> PROTO
   CONT --> LOG
@@ -77,8 +79,8 @@ flowchart TD
 
 ## Enforced Module Boundaries
 
-1. **Deterministic engine, content & layer boundaries (`packages/protocol`, `packages/engine`, `packages/content`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `packages/engine/src/`, and `packages/content/src/`. One-way dependency direction and transport-free isolation are enforced mechanically by `open592/layer-boundaries` (forbidding sockets/HTTP/`ws`/`capnweb` in pure packages, forbidding reverse imports from `engine` to `content` or `services/*`, and forbidding `content` from importing `services/*`).
-2. **SQL isolation (`packages/storage`):** Only the Coordinator (and storage tests) may import `@open592/storage`. Game worlds never query SQL directly; all player loads, checkpoints, and logout saves pass through `CoordinatorClient` with `leaseEpoch` fencing.
+1. **Deterministic engine, content & layer boundaries (`packages/protocol`, `packages/engine`, `packages/content`):** Wall-clock timers (`setTimeout`, `setInterval`) are forbidden by `open592/no-timers-in-engine` inside `packages/protocol/src/`, `packages/engine/src/`, and `packages/content/src/`. One-way dependency direction and transport-free isolation are enforced mechanically by `open592/layer-boundaries` (forbidding sockets/HTTP/`ws`/`capnweb` in pure packages, forbidding reverse imports from `engine` to `content` or `services/*`, and forbidding `content` from importing `services/*`; see [Content and Engine Architecture](/architecture/content-and-engine/) and [Coding Standards and Linting](/engineering/coding-standards/)).
+2. **SQL isolation (`packages/storage`):** Only `@open592/coordinator` (and `server/src/clusterRuntime.ts` when bootstrapping the embedded dev Coordinator's SQLite store, plus storage tests) imports `@open592/storage`. `@open592/world` is blocked from importing `@open592/storage` by `open592/layer-boundaries`; all player loads, checkpoints, and logout saves pass through `CoordinatorClient` with `leaseEpoch` fencing (see [Coordinator, RPC, and SQL Storage](/architecture/coordinator-and-storage/)).
 3. **RPC encapsulation (`packages/coordinator-api`):** Only `@open592/coordinator-api` imports `capnweb` and `ws`. Its public entry point exports plain TypeScript interfaces and factories (`CoordinatorClient`, `CoordinatorWebSocketServer`, `createInProcessCoordinatorClient`, `createWebSocketCoordinatorClient`), keeping downstream packages decoupled and free of third-party `.d.ts` leakage.
 4. **Version sync:** Root `VERSION` is the single source of truth enforced across `package.json`, every `packages/*/package.json`, every `services/*/package.json`, and `server/package.json` by `scripts/lint-repo.ts`.
-5. **Private corpus isolation:** Historical revision-592 archives stay outside the repo in `open592-nonfree` and are verified against 46 SHA-256 digests in Stage 0 before any build or server reads them.
+5. **Private corpus isolation:** Historical revision-592 archives stay outside the repo in `open592-nonfree` and are verified against 46 SHA-256 digests in Stage 0 before any build or server reads them (see [Client Pipeline Architecture](/architecture/client-pipeline/)).

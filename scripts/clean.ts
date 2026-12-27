@@ -9,6 +9,8 @@ export function cleanWorkspace(): void {
   const targets = [
     "packages/logging/dist",
     "packages/protocol/dist",
+    "packages/engine/dist",
+    "packages/content/dist",
     "packages/coordinator-api/dist",
     "packages/storage/dist",
     "services/assets/dist",

@@ -38,7 +38,11 @@ All behavioral explanations, protocol details, architecture decisions, and invar
   - `open592/no-ts-accessibility`: Bans TypeScript `private` and `public` modifiers in favor of native JS `#private` and default-public members.
   - `open592/no-timers-in-engine`: Forbids `setTimeout` and `setInterval` inside `packages/protocol/src/`, `packages/engine/src/`, `packages/content/src/`, `services/world/src/engine/`, and `server/src/engine/`.
   - `open592/import-order`: Enforces import group order—external dependencies (Node builtins and npm packages), `@open592/` project packages, then local relative imports—separated by blank lines.
-  - `open592/layer-boundaries`: Enforces one-way workspace dependency direction across `protocol`, `engine`, `content`, and `world`, and bans raw socket/HTTP/`ws`/`capnweb` imports inside pure layers.
+  - `open592/layer-boundaries`: Enforces one-way workspace dependency direction across `protocol`, `engine`, `content`, and `world`, and bans raw socket/HTTP/`ws`/`capnweb` imports (`node:net`, `node:http`, `node:https`, `ws`, `capnweb`) inside pure layers (see [Monorepo Architecture](/architecture/monorepo/) and [Content and Engine Architecture](/architecture/content-and-engine/)):
+    - `@open592/protocol`: workspace imports restricted to `@open592/logging`; transport I/O forbidden.
+    - `@open592/engine`: workspace imports restricted to `@open592/protocol`, `@open592/logging`; transport I/O forbidden.
+    - `@open592/content`: workspace imports restricted to `@open592/engine`, `@open592/protocol`, `@open592/logging`; transport I/O forbidden.
+    - `@open592/world`: forbidden from importing `@open592/storage`, `ws`, or `capnweb` directly.
 
 ### Java (`client/`)
 
@@ -58,6 +62,7 @@ All behavioral explanations, protocol details, architecture decisions, and invar
 
 ### Build Files and Documentation
 
-- `justfile` is verified with `just --fmt --check` and `scripts/lint-repo.ts` (every recipe must have a doc comment; no stray comments).
+- `justfile` is verified with `just --fmt --check --unstable` and `scripts/lint-repo.ts` (every recipe must have a doc comment; no stray comments).
+- Root `VERSION` synchronization across `package.json`, every `packages/*/package.json`, every `services/*/package.json`, and `server/package.json` is enforced by `scripts/lint-repo.ts`.
 - `CMakeLists.txt` files forbid inline comments; build architecture lives in `docs/`.
 - Markdown documentation is verified with `markdownlint-cli2`, `scripts/lint-repo.ts` (LF only, zero HTML comments), and `scripts/lint-mermaid.ts` (`mermaid.parse` syntax validation for all fenced Mermaid diagrams).
