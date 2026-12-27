@@ -1,4 +1,11 @@
-import type { Player, PlayerMessenger, PlayerState } from "@open592/engine";
+import type {
+  Coord,
+  Player,
+  PlayerMessenger,
+  PlayerState,
+  SymbolRef,
+  SynthSoundOptions,
+} from "@open592/engine";
 import { concatBytes, frameServerPacket } from "@open592/protocol";
 import type { ClientCheatPacket, PlayerSnapshot, ServerPacket } from "@open592/protocol";
 
@@ -12,18 +19,17 @@ import {
   dispatchSessionPacket,
   emitSessionLoginBurst,
   flushSessionEffects,
-  runSessionActionTick,
   syncSessionTick,
 } from "./sessionDispatch.ts";
 import type { SessionRuntimeBridge } from "./sessionDispatch.ts";
-import { TELEPORT_STYLES, TeleportController } from "./teleport.ts";
-import type { SynthSoundRequest, TeleportDestination, TeleportStyle } from "./teleport.ts";
+import { performTeleport } from "./teleport.ts";
+import type { TeleportStyleName } from "./teleport.ts";
 
 export type { GameSessionOptions, PacketWriter } from "./gameSessionHelpers.ts";
 
 /** Thin network, scene, and GPI session adapter attached to an engine domain {@link Player}. */
 export class GameSession {
-  /** Unified engine domain player owning coordinates, privileges, live state, movement, and messaging. */
+  /** Unified engine domain player owning coordinates, privileges, live state, action queue, and messaging. */
   readonly player: Player;
   /** Active scene window and collision grid for this session. */
   readonly scene: GameSessionOptions["scene"];
@@ -31,7 +37,6 @@ export class GameSession {
   readonly #options: GameSessionOptions;
   readonly #inbound: InboundPacketReader;
   readonly #gpi: PlayerInfoEncoder;
-  readonly #teleport = new TeleportController();
   readonly #bridge: SessionRuntimeBridge;
   #frameStyle: FrameStyle;
   #saveSeq: number;
@@ -81,9 +86,9 @@ export class GameSession {
     return this.#frameStyle;
   }
 
-  /** True while an animated multi-tick teleport is in progress and movement is locked. */
+  /** True while an animated multi-tick teleport action is queued on {@link player}. */
   get isTeleporting(): boolean {
-    return this.#teleport.isLocked;
+    return this.player.queue.contains("teleport");
   }
 
   /** Current absolute player X coordinate. */
@@ -123,32 +128,21 @@ export class GameSession {
     emitSessionLoginBurst(this.#bridge, this.#options.encodeCipher);
   }
 
-  /** Initiates an instant or animated teleport and immediately flushes any departure effects. */
-  teleport(
-    destination: TeleportDestination,
-    style: TeleportStyle = TELEPORT_STYLES.instant,
-  ): boolean {
+  /** Initiates an instant or animated teleport via {@link performTeleport} and flushes immediate effects. */
+  teleport(destination: Coord, style: TeleportStyleName = "instant"): boolean {
     if (this.#closed) {
       return false;
     }
-    const started = this.#teleport.start(destination, style, this.player, (sound) => {
-      this.playSound(sound);
-    });
-    if (!started) {
-      return false;
+    const started = performTeleport(this.player, destination, style, { force: true });
+    if (started) {
+      this.flushEffects();
     }
-    this.player.stopMovement();
-    this.flushEffects();
-    return true;
+    return started;
   }
 
   /** Plays an Archive 4 synth sound effect via {@link Player.playSound} and flushes immediately. */
-  playSound(sound: SynthSoundRequest): void {
-    this.player.playSound(sound.id, {
-      ...(sound.loops === undefined ? {} : { loops: sound.loops }),
-      ...(sound.delayCycles === undefined ? {} : { delayCycles: sound.delayCycles }),
-      ...(sound.volume === undefined ? {} : { volume: sound.volume }),
-    });
+  playSound(sound: SymbolRef, opts?: SynthSoundOptions): void {
+    this.player.playSound(sound, opts);
     this.flushEffects();
   }
 
@@ -192,11 +186,6 @@ export class GameSession {
     }
   }
 
-  /** Phase 2 world-tick hook: advances action state and returns true if movement is locked this tick. */
-  tickActions(): boolean {
-    return runSessionActionTick(this.#bridge);
-  }
-
   /** Phase 4 world-tick hook: rebuilds scene if needed, flushes effects, and emits {@code PLAYER_INFO}. */
   syncTick(clearMinimapFlag: boolean, clearGpiAfterBuild = false): void {
     syncSessionTick(this.#bridge, clearMinimapFlag, clearGpiAfterBuild);
@@ -207,7 +196,7 @@ export class GameSession {
     if (this.#closed) {
       return;
     }
-    const locked = this.tickActions();
+    const locked = this.player.queue.tick();
     const outcome = locked
       ? { clearMinimapFlag: false }
       : this.player.movement.stepTick(this.player, this.scene.clip);
@@ -271,7 +260,6 @@ export class GameSession {
       options,
       player: this.player,
       gpi: this.#gpi,
-      teleport: this.#teleport,
       getFrameStyle: () => this.#frameStyle,
       setFrameStyle: (next) => {
         this.#frameStyle = next;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MOVE_TYPE, Player, createDefaultMaleAppearance } from "@open592/engine";
+import { MOVE_TYPE, Player, World, createDefaultMaleAppearance, delay } from "@open592/engine";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   CONSOLE_COLUMN_SEPARATOR,
@@ -8,7 +8,6 @@ import {
   MESSAGE_KIND,
   PacketBuffer,
   SERVER_OPCODES,
-  SERVER_PACKET_SIZES,
   STAFF_RIGHTS,
   createPlayerPrivileges,
 } from "@open592/protocol";
@@ -17,14 +16,11 @@ import { encodePlayerEffects } from "../src/world/effectEncoder.ts";
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
 import { Scene } from "../src/world/scene.ts";
-import { TELEPORT_STYLES } from "../src/world/teleport.ts";
+import { performTeleport, registerTeleportSymbols } from "../src/world/teleport.ts";
 import { decodeClientGpiTick } from "./helpers/clientGpiDecoder.ts";
 import type { ClientSimState } from "./helpers/clientGpiDecoder.ts";
-
-interface CapturedPacket {
-  readonly opcode: number;
-  readonly body: Uint8Array;
-}
+import { decodeServerFrames } from "./helpers/serverFrameDecoder.ts";
+import type { CapturedServerPacket } from "./helpers/serverFrameDecoder.ts";
 
 function createTestLogger(): Logger {
   return new Logger("world-test", "test", "fatal", {}, [new MemorySink()]);
@@ -46,44 +42,15 @@ function decodeMessagePacket(body: Uint8Array): {
 
 function createSessionHarness(rights: number = STAFF_RIGHTS.JAGEX_MOD): {
   readonly session: GameSession;
-  readonly drainPackets: () => CapturedPacket[];
+  readonly drainPackets: () => CapturedServerPacket[];
   readonly clientState: ClientSimState;
 } {
   const seed = [11, 22, 33, 44] as const;
-  const profile = { ...createDefaultProfile("Tester"), rights };
   const decodeCipher = new IsaacCipher(seed.map((w) => (w + 50) >>> 0));
   const freshChunks: Uint8Array[] = [];
-
-  const decodeRaw = (chunks: Uint8Array[]): CapturedPacket[] => {
-    const merged = new Uint8Array(chunks.reduce((acc, c) => acc + c.length, 0));
-    let off = 0;
-    for (const c of chunks) {
-      merged.set(c, off);
-      off += c.length;
-    }
-    const out: CapturedPacket[] = [];
-    let pos = 0;
-    while (pos < merged.length) {
-      let opcode = decodeCipher.decodeOpcodeByte(merged[pos++] ?? 0);
-      if (opcode >= 128) {
-        opcode = ((opcode - 128) << 8) + decodeCipher.decodeOpcodeByte(merged[pos++] ?? 0);
-      }
-      const declared = SERVER_PACKET_SIZES.get(opcode) ?? 0;
-      let size = declared;
-      if (declared === -1) {
-        size = merged[pos++] ?? 0;
-      } else if (declared === -2) {
-        size = ((merged[pos++] ?? 0) << 8) | (merged[pos++] ?? 0);
-      }
-      out.push({ opcode, body: merged.slice(pos, pos + size) });
-      pos += size;
-    }
-    return out;
-  };
-
   const session = new GameSession({
     playerIndex: 1,
-    profile,
+    profile: { ...createDefaultProfile("Tester"), rights },
     scene: new Scene(new Map()),
     encodeCipher: new IsaacCipher(seed.map((w) => (w + 50) >>> 0)),
     decodeCipher: new IsaacCipher(seed),
@@ -95,24 +62,21 @@ function createSessionHarness(rights: number = STAFF_RIGHTS.JAGEX_MOD): {
     logger: createTestLogger(),
   });
   session.sendLoginBurst();
-  const initialFirst = freshChunks.shift();
-  const restAfterInfo = initialFirst === undefined ? [] : [initialFirst.slice(10), ...freshChunks];
+  const first = freshChunks.shift();
+  decodeServerFrames(decodeCipher, first === undefined ? [] : [first.slice(10), ...freshChunks]);
   freshChunks.length = 0;
-  decodeRaw(restAfterInfo);
-
-  const clientState: ClientSimState = {
-    x: session.x,
-    z: session.z,
-    plane: session.plane,
-    baseX: session.scene.baseX,
-    baseZ: session.scene.baseZ,
-    skipFlag: 0,
-  };
-
   return {
     session,
-    drainPackets: (): CapturedPacket[] => decodeRaw(freshChunks.splice(0)),
-    clientState,
+    drainPackets: (): CapturedServerPacket[] =>
+      decodeServerFrames(decodeCipher, freshChunks.splice(0)),
+    clientState: {
+      x: session.x,
+      z: session.z,
+      plane: session.plane,
+      baseX: session.scene.baseX,
+      baseZ: session.scene.baseZ,
+      skipFlag: 0,
+    },
   };
 }
 
@@ -161,41 +125,39 @@ describe("PlayerMessenger unified chatbox and console delivery", () => {
   });
 });
 
-describe("TeleportController and GameSession unified teleportation timelines", () => {
-  it("executes authentic teletab (tablet) multi-tick sequence with synth sound, crouch, GPI delta, and movement lock", () => {
+describe("Generator-based performTeleport and GameSession teleportation timelines", () => {
+  it("executes authentic teletab (tablet) multi-tick sequence with tick-0 sound+anim sync, crouch, GPI delta, and lock", () => {
     const { session, drainPackets, clientState } = createSessionHarness();
     expect(session.player.privileges.rights).toBe(createPlayerPrivileges(2, 0).rights);
     expect(session.player.isJagexMod()).toBe(true);
 
-    const started = session.teleport({ x: 3212, z: 3424, plane: 0 }, TELEPORT_STYLES.tablet);
+    const started = session.teleport({ x: 3212, z: 3424, plane: 0 }, "tablet");
     expect(started).toBe(true);
     expect(session.isTeleporting).toBe(true);
-    expect(session.teleport({ x: 3222, z: 3218, plane: 0 }, TELEPORT_STYLES.instant)).toBe(false);
+    expect(session.teleport({ x: 3222, z: 3218, plane: 0 }, "instant")).toBe(false);
 
-    const soundPackets = drainPackets();
-    expect(soundPackets.map((p) => p.opcode)).toEqual([SERVER_OPCODES.SYNTH_SOUND]);
-    const soundBuf = new PacketBuffer(soundPackets[0]?.body ?? new Uint8Array());
+    session.tick();
+    const tick0 = drainPackets();
+    const soundPkt = tick0.find((p) => p.opcode === SERVER_OPCODES.SYNTH_SOUND);
+    expect(soundPkt).toBeDefined();
+    const soundBuf = new PacketBuffer(soundPkt?.body ?? new Uint8Array());
     expect(soundBuf.g2()).toBe(965);
     expect(soundBuf.g1()).toBe(1);
     expect(soundBuf.g2()).toBe(0);
     expect(soundBuf.g1()).toBe(255);
 
-    session.tick();
-    const tick0 = drainPackets();
     const gpi0 = decodeClientGpiTick(tick0.at(-1)?.body ?? new Uint8Array(), clientState);
     expect(gpi0.anim).toEqual({ id: 9597, delay: 0 });
     expect(gpi0.spotAnim1).toEqual({ id: 1680, height: 0, delay: 0, rotation: 0 });
     expect(session.isTeleporting).toBe(true);
 
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
-
-    session.tick();
-    const gpi2 = decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
-    expect(gpi2.anim).toEqual({ id: 9598, delay: 0 });
-
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    const nextTickGpi = (): ReturnType<typeof decodeClientGpiTick> => {
+      session.tick();
+      return decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    };
+    nextTickGpi();
+    expect(nextTickGpi().anim).toEqual({ id: 9598, delay: 0 });
+    nextTickGpi();
 
     session.tick();
     const tick4 = drainPackets();
@@ -211,22 +173,24 @@ describe("TeleportController and GameSession unified teleportation timelines", (
     expect(session.isTeleporting).toBe(false);
   });
 
-  it("executes standard spellbook teleport with matched departure (8939/1576) and arrival (8941/1577)", () => {
+  it("executes standard spellbook teleport with matched departure (8939/1576/200) and arrival (8941/1577)", () => {
     const { session, drainPackets, clientState } = createSessionHarness();
-    expect(session.teleport({ x: 2964, z: 3378, plane: 0 }, TELEPORT_STYLES.standard)).toBe(true);
-
-    const soundPkts = drainPackets();
-    expect(new PacketBuffer(soundPkts[0]?.body ?? new Uint8Array()).g2()).toBe(200);
+    expect(session.teleport({ x: 2964, z: 3378, plane: 0 }, "standard")).toBe(true);
 
     session.tick();
-    const gpi0 = decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    const tick0 = drainPackets();
+    const soundPkt = tick0.find((p) => p.opcode === SERVER_OPCODES.SYNTH_SOUND);
+    expect(new PacketBuffer(soundPkt?.body ?? new Uint8Array()).g2()).toBe(200);
+    const gpi0 = decodeClientGpiTick(tick0.at(-1)?.body ?? new Uint8Array(), clientState);
     expect(gpi0.anim).toEqual({ id: 8939, delay: 0 });
     expect(gpi0.spotAnim1).toEqual({ id: 1576, height: 0, delay: 0, rotation: 0 });
 
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    const stepGpi = (): void => {
+      session.tick();
+      decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    };
+    stepGpi();
+    stepGpi();
 
     session.tick();
     const tick3 = drainPackets();
@@ -241,10 +205,72 @@ describe("TeleportController and GameSession unified teleportation timelines", (
     expect(gpi3.spotAnim1).toEqual({ id: 1577, height: 0, delay: 0, rotation: 0 });
     expect(session.isTeleporting).toBe(true);
 
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
-    session.tick();
-    decodeClientGpiTick(drainPackets().at(-1)?.body ?? new Uint8Array(), clientState);
+    stepGpi();
+    stepGpi();
     expect(session.isTeleporting).toBe(false);
+  });
+
+  it("enforces beforeTeleport vetoes, cost callbacks, and onTeleportLand hooks without leaking strong locks", () => {
+    const world = new World();
+    registerTeleportSymbols(world.symbols);
+    let teleblockActive = true;
+    const landed: string[] = [];
+
+    world.registerModule({
+      id: "test.teleblock",
+      register(content): void {
+        content.beforeTeleport(({ player }) => {
+          if (teleblockActive) {
+            player.messages.sendGame("A magical force stops you from teleporting.");
+            return false;
+          }
+          return true;
+        });
+        content.onTeleportLand(({ destination, style }) => {
+          landed.push(`${style}:${destination.x},${destination.z}`);
+        });
+      },
+    });
+
+    const player = new Player({
+      index: 1,
+      username: "Mage",
+      coord: { x: 3222, z: 3218, plane: 0 },
+      appearance: createDefaultMaleAppearance("Mage"),
+      symbols: world.symbols,
+    });
+    world.addPlayer(player);
+
+    let consumed = 0;
+    const onConsumeCost = (): boolean => {
+      consumed += 1;
+      return true;
+    };
+    const dest = { x: 3212, z: 3424, plane: 0 };
+    expect(performTeleport(player, dest, "tablet", { onConsumeCost })).toBe(false);
+    expect(consumed).toBe(0);
+    expect(player.queue.isMovementLocked).toBe(false);
+    expect(player.drainEffects().some((e) => e.kind === "message")).toBe(true);
+
+    teleblockActive = false;
+    let weakCancelled = false;
+    player.queue.weak("idle_chop", function* () {
+      try {
+        yield delay(10);
+      } finally {
+        weakCancelled = true;
+      }
+    });
+    world.tick();
+
+    expect(performTeleport(player, dest, "tablet", { onConsumeCost })).toBe(true);
+    expect(consumed).toBe(1);
+    expect(weakCancelled).toBe(true);
+
+    for (let i = 0; i < 5; i += 1) {
+      world.tick();
+    }
+    expect(player.coord).toEqual(dest);
+    expect(landed).toEqual(["tablet:3212,3424"]);
   });
 });

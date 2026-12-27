@@ -1,14 +1,15 @@
 import type { ActiveLeaseReport } from "@open592/coordinator-api";
 import { World } from "@open592/engine";
+import type { CommandRegistry, ContentModule } from "@open592/engine";
 import type { Logger } from "@open592/logging";
 import type { ClientCheatPacket, TickClock, XteaKey } from "@open592/protocol";
 
 import type { CacheStore } from "../cache/cacheStore.ts";
 import { ClipSource } from "./clipSource.ts";
-import { createDefaultDevCommandRegistry } from "./devTools/index.ts";
-import type { DevCommandRegistry } from "./devTools/index.ts";
+import { createDevToolsModule } from "./devTools/index.ts";
 import type { GameSession } from "./gameSession.ts";
 import { Scene } from "./scene.ts";
+import { registerTeleportSymbols } from "./teleport.ts";
 
 /** Options configuring shared world data for {@link WorldState}. */
 export interface WorldStateOptions {
@@ -16,8 +17,8 @@ export interface WorldStateOptions {
   readonly xteaKeys: ReadonlyMap<number, XteaKey>;
   /** Optional revision-592 cache store enabling live terrain and loc collision maps. */
   readonly cacheStore?: CacheStore;
-  /** Optional custom developer command registry (defaults to {@link createDefaultDevCommandRegistry}). */
-  readonly devCommands?: DevCommandRegistry;
+  /** Optional content modules mounted onto the engine world (defaults to {@link createDevToolsModule}). */
+  readonly modules?: readonly ContentModule[];
   /** Optional pre-configured deterministic simulation {@link World}. */
   readonly engine?: World;
 }
@@ -28,17 +29,23 @@ export class WorldState {
   readonly #keys: ReadonlyMap<number, XteaKey>;
   readonly #clipSource: ClipSource | undefined;
   readonly #sessions = new Map<number, GameSession>();
-  readonly #devCommands: DevCommandRegistry;
 
-  /** Initializes shared world state, simulation engine, and optional cache-backed collision source. */
+  /** Initializes shared world state, simulation engine, content modules, and optional cache collision source. */
   constructor(options: WorldStateOptions) {
-    this.#engine = options.engine ?? new World();
     this.#keys = options.xteaKeys;
     this.#clipSource =
       options.cacheStore === undefined
         ? undefined
         : new ClipSource(options.cacheStore, options.xteaKeys);
-    this.#devCommands = options.devCommands ?? createDefaultDevCommandRegistry();
+    if (options.engine === undefined) {
+      this.#engine = new World({ xteaKeyCount: options.xteaKeys.size });
+      registerTeleportSymbols(this.#engine.symbols);
+      for (const mod of options.modules ?? [createDevToolsModule()]) {
+        this.#engine.registerModule(mod);
+      }
+    } else {
+      this.#engine = options.engine;
+    }
   }
 
   /** Underlying pure deterministic {@link World} simulation kernel. */
@@ -46,27 +53,14 @@ export class WorldState {
     return this.#engine;
   }
 
-  /** Registered server-side developer command registry shared across sessions. */
-  get devCommands(): DevCommandRegistry {
-    return this.#devCommands;
+  /** Registered server-side command registry owned by {@link engine}. */
+  get commands(): CommandRegistry {
+    return this.#engine.commands;
   }
 
-  /** Dispatches a decoded {@code CLIENT_CHEAT (78)} command against this world's command registry. */
+  /** Dispatches a decoded {@code CLIENT_CHEAT (78)} command against {@link engine} and flushes immediate effects. */
   dispatchClientCheat(session: GameSession, packet: ClientCheatPacket, logger: Logger): boolean {
-    const handled = this.#devCommands.dispatch(
-      {
-        player: session.player,
-        session,
-        scene: session.scene,
-        world: this,
-        output: session.player.messages.console,
-        registry: this.#devCommands,
-        fromShortcut: packet.fromShortcut,
-        raw: packet.raw,
-      },
-      packet,
-      logger,
-    );
+    const handled = this.#engine.dispatchCommand(session.player, packet, logger);
     session.flushEffects();
     return handled;
   }
@@ -126,7 +120,6 @@ export class WorldState {
   registerSession(session: GameSession): void {
     this.#sessions.set(session.playerIndex, session);
     this.#engine.addPlayer(session.player, {
-      onActionTick: () => session.tickActions(),
       getClip: () => session.scene.clip,
       onSync: (_player, clearMinimapFlag) => {
         session.syncTick(clearMinimapFlag, false);

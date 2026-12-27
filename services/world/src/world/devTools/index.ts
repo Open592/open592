@@ -1,8 +1,10 @@
-import { createDiagnosticCommands } from "./commands/diagnostics.ts";
-import { createHelpCommands } from "./commands/help.ts";
-import { createNavigationCommands } from "./commands/navigation.ts";
-import { createPlayerStateCommands } from "./commands/playerState.ts";
-import { DevCommandRegistry } from "./registry.ts";
+import type { ContentModule } from "@open592/engine";
+
+import { registerDiagnosticCommands } from "./commands/diagnostics.ts";
+import { registerHelpCommands } from "./commands/help.ts";
+import { registerNavigationCommands } from "./commands/navigation.ts";
+import { registerPlayerStateCommands } from "./commands/playerState.ts";
+import { findClientPrefixTrap } from "./parsing.ts";
 
 export {
   CLIENT_PREFIX_TRAPS,
@@ -11,19 +13,28 @@ export {
   parseTeleportTarget,
 } from "./parsing.ts";
 export type { ParsedCommandInput, ParsedTeleportTarget } from "./parsing.ts";
-export { DevCommandRegistry } from "./registry.ts";
-export type { DevCommand, DevCommandCategory, DevCommandContext } from "./types.ts";
 
-/** Creates a {@link DevCommandRegistry} preloaded with all built-in Open592 server developer commands. */
-export function createDefaultDevCommandRegistry(): DevCommandRegistry {
-  const registry = new DevCommandRegistry();
-  for (const cmd of [
-    ...createHelpCommands(),
-    ...createNavigationCommands(),
-    ...createDiagnosticCommands(),
-    ...createPlayerStateCommands(),
-  ]) {
-    registry.register(cmd);
+/** Validates that a server command trigger does not collide with client {@code startsWith} prefix traps. */
+export function assertNoClientPrefixTrap(trigger: string): void {
+  const trap = findClientPrefixTrap(trigger);
+  if (trap !== undefined) {
+    throw new Error(
+      `Command "${trigger}" collides with client startsWith("${trap}") trap in ClientConsole`,
+    );
   }
-  return registry;
+}
+
+/** Built-in Open592 developer tools {@link ContentModule} registering all server console commands. */
+export function createDevToolsModule(): ContentModule {
+  return {
+    id: "open592.dev-tools",
+    register(content): void {
+      content.addCommandTriggerValidator(assertNoClientPrefixTrap);
+      content.addIgnoredCommandPrefix("fps ");
+      registerHelpCommands(content);
+      registerNavigationCommands(content);
+      registerDiagnosticCommands(content);
+      registerPlayerStateCommands(content);
+    },
+  };
 }

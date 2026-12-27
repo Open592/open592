@@ -1,27 +1,35 @@
 import { createPlayerPrivileges } from "@open592/protocol";
 import type { PlayerPrivileges, PlayerSnapshot, StaffRights } from "@open592/protocol";
 
+import { ActionQueue } from "./actionQueue.ts";
 import { createCoord } from "./coord.ts";
 import type { Coord } from "./coord.ts";
 import { MovementQueue } from "./movementQueue.ts";
-import { MOVE_TYPE } from "./playerAppearance.ts";
 import type { PendingAnim, PendingSpotAnim, PlayerAppearance } from "./playerAppearance.ts";
 import { createEffectPlayerMessenger } from "./playerEvents.ts";
 import type { PlayerEffect, PlayerMessenger } from "./playerEvents.ts";
+import { PlayerInterfaces } from "./playerInterfaces.ts";
 import { PlayerState } from "./playerState.ts";
 import {
   ENGINE_VARP_RUN_MODE,
+  applyPlayerSpotAnim,
+  applyPlayerTelejump,
+  applyPlayerTeleport,
+  buildSoundEffect,
+  buildStatEffect,
   captureDomainPlayerSnapshot,
   computePlayerExtendedMask,
   createDefaultInitialState,
+  resetPlayerTickFlags,
 } from "./playerSync.ts";
 import type { PlayerOptions, SpotAnimOptions, SynthSoundOptions } from "./playerSync.ts";
 import { SymbolRegistry } from "./symbols.ts";
 import type { SymbolRef } from "./symbols.ts";
+import type { World } from "./world.ts";
 
 export type { PlayerOptions, SpotAnimOptions, SynthSoundOptions } from "./playerSync.ts";
 
-/** Unified, transport-free domain player entity owning coordinates, state, movement, privileges, and GPI masks. */
+/** Unified, transport-free domain player entity owning coordinates, state, action queue, movement, and GPI masks. */
 export class Player {
   /** Player slot index in {@code 1..2047}. */
   readonly index: number;
@@ -35,6 +43,10 @@ export class Player {
   readonly state: PlayerState;
   /** Queued corner waypoints and walk/run stepper. */
   readonly movement: MovementQueue;
+  /** Modal interface, CS2 script, and server-trigger controller. */
+  readonly interfaces: PlayerInterfaces;
+  /** Deterministic synchronous generator action queue ({@code weak/normal/strong/soft/long}). */
+  readonly queue: ActionQueue;
   /** Transport-agnostic chatbox and developer console messenger. */
   readonly messages: PlayerMessenger;
   /** Absolute X coordinate. */
@@ -76,6 +88,7 @@ export class Player {
 
   readonly #symbols: SymbolRegistry;
   readonly #effects: PlayerEffect[] = [];
+  #world: World | undefined;
 
   /** Initializes a domain player entity without requiring sockets, ciphers, or network sessions. */
   constructor(options: PlayerOptions) {
@@ -95,14 +108,42 @@ export class Player {
     const initial = options.initialState ?? createDefaultInitialState();
     this.state = new PlayerState(initial);
     this.movement = new MovementQueue((initial.varps.get(ENGINE_VARP_RUN_MODE) ?? 0) !== 0);
-    this.messages = createEffectPlayerMessenger((effect) => {
+    const emit = (effect: PlayerEffect): void => {
       this.#effects.push(effect);
-    });
+    };
+    this.messages = createEffectPlayerMessenger(emit);
+    this.interfaces = new PlayerInterfaces(this.#symbols, emit);
+    this.queue = new ActionQueue(this.interfaces);
+  }
+
+  /** Owning simulation {@link World}, when registered. */
+  get world(): World | undefined {
+    return this.#world;
+  }
+
+  /** True while a blocking modal interface is open on this player. */
+  get hasModalOpen(): boolean {
+    return this.interfaces.hasModalOpen;
+  }
+
+  /** True when protected access is held by a strong queued action or open modal interface. */
+  get isBusy(): boolean {
+    return this.queue.isMovementLocked || this.interfaces.hasModalOpen;
   }
 
   /** Immutable snapshot of the player's current world coordinate. */
   get coord(): Coord {
     return { x: this.x, z: this.z, plane: this.plane };
+  }
+
+  /** Associates the owning simulation {@link World} (called by {@link World.addPlayer}). */
+  attachWorld(world: World): void {
+    this.#world = world;
+  }
+
+  /** Clears the owning simulation {@link World} reference (called on logout or clear). */
+  detachWorld(): void {
+    this.#world = undefined;
   }
 
   /** Returns true when this player holds at least {@code required} staff rights. */
@@ -120,26 +161,14 @@ export class Player {
     return this.privileges.isJagexMod();
   }
 
-  /** Atomic engine placement: jumps to {@code dest}, clears queued movement, and flags GPI teleport. */
+  /** Atomic engine placement ({@code p_telejump}): jumps to {@code dest}, stops movement, and flags GPI teleport. */
   telejump(dest: Coord): void {
-    const hadDest = this.movement.destination !== undefined;
-    this.movement.clear();
-    this.teleportTo(dest.x, dest.z, dest.plane);
-    if (hadDest) {
-      this.#effects.push({ kind: "minimap_flag", coord: undefined });
-    }
+    applyPlayerTelejump(this, dest);
   }
 
-  /** Snaps coordinates to {@code (x, z, plane)} and schedules an instant GPI type-3 teleport. */
-  teleportTo(x: number, z: number, plane: number): void {
-    const clamped = createCoord(x, z, plane);
-    this.x = clamped.x;
-    this.z = clamped.z;
-    this.plane = clamped.plane;
-    this.step = undefined;
-    this.running = false;
-    this.teleported = true;
-    this.pendingTempMoveType = MOVE_TYPE.TELEPORT;
+  /** Smooth 1-tile step on the same plane, or atomic {@link telejump} for longer jumps ({@code p_teleport}). */
+  teleport(dest: Coord): void {
+    applyPlayerTeleport(this, dest);
   }
 
   /** Cancels any active movement waypoints and clears the client minimap flag if set. */
@@ -152,7 +181,7 @@ export class Player {
   }
 
   /** Schedules an Archive 20 animation sequence by symbol name or numeric ID ({@code -1} cancels). */
-  playAnim(seq: SymbolRef, delay = 0): void {
+  anim(seq: SymbolRef, delay = 0): void {
     this.pendingAnim = { id: this.#symbols.resolve("anim", seq), delay };
   }
 
@@ -162,65 +191,43 @@ export class Player {
   }
 
   /** Schedules an Archive 21 spot-animation by symbol name or numeric ID on slot 1 or 2. */
-  playSpotAnim(spot: SymbolRef, height = 0, delay = 0, rotation = 0, slot: 1 | 2 = 1): void {
-    const payload: PendingSpotAnim = {
-      id: this.#symbols.resolve("spotanim", spot),
-      height,
-      delay,
-      rotation,
-    };
-    if (slot === 2) {
-      this.pendingSpotAnim2 = payload;
-    } else {
-      this.pendingSpotAnim1 = payload;
-    }
-  }
-
-  /** Schedules a spot-animation using an options object for ergonomic content scripting. */
   spotAnim(spot: SymbolRef, opts: SpotAnimOptions = {}): void {
-    this.playSpotAnim(spot, opts.height ?? 0, opts.delay ?? 0, opts.rotation ?? 0, opts.slot ?? 1);
+    applyPlayerSpotAnim(this, this.#symbols, spot, opts);
   }
 
   /** Queues an Archive 4 synthesized sound effect by symbol name or numeric ID. */
   playSound(sound: SymbolRef, opts: SynthSoundOptions = {}): void {
-    this.#effects.push({
-      kind: "sound",
-      id: this.#symbols.resolve("sound", sound),
-      loops: opts.loops ?? 1,
-      delayCycles: opts.delayCycles ?? 0,
-      volume: opts.volume ?? 255,
-    });
+    this.#effects.push(buildSoundEffect(this.#symbols, sound, opts));
+  }
+
+  /** Opens an Archive 3 interface in the primary modal slot (convenience wrapper over {@link interfaces}). */
+  openInterface(id: SymbolRef, modal = true): void {
+    this.interfaces.open(id, modal);
+  }
+
+  /** Closes the primary modal interface slot (convenience wrapper over {@link interfaces}). */
+  closeInterfaces(forceEmit = false): void {
+    this.interfaces.close(forceEmit);
+  }
+
+  /** Forces an immediate {@code REBUILD_NORMAL} scene refresh centered on the player. */
+  forceRebuildScene(): void {
+    this.#effects.push({ kind: "rebuild_scene" });
   }
 
   /** Updates a single skill, refreshes appearance combat level if changed, and queues a stat effect. */
   setSkill(skillId: number, rawLevel: number, rawXp?: number): void {
     const { stat, combatLevel } = this.state.setSkill(skillId, rawLevel, rawXp);
-    if (combatLevel !== this.appearance.combatLevel) {
-      this.appearance = { ...this.appearance, combatLevel };
-      this.pendingAppearance = true;
-    }
-    this.#effects.push({
-      kind: "stat",
-      skillId: stat.id,
-      level: stat.level,
-      experience: stat.experience,
-    });
+    this.#syncCombatLevel(combatLevel);
+    this.#effects.push(buildStatEffect(stat));
   }
 
   /** Updates all 24 skills to {@code rawLevel} and queues stat effects for each skill. */
   setAllSkills(rawLevel: number): void {
     const { stats, combatLevel } = this.state.setAllSkills(rawLevel);
-    if (combatLevel !== this.appearance.combatLevel) {
-      this.appearance = { ...this.appearance, combatLevel };
-      this.pendingAppearance = true;
-    }
+    this.#syncCombatLevel(combatLevel);
     for (const stat of stats) {
-      this.#effects.push({
-        kind: "stat",
-        skillId: stat.id,
-        level: stat.level,
-        experience: stat.experience,
-      });
+      this.#effects.push(buildStatEffect(stat));
     }
   }
 
@@ -244,11 +251,6 @@ export class Player {
   /** Updates run energy (clamped {@code 0..100}) and queues a run-energy sync effect. */
   setRunEnergy(energy: number): void {
     this.#effects.push({ kind: "run_energy", energy: this.state.setRunEnergy(energy) });
-  }
-
-  /** Queues an arbitrary outbound {@link PlayerEffect} for transport synchronization. */
-  emitEffect(effect: PlayerEffect): void {
-    this.#effects.push(effect);
   }
 
   /** Drains and returns all queued {@link PlayerEffect}s accumulated since the last flush. */
@@ -285,16 +287,13 @@ export class Player {
 
   /** Clears all single-tick movement and extended-update flags after GPI synchronization. */
   clearTick(): void {
-    this.step = undefined;
-    this.running = false;
-    this.teleported = false;
-    this.pendingAppearance = false;
-    this.pendingFaceDirection = undefined;
-    this.pendingSay = undefined;
-    this.pendingAnim = undefined;
-    this.pendingSpotAnim1 = undefined;
-    this.pendingSpotAnim2 = undefined;
-    this.pendingMoveType = undefined;
-    this.pendingTempMoveType = undefined;
+    resetPlayerTickFlags(this);
+  }
+
+  #syncCombatLevel(combatLevel: number): void {
+    if (combatLevel !== this.appearance.combatLevel) {
+      this.appearance = { ...this.appearance, combatLevel };
+      this.pendingAppearance = true;
+    }
   }
 }

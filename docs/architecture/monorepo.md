@@ -12,7 +12,7 @@ flowchart TD
   subgraph Shared["packages/* (Shared TypeScript Libraries)"]
     LOG["@open592/logging (NDJSON logs + build-info)"]
     PROTO["@open592/protocol (Wire codecs, RSA/ISAAC/XTEA, opcodes, PlayerSnapshot)"]
-    ENG["@open592/engine (Pure World, Player, Coord, collision, pathfinding, symbols)"]
+    ENG["@open592/engine (World, Player, ActionQueue, ContentRegistrar, collision, symbols)"]
     API["@open592/coordinator-api (Cap'n Web RPC, InProcess + ws transports)"]
     STORE["@open592/storage (Kysely SQLite + PostgreSQL adapters & repos)"]
   end
@@ -52,21 +52,21 @@ flowchart TD
 
 ## Workspace Directories
 
-| Directory                  | Stack                                       | Responsibility                                                                                                                       |
-| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/logging`         | TypeScript 7, Node 26                       | Unified structured NDJSON logging and build provenance metadata                                                                      |
-| `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types            |
-| `packages/engine`          | TypeScript 7, Node 26                       | Pure deterministic simulation kernel (`World` multi-phase ticks, `Player`, `Coord`, collision, pathfinding, `SymbolRegistry`)        |
-| `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports |
-| `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                         |
-| `services/assets`          | TypeScript 7, Node 26                       | Static HTTP asset server (`jav_config.ws` with `modewhere`/`worldid` rewriting, client jars, high-ratio native `.lib` deflate)       |
-| `services/coordinator`     | TypeScript 7, Node 26                       | Authoritative Coordinator service (`CoordinatorService`, `WorldDirectory`, `CoordinatorRuntime`, `/healthz`, `/rpc`)                 |
-| `services/world`           | TypeScript 7, Node 26                       | Authoritative Game World runtime (`WorldRuntime`, 600ms tick loop, JS5/JAGGRAB, services `14`/`20-24`, checkpoints, graceful drain)  |
-| `server/`                  | TypeScript 7, Node 26                       | Thin unified cluster composition root (`just server` two-world `WTQA` default, `just server-live` single-world `LIVE`)               |
-| `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher            |
-| `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                 |
-| `scripts/`                 | TypeScript 7, Node 26                       | Cross-OS build, formatting, typechecking, testing, and policy linters                                                                |
-| `docs/` & `docs-site/`     | Markdown, Astro Starlight                   | Canonical architecture/engineering docs rendered to a static site                                                                    |
+| Directory                  | Stack                                       | Responsibility                                                                                                                                                                          |
+| -------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/logging`         | TypeScript 7, Node 26                       | Unified structured NDJSON logging and build provenance metadata                                                                                                                         |
+| `packages/protocol`        | TypeScript 7, Node 26                       | Pure deterministic wire codecs, RSA/ISAAC/XTEA, rev-592 opcodes, world-list framing, and versioned `PlayerSnapshot` types                                                               |
+| `packages/engine`          | TypeScript 7, Node 26                       | Pure deterministic simulation kernel (`World`, `Player`, synchronous generator `ActionQueue`, `ContentRegistrar`, `CommandRegistry`, `Coord`, collision, pathfinding, `SymbolRegistry`) |
+| `packages/coordinator-api` | TypeScript 7, `capnweb`, `ws`               | Transport-agnostic `CoordinatorClient` / `CoordinatorServiceHandler` contracts with exact-parity in-process and WebSocket transports                                                    |
+| `packages/storage`         | TypeScript 7, `kysely`, `node:sqlite`, `pg` | Dual-engine SQL migrations and repositories (`AccountRepository`, `LeaseRepository`, `PlayerSaveRepository`)                                                                            |
+| `services/assets`          | TypeScript 7, Node 26                       | Static HTTP asset server (`jav_config.ws` with `modewhere`/`worldid` rewriting, client jars, high-ratio native `.lib` deflate)                                                          |
+| `services/coordinator`     | TypeScript 7, Node 26                       | Authoritative Coordinator service (`CoordinatorService`, `WorldDirectory`, `CoordinatorRuntime`, `/healthz`, `/rpc`)                                                                    |
+| `services/world`           | TypeScript 7, Node 26                       | Authoritative Game World runtime (`WorldRuntime`, 600ms tick loop, JS5/JAGGRAB, services `14`/`20-24`, checkpoints, graceful drain)                                                     |
+| `server/`                  | TypeScript 7, Node 26                       | Thin unified cluster composition root (`just server` two-world `WTQA` default, `just server-live` single-world `LIVE`)                                                                  |
+| `client/`                  | Java 27, Gradle 9.9                         | Clean-room runtime (`applet`, `logging`, `pack200`, `platform`), ZKM deobfuscation/mapping pipeline, and desktop launcher                                                               |
+| `natives/`                 | C++23, CMake                                | Cross-platform 64-bit native rewrites (`jagmisc`, `jaggl`, `browsercontrol`, `sw3d`)                                                                                                    |
+| `scripts/`                 | TypeScript 7, Node 26                       | Cross-OS build, formatting, typechecking, testing, and policy linters                                                                                                                   |
+| `docs/` & `docs-site/`     | Markdown, Astro Starlight                   | Canonical architecture/engineering docs rendered to a static site                                                                                                                       |
 
 ## Enforced Module Boundaries
 

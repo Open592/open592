@@ -1,6 +1,5 @@
+import type { CommandEvent, ContentRegistrar } from "@open592/engine";
 import { STAFF_RIGHTS } from "@open592/protocol";
-
-import type { DevCommand, DevCommandContext } from "../types.ts";
 
 const CLIENT_BUILTIN_ROWS: readonly (readonly [string, string])[] = [
   ["fpson / fpsoff / fps <n>", "Toggle perf HUD or set non-LIVE target FPS"],
@@ -48,37 +47,39 @@ const CLIENT_BUILTIN_ROWS: readonly (readonly [string, string])[] = [
   ],
 ];
 
-function showCommandDetails(ctx: DevCommandContext, query: string): void {
+function showCommandDetails(event: CommandEvent, query: string): void {
+  const { player, world } = event;
+  const output = player.messages.console;
   const lower = query.toLowerCase();
   if (lower === "client") {
-    ctx.output.table(["Client Built-In / Shortcut", "Behavior"], CLIENT_BUILTIN_ROWS);
+    output.table(["Client Built-In / Shortcut", "Behavior"], CLIENT_BUILTIN_ROWS);
     return;
   }
-  const exact = ctx.registry.find(lower);
-  if (exact !== undefined && ctx.player.hasRights(exact.minRights)) {
+  const exact = world.commands.find(lower);
+  if (exact !== undefined && player.hasRights(exact.minRights)) {
     const aliasText =
       exact.aliases !== undefined && exact.aliases.length > 0
         ? ` (aliases: ${exact.aliases.join(", ")})`
         : "";
-    ctx.output.print(`${exact.name}${aliasText} [${exact.category}]`);
-    ctx.output.print(`Usage: ${exact.usage}`);
-    ctx.output.print(exact.summary);
+    output.print(`${exact.name}${aliasText} [${exact.category}]`);
+    output.print(`Usage: ${exact.usage}`);
+    output.print(exact.summary);
     return;
   }
-  const byCategory = ctx.registry.listFor(ctx.player).filter((cmd) => cmd.category === lower);
+  const byCategory = world.commands.listFor(player).filter((cmd) => cmd.category === lower);
   if (byCategory.length > 0) {
-    ctx.output.table(
+    output.table(
       ["Command", "Usage", "Summary"],
       byCategory.map((cmd) => [cmd.name, cmd.usage, cmd.summary]),
     );
     return;
   }
-  ctx.output.error(`No help topic found for '${query}'. Try 'help' or 'help client'.`);
+  output.error(`No help topic found for '${query}'. Try 'help' or 'help client'.`);
 }
 
-/** Creates the built-in {@code help} / {@code --help} / {@code ?} and {@code help client} command. */
-export function createHelpCommands(): readonly DevCommand[] {
-  return [
+/** Registers the built-in {@code help} / {@code --help} / {@code ?} and {@code help client} command. */
+export function registerHelpCommands(content: ContentRegistrar): void {
+  content.onCommand(
     {
       name: "help",
       aliases: ["--help", "?", "commands"],
@@ -86,19 +87,21 @@ export function createHelpCommands(): readonly DevCommand[] {
       minRights: STAFF_RIGHTS.JAGEX_MOD,
       usage: "help [command|category|client]",
       summary: "List server commands or show built-in client commands ('help client').",
-      execute(ctx, args): void {
-        const topic = args[0];
-        if (topic !== undefined) {
-          showCommandDetails(ctx, topic);
-          return;
-        }
-        const commands = ctx.registry.listFor(ctx.player);
-        ctx.output.table(
-          ["Command", "Usage", "Summary"],
-          commands.map((cmd) => [cmd.name, cmd.usage, cmd.summary]),
-        );
-        ctx.output.print("Tip: Run 'help client' for all 49 built-in client commands & shortcuts.");
-      },
     },
-  ];
+    (event) => {
+      const topic = event.args[0];
+      if (topic !== undefined) {
+        showCommandDetails(event, topic);
+        return;
+      }
+      const commands = event.world.commands.listFor(event.player);
+      event.player.messages.console.table(
+        ["Command", "Usage", "Summary"],
+        commands.map((cmd) => [cmd.name, cmd.usage, cmd.summary]),
+      );
+      event.player.messages.console.print(
+        "Tip: Run 'help client' for all 49 built-in client commands & shortcuts.",
+      );
+    },
+  );
 }

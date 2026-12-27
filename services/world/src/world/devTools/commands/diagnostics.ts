@@ -1,9 +1,8 @@
 import process from "node:process";
 
 import { CLIP_FLAGS } from "@open592/engine";
+import type { CommandEvent, ContentRegistrar, SymbolCategory } from "@open592/engine";
 import { STAFF_RIGHTS } from "@open592/protocol";
-
-import type { DevCommand, DevCommandContext } from "../types.ts";
 
 const DIRECTION_BITS: readonly (readonly [number, string])[] = [
   [CLIP_FLAGS.WALL_NW, "NW"],
@@ -25,6 +24,21 @@ function parseIntArg(raw: string | undefined): number | undefined {
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
+function resolveNumericOrSymbol(
+  event: CommandEvent,
+  category: SymbolCategory,
+  raw: string | undefined,
+): number | undefined {
+  const parsed = parseIntArg(raw);
+  if (parsed !== undefined) {
+    return parsed;
+  }
+  if (raw === undefined) {
+    return undefined;
+  }
+  return event.world.symbols.findId(category, raw);
+}
+
 function decodeTierBits(flags: number, shift: number): string {
   const shifted = flags >>> shift;
   const active: string[] = [];
@@ -36,17 +50,19 @@ function decodeTierBits(flags: number, shift: number): string {
   return active.length === 0 ? "none" : active.join(",");
 }
 
-function inspectClipTile(ctx: DevCommandContext, args: readonly string[]): void {
-  const clip = ctx.scene.clip;
+function inspectClipTile(event: CommandEvent): void {
+  const { player, world, args } = event;
+  const output = player.messages.console;
+  const clip = world.getClipFor(player);
   if (clip === undefined) {
-    ctx.output.error("Collision map is not loaded (cache unavailable).");
+    output.error("Collision map is not loaded (cache unavailable).");
     return;
   }
-  const x = args[0] === undefined ? ctx.player.x : parseIntArg(args[0]);
-  const z = args[1] === undefined ? ctx.player.z : parseIntArg(args[1]);
-  const plane = args[2] === undefined ? ctx.player.plane : parseIntArg(args[2]);
+  const x = args[0] === undefined ? player.x : parseIntArg(args[0]);
+  const z = args[1] === undefined ? player.z : parseIntArg(args[1]);
+  const plane = args[2] === undefined ? player.plane : parseIntArg(args[2]);
   if (x === undefined || z === undefined || plane === undefined || plane < 0 || plane > 3) {
-    ctx.output.error("Usage: clip [x z [plane]]");
+    output.error("Usage: clip [x z [plane]]");
     return;
   }
   const raw = clip.flags(plane, x, z);
@@ -58,102 +74,117 @@ function inspectClipTile(ctx: DevCommandContext, args: readonly string[]): void 
   if ((raw & CLIP_FLAGS.BLOCKED_TILE) !== 0) {
     specials.push("BLOCKED_TILE");
   }
-  ctx.output.print(
-    `Tile (${x}, ${z}, ${plane}) flags=${hex} special=${specials.join(",") || "none"}`,
-  );
-  ctx.output.print(`Tier1(move): ${decodeTierBits(raw, 0)}`);
-  ctx.output.print(`Tier2(proj): ${decodeTierBits(raw, CLIP_FLAGS.PROJECTILE_SHIFT)}`);
-  ctx.output.print(`Tier3(route): ${decodeTierBits(raw, CLIP_FLAGS.ROUTE_SHIFT)}`);
+  output.print(`Tile (${x}, ${z}, ${plane}) flags=${hex} special=${specials.join(",") || "none"}`);
+  output.print(`Tier1(move): ${decodeTierBits(raw, 0)}`);
+  output.print(`Tier2(proj): ${decodeTierBits(raw, CLIP_FLAGS.PROJECTILE_SHIFT)}`);
+  output.print(`Tier3(route): ${decodeTierBits(raw, CLIP_FLAGS.ROUTE_SHIFT)}`);
 }
 
-/** Creates diagnostic commands ({@code clip}, {@code anim}, {@code gfx}, {@code sound}, {@code serverstats}, {@code rebuild}). */
-export function createDiagnosticCommands(): readonly DevCommand[] {
-  return [
+/** Registers diagnostic commands ({@code clip}, {@code anim}, {@code gfx}, {@code sound}, {@code serverstats}, {@code rebuild}). */
+export function registerDiagnosticCommands(content: ContentRegistrar): void {
+  content.onCommand(
     {
       name: "clip",
       category: "diagnostics",
       minRights: STAFF_RIGHTS.JAGEX_MOD,
       usage: "clip [x z [plane]]",
       summary: "Inspect Tier 1/2/3 collision flags at current or target tile.",
-      execute: inspectClipTile,
     },
+    inspectClipTile,
+  );
+
+  content.onCommand(
     {
       name: "anim",
       aliases: ["seq"],
       category: "diagnostics",
       minRights: STAFF_RIGHTS.JAGEX_MOD,
-      usage: "anim <id|reset> [delay]",
+      usage: "anim <id|symbol|reset> [delay]",
       summary: "Play or reset (-1) an Archive 20 player animation sequence.",
-      execute(ctx, args): void {
-        const raw = args[0]?.toLowerCase();
-        const id = raw === "reset" ? -1 : parseIntArg(args[0]);
-        const delay = args[1] === undefined ? 0 : parseIntArg(args[1]);
-        if (id === undefined || delay === undefined || id < -1 || id > 65_534) {
-          ctx.output.error("Usage: anim <id|reset> [delay]");
-          return;
-        }
-        ctx.player.playAnim(id, Math.max(0, Math.min(255, delay)));
-        ctx.output.print(id === -1 ? "Animation reset." : `Playing anim ${id} (delay=${delay}).`);
-      },
     },
+    (event) => {
+      const { player, args } = event;
+      const raw = args[0]?.toLowerCase();
+      const id = raw === "reset" ? -1 : resolveNumericOrSymbol(event, "anim", args[0]);
+      const delay = args[1] === undefined ? 0 : parseIntArg(args[1]);
+      if (id === undefined || delay === undefined || id < -1 || id > 65_534) {
+        player.messages.console.error("Usage: anim <id|symbol|reset> [delay]");
+        return;
+      }
+      player.anim(id, Math.max(0, Math.min(255, delay)));
+      player.messages.console.print(
+        id === -1 ? "Animation reset." : `Playing anim ${id} (delay=${delay}).`,
+      );
+    },
+  );
+
+  content.onCommand(
     {
       name: "gfx",
       aliases: ["spotanim"],
       category: "diagnostics",
       minRights: STAFF_RIGHTS.JAGEX_MOD,
-      usage: "gfx <id|reset> [height] [delay] [slot]",
+      usage: "gfx <id|symbol|reset> [height] [delay] [slot]",
       summary: "Play or clear (-1) an Archive 21 spot-animation on slot 1 or 2.",
-      execute(ctx, args): void {
-        const raw = args[0]?.toLowerCase();
-        const id = raw === "reset" ? -1 : parseIntArg(args[0]);
-        const height = args[1] === undefined ? 0 : parseIntArg(args[1]);
-        const delay = args[2] === undefined ? 0 : parseIntArg(args[2]);
-        const rawSlot = args[3] === undefined ? 1 : parseIntArg(args[3]);
-        if (
-          id === undefined ||
-          height === undefined ||
-          delay === undefined ||
-          rawSlot === undefined ||
-          id < -1 ||
-          id > 65_534 ||
-          (rawSlot !== 1 && rawSlot !== 2)
-        ) {
-          ctx.output.error("Usage: gfx <id|reset> [height] [delay] [1|2]");
-          return;
-        }
-        ctx.player.playSpotAnim(id, height, delay, 0, rawSlot);
-        ctx.output.print(
-          id === -1
-            ? `Cleared spot-anim slot ${rawSlot}.`
-            : `Playing gfx ${id} (height=${height}, delay=${delay}, slot=${rawSlot}).`,
-        );
-      },
     },
+    (event) => {
+      const { player, args } = event;
+      const raw = args[0]?.toLowerCase();
+      const id = raw === "reset" ? -1 : resolveNumericOrSymbol(event, "spotanim", args[0]);
+      const height = args[1] === undefined ? 0 : parseIntArg(args[1]);
+      const delay = args[2] === undefined ? 0 : parseIntArg(args[2]);
+      const rawSlot = args[3] === undefined ? 1 : parseIntArg(args[3]);
+      if (
+        id === undefined ||
+        height === undefined ||
+        delay === undefined ||
+        rawSlot === undefined ||
+        id < -1 ||
+        id > 65_534 ||
+        (rawSlot !== 1 && rawSlot !== 2)
+      ) {
+        player.messages.console.error("Usage: gfx <id|symbol|reset> [height] [delay] [1|2]");
+        return;
+      }
+      player.spotAnim(id, { height, delay, slot: rawSlot });
+      player.messages.console.print(
+        id === -1
+          ? `Cleared spot-anim slot ${rawSlot}.`
+          : `Playing gfx ${id} (height=${height}, delay=${delay}, slot=${rawSlot}).`,
+      );
+    },
+  );
+
+  content.onCommand(
     {
       name: "sound",
       aliases: ["synth"],
       category: "diagnostics",
       minRights: STAFF_RIGHTS.JAGEX_MOD,
-      usage: "sound <id> [loops] [delay] [volume]",
+      usage: "sound <id|symbol> [loops] [delay] [volume]",
       summary: "Play an Archive 4 synth sound effect via SYNTH_SOUND (19).",
-      execute(ctx, args): void {
-        const id = parseIntArg(args[0]);
-        const loops = args[1] === undefined ? 1 : parseIntArg(args[1]);
-        const delayCycles = args[2] === undefined ? 0 : parseIntArg(args[2]);
-        const volume = args[3] === undefined ? 255 : parseIntArg(args[3]);
-        if (
-          id === undefined ||
-          loops === undefined ||
-          delayCycles === undefined ||
-          volume === undefined
-        ) {
-          ctx.output.error("Usage: sound <id> [loops] [delay] [volume]");
-          return;
-        }
-        ctx.session.playSound({ id, loops, delayCycles, volume });
-        ctx.output.print(`Playing synth sound ${id} (loops=${loops}, vol=${volume}).`);
-      },
     },
+    (event) => {
+      const { player, args } = event;
+      const id = resolveNumericOrSymbol(event, "sound", args[0]);
+      const loops = args[1] === undefined ? 1 : parseIntArg(args[1]);
+      const delayCycles = args[2] === undefined ? 0 : parseIntArg(args[2]);
+      const volume = args[3] === undefined ? 255 : parseIntArg(args[3]);
+      if (
+        id === undefined ||
+        loops === undefined ||
+        delayCycles === undefined ||
+        volume === undefined
+      ) {
+        player.messages.console.error("Usage: sound <id|symbol> [loops] [delay] [volume]");
+        return;
+      }
+      player.playSound(id, { loops, delayCycles, volume });
+      player.messages.console.print(`Playing synth sound ${id} (loops=${loops}, vol=${volume}).`);
+    },
+  );
+
+  content.onCommand(
     {
       name: "serverstats",
       aliases: ["stats"],
@@ -161,28 +192,28 @@ export function createDiagnosticCommands(): readonly DevCommand[] {
       minRights: STAFF_RIGHTS.JAGEX_MOD,
       usage: "serverstats",
       summary: "Show world tick, player count, loaded XTEA keys, and Node memory.",
-      execute(ctx): void {
-        const mem = process.memoryUsage();
-        const rssMb = (mem.rss / 1_048_576).toFixed(1);
-        const heapMb = (mem.heapUsed / 1_048_576).toFixed(1);
-        const players = ctx.world?.playerCount ?? 1;
-        const tick = ctx.world?.clock.tick ?? 0;
-        const keys = ctx.world?.xteaKeyCount ?? 0;
-        ctx.output.print(
-          `Tick: ${tick} | Players: ${players} | XTEA keys: ${keys} | RSS: ${rssMb}MB | Heap: ${heapMb}MB`,
-        );
-      },
     },
+    ({ player, world }) => {
+      const mem = process.memoryUsage();
+      const rssMb = (mem.rss / 1_048_576).toFixed(1);
+      const heapMb = (mem.heapUsed / 1_048_576).toFixed(1);
+      player.messages.console.print(
+        `Tick: ${world.clock.tick} | Players: ${world.playerCount} | XTEA keys: ${world.xteaKeyCount} | RSS: ${rssMb}MB | Heap: ${heapMb}MB`,
+      );
+    },
+  );
+
+  content.onCommand(
     {
       name: "rebuild",
       category: "diagnostics",
       minRights: STAFF_RIGHTS.JAGEX_MOD,
       usage: "rebuild",
       summary: "Force a server REBUILD_NORMAL scene refresh centered on the player.",
-      execute(ctx): void {
-        ctx.session.forceRebuildScene();
-        ctx.output.print(`Sent REBUILD_NORMAL (base=${ctx.scene.baseX},${ctx.scene.baseZ}).`);
-      },
     },
-  ];
+    ({ player }) => {
+      player.forceRebuildScene();
+      player.messages.console.print(`Requested REBUILD_NORMAL at (${player.x}, ${player.z}).`);
+    },
+  );
 }

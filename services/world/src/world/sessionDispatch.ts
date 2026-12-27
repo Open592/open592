@@ -1,4 +1,4 @@
-import { Player } from "@open592/engine";
+import { Player, SymbolRegistry } from "@open592/engine";
 import {
   SERVER_OPCODES,
   concatBytes,
@@ -20,7 +20,7 @@ import type { PlayerInfoEncoder } from "./gpi.ts";
 import { buildLoginInfoBlock, buildMinimapFlag, buildPlayerInfo } from "./packets.ts";
 import { dispatchSessionInboundPacket } from "./sessionInbound.ts";
 import { buildLoginInfoOptions } from "./sessionSnapshot.ts";
-import type { TeleportController } from "./teleport.ts";
+import { registerTeleportSymbols } from "./teleport.ts";
 
 /** Internal dependencies passed from {@link GameSession} to its login, inbound, and tick helpers. */
 export interface SessionRuntimeBridge {
@@ -30,8 +30,6 @@ export interface SessionRuntimeBridge {
   readonly player: Player;
   /** Active GPI encoder. */
   readonly gpi: PlayerInfoEncoder;
-  /** Transitional multi-tick teleport controller. */
-  readonly teleport: TeleportController;
   /** Returns active gameframe style. */
   getFrameStyle(): FrameStyle;
   /** Updates active gameframe style. */
@@ -52,6 +50,11 @@ export interface SessionRuntimeBridge {
 
 /** Constructs the domain {@link Player} backing a {@link GameSession} from {@code options}. */
 export function createSessionPlayer(options: GameSessionOptions): Player {
+  let symbols = options.world?.engine.symbols;
+  if (symbols === undefined) {
+    symbols = new SymbolRegistry();
+    registerTeleportSymbols(symbols);
+  }
   return new Player({
     index: options.playerIndex,
     username: options.profile.username,
@@ -70,7 +73,7 @@ export function createSessionPlayer(options: GameSessionOptions): Player {
       runEnergy: options.profile.runEnergy,
       weight: options.profile.weight,
     },
-    ...(options.world === undefined ? {} : { symbols: options.world.engine.symbols }),
+    symbols,
   });
 }
 
@@ -174,9 +177,10 @@ export function dispatchSessionPacket(
       });
     },
     routeTo: (targetX, targetZ, ctrlRun) => {
-      if (bridge.teleport.isLocked) {
+      if (bridge.player.queue.isMovementLocked) {
         return;
       }
+      bridge.player.queue.clearWeak();
       const dest = bridge.player.movement.routeTo(
         bridge.player,
         scene.clip,
@@ -209,15 +213,6 @@ export function dispatchSessionPacket(
     },
   });
   flushSessionEffects(bridge);
-}
-
-/** Phase 2 action tick: advances active teleport state and returns true if movement must remain locked. */
-export function runSessionActionTick(bridge: SessionRuntimeBridge): boolean {
-  if (bridge.isClosed()) {
-    return true;
-  }
-  const teleOutcome = bridge.teleport.tick(bridge.player);
-  return bridge.teleport.isLocked || teleOutcome.transferred;
 }
 
 /** Phase 4 sync tick: checks scene rebuilds, flushes queued effects, and emits {@code PLAYER_INFO}. */

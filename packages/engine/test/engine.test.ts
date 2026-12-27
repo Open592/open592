@@ -91,7 +91,7 @@ describe("@open592/engine pure headless simulation kernel", () => {
 
     p1.movement.routeTo(p1, clip, 3211, 3210, false);
     p2.movement.routeTo(p2, clip, 3221, 3210, false);
-    p1.playAnim("wave");
+    p1.anim("wave");
     p1.playSound("chime");
     p1.messages.sendGame("Hello headless world!");
 

@@ -112,12 +112,12 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 
 ### Privileges, RBAC & Unified Messaging
 
-- **Single-path RBAC (`@open592/protocol/rights`):** `PlayerEntity.privileges` wraps login info bytes `0` (`STAFF_RIGHTS`: `0` player, `1` PMod, `2` JMod) and `1` (`PLAYER_MOD_LEVEL`: `5..6` suggest mute, `7..9` direct mute) behind `player.hasRights(required)`, `player.isPlayerMod()`, and `player.isJagexMod()`. Every server command enforces `player.hasRights(cmd.minRights)` uniformly with zero environment-specific bypasses; `server/src/topology.ts` injects `DevAutoCreateAuthenticator` with `defaultRights = 2` (JMod) on `LOCAL` (`4`) and `WTQA` (`2`) (overridable via `OPEN592_DEFAULT_RIGHTS`; strictly `0` on `LIVE` or `StrictAuthenticator`).
+- **Single-path RBAC (`@open592/protocol/rights`):** `Player.privileges` wraps login info bytes `0` (`STAFF_RIGHTS`: `0` player, `1` PMod, `2` JMod) and `1` (`PLAYER_MOD_LEVEL`: `5..6` suggest mute, `7..9` direct mute) behind `player.hasRights(required)`, `player.isPlayerMod()`, and `player.isJagexMod()`. Every server command enforces `player.hasRights(cmd.minRights)` uniformly with zero environment-specific bypasses; `server/src/topology.ts` injects `DevAutoCreateAuthenticator` with `defaultRights = 2` (JMod) on `LOCAL` (`4`) and `WTQA` (`2`) (overridable via `OPEN592_DEFAULT_RIGHTS`; strictly `0` on `LIVE` or `StrictAuthenticator`).
 - **Unified messaging (`PlayerMessenger` / `ConsoleOutput`):** Both chatbox lines (`sendGame`, `sendTyped`) and console output (`console.print`, `console.columns`, `console.table`, `console.error`) share varbyte-safe CP1252 chunking (`<= 235 B` payload per packet) over `MESSAGE_GAME` (`26`), with `kind = 99` and `\b` column delimiters for console tables.
 
-### Unified Teleportation & Animation Engine
+### Unified Teleportation & Generator `ActionQueue`
 
-`TeleportController` (`services/world/src/world/teleport.ts`) drives instant JMod teleports, Magic Teletabs, and Spellbook teleports through one deterministic 600 ms tick state machine using GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while locking movement until arrival unlocks:
+`performTeleport` and `TELEPORT_PRESENTATIONS` (`services/world/src/world/teleport.ts`) separate atomic engine placement (`player.telejump(dest)`) from composable presentation generators (`function*` + `yield delay(n)`) executed on `Player.queue` (`@open592/engine` `ActionQueue`) as `strong` actions. Instant JMod teleports, Magic Teletabs, and Spellbook teleports share the same `beforeTeleport` / `onTeleportLand` hooks, symbolic anim/spotanim/sound names (`SymbolRegistry`), GPI type-3 modular deltas, `TEMP_MOVE_TYPE (0x200) = 127`, `ANIM (0x8)`, `SPOTANIM_1 (0x1000)`, and `SYNTH_SOUND (19)` while automatically closing modal interfaces, cancelling `weak` actions, and locking movement until arrival unlocks:
 
 | Style      | Tick `0` (Depart)                                      | Mid Tick             | Transfer & Arrival Tick                                    | Unlock |
 | ---------- | ------------------------------------------------------ | -------------------- | ---------------------------------------------------------- | ------ |
@@ -127,13 +127,13 @@ Every command in `ClientConsole.executeCommand` runs before `CLIENT_CHEAT` fallt
 | `ancient`  | `seq 9599` (172c, embedded synth) + `spot 1681` (167c) | —                    | Tick `4`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `5`    |
 | `lunar`    | `seq 9606` (219c) + `spot 1685` (219c)                 | —                    | Tick `5`: GPI delta + `TEMP_MOVE_TYPE=127` + `seq -1`      | `6`    |
 
-### Built-In Server Commands (`DevCommandRegistry`)
+### Built-In Server Commands (`ContentModule` + `CommandRegistry`)
 
-`DevCommandRegistry` rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup and silently ignores client `fps <n>` fallthrough packets:
+`createDevToolsModule()` registers all server console commands against `@open592/engine`'s unified `ContentRegistrar` (`onCommand` receiving `{ player, world, args, raw, fromShortcut }`, with zero custom context containers or session dependencies). Its `assertNoClientPrefixTrap` trigger validator rejects registrations colliding with any of the 16 `CLIENT_PREFIX_TRAPS` at startup, and client `fps <n>` fallthrough packets are silently ignored:
 
-| Category        | Commands                                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Help**        | `help` (`--help`, `?`, `commands`), `help client` (lists all 49 client built-ins & shortcuts in columns)               |
-| **Navigation**  | `tele` (`tp`) `<x z [p] \| p,mx,mz,lx,lz \| landmark> [style]`, `tele list`, `pos` (`coords`), `up`, `down`            |
-| **Diagnostics** | `clip [x z [p]]`, `anim <id\|reset> [delay]`, `gfx <id\|reset> [h] [d] [slot]`, `sound <id>`, `serverstats`, `rebuild` |
-| **Player / UI** | `setstat` (`advancestat`), `master`, `varp`, `varbit`, `varc`, `runenergy`, `ifopen`, `ifclose`, `cs2`, `triggers`     |
+| Category        | Commands                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Help**        | `help` (`--help`, `?`, `commands`), `help client` (lists all 49 client built-ins & shortcuts in columns)                                       |
+| **Navigation**  | `tele` (`tp`) `<x z [p] \| p,mx,mz,lx,lz \| landmark> [style]`, `tele list`, `pos` (`coords`), `up`, `down`                                    |
+| **Diagnostics** | `clip [x z [p]]`, `anim <id\|symbol\|reset> [delay]`, `gfx <id\|symbol\|reset> [h] [d] [slot]`, `sound <id\|symbol>`, `serverstats`, `rebuild` |
+| **Player / UI** | `setstat` (`advancestat`), `master`, `varp`, `varbit`, `varc`, `runenergy`, `ifopen`, `ifclose`, `cs2`, `triggers`                             |

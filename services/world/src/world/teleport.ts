@@ -1,124 +1,107 @@
-import type { Player } from "@open592/engine";
+import { delay } from "@open592/engine";
+import type { Coord, Player, PlayerAction, SymbolRegistry } from "@open592/engine";
 
-/** Supported authentic revision-592 teleportation styles shared by dev tools, teletabs, and spells. */
+/** Supported authentic revision-592 teleport presentation styles shared by spells, teletabs, and dev tools. */
 export type TeleportStyleName = "instant" | "tablet" | "standard" | "ancient" | "lunar";
 
-/** Archive 20 animation sequence request. */
-export interface AnimRequest {
-  /** {@code SeqType} id, or {@code -1} to cancel an active sequence. */
-  readonly id: number;
-  /** Optional start delay in 20ms client cycles (defaults to 0). */
-  readonly delay?: number;
+/** Synchronous presentation function staging departure audio/visuals, tick delays, placement, and arrival visuals. */
+export type TeleportPresentation = (player: Player, dest: Coord) => void | PlayerAction;
+
+/** Options controlling teleport validation and cost deduction in {@link performTeleport}. */
+export interface PerformTeleportOptions {
+  /** Bypass {@code beforeTeleport} content vetoes and strong-queue guards (used by JMod dev tools). */
+  readonly force?: boolean;
+  /** Optional callback deducting runes/tablets/charges right before departure; return false to abort. */
+  readonly onConsumeCost?: () => boolean;
 }
 
-/** Archive 21 graphical spot-animation request. */
-export interface SpotAnimRequest {
-  /** {@code SpotAnimType} id, or {@code -1} to clear the slot. */
-  readonly id: number;
-  /** Optional vertical height offset in client units (defaults to 0). */
-  readonly height?: number;
-  /** Optional start delay in 20ms client cycles (defaults to 0). */
-  readonly delay?: number;
-  /** Optional packed rotation/flags byte (defaults to 0). */
-  readonly rotation?: number;
-  /** Attachment slot ({@code 1} = mask {@code 0x1000}, {@code 2} = mask {@code 0x40000}; defaults to 1). */
-  readonly slot?: 1 | 2;
+/** Registers cache-verified revision-592 teleport anim, spotanim, and sound symbols onto {@code symbols}. */
+export function registerTeleportSymbols(symbols: SymbolRegistry): void {
+  const anims: Readonly<Record<string, number>> = {
+    teleport_tablet_break: 9597,
+    teleport_tablet_crouch: 9598,
+    teleport_standard_depart: 8939,
+    teleport_standard_arrive: 8941,
+    teleport_ancient_depart: 9599,
+    teleport_lunar_depart: 9606,
+  };
+  for (const [name, id] of Object.entries(anims)) {
+    if (symbols.findId("anim", name) === undefined) {
+      symbols.register("anim", name, id);
+    }
+  }
+  const spotanims: Readonly<Record<string, number>> = {
+    teleport_tablet_glow: 1680,
+    teleport_standard_depart: 1576,
+    teleport_standard_arrive: 1577,
+    teleport_ancient_depart: 1681,
+    teleport_lunar_depart: 1685,
+  };
+  for (const [name, id] of Object.entries(spotanims)) {
+    if (symbols.findId("spotanim", name) === undefined) {
+      symbols.register("spotanim", name, id);
+    }
+  }
+  const sounds: Readonly<Record<string, number>> = {
+    teleport_tablet_break: 965,
+    teleport_standard: 200,
+  };
+  for (const [name, id] of Object.entries(sounds)) {
+    if (symbols.findId("sound", name) === undefined) {
+      symbols.register("sound", name, id);
+    }
+  }
 }
 
-/** Archive 4 synthesized sound effect request sent via {@code ServerProt.SYNTH_SOUND} (opcode 19). */
-export interface SynthSoundRequest {
-  /** Synth sound archive id. */
-  readonly id: number;
-  /** Repeat count (defaults to 1). */
-  readonly loops?: number;
-  /** Start delay in 20ms client cycles (defaults to 0). */
-  readonly delayCycles?: number;
-  /** Output volume ({@code 0..255}, defaults to 255). */
-  readonly volume?: number;
-}
-
-/** Absolute world target coordinate for a teleport. */
-export interface TeleportDestination {
-  /** Absolute X coordinate ({@code 0..16383}). */
-  readonly x: number;
-  /** Absolute Z coordinate ({@code 0..16383}). */
-  readonly z: number;
-  /** Plane index ({@code 0..3}). */
-  readonly plane: number;
-}
-
-/** Declarative multi-tick animation, graphic, sound, and lock schedule for a teleport style. */
-export interface TeleportStyle {
-  /** Canonical style name. */
-  readonly name: TeleportStyleName;
-  /** Optional animation played on tick 0 (departure). */
-  readonly departAnim?: AnimRequest;
-  /** Optional spot-animation played on tick 0 (departure). */
-  readonly departSpotAnim?: SpotAnimRequest;
-  /** Optional synth sound emitted on tick 0 (departure). */
-  readonly departSound?: SynthSoundRequest;
-  /** Optional intermediate tick offset for two-stage departures (e.g. teletab shrink crouch). */
-  readonly midTick?: number;
-  /** Optional animation played at {@link midTick}. */
-  readonly midAnim?: AnimRequest;
-  /** Tick offset when GPI coordinates jump to the destination ({@code 0} = immediate). */
-  readonly transferTick: number;
-  /** Optional animation played on {@link transferTick} at the destination. */
-  readonly arriveAnim?: AnimRequest;
-  /** Optional spot-animation played on {@link transferTick} at the destination. */
-  readonly arriveSpotAnim?: SpotAnimRequest;
-  /** Tick offset when player movement unlocks. */
-  readonly unlockTick: number;
-}
-
-/** Verified revision-592 teleport presets whose sequence and spot-animation durations match Archive 20/21. */
-export const TELEPORT_STYLES: Readonly<Record<TeleportStyleName, TeleportStyle>> = {
-  instant: {
-    name: "instant",
-    transferTick: 0,
-    unlockTick: 0,
+/** Composable revision-592 teleport presentations built purely on {@link Player} + {@link delay} generators. */
+export const TELEPORT_PRESENTATIONS: Readonly<Record<TeleportStyleName, TeleportPresentation>> = {
+  instant: (player, dest): void => {
+    player.telejump(dest);
   },
-  tablet: {
-    name: "tablet",
-    departAnim: { id: 9597 },
-    departSpotAnim: { id: 1680 },
-    departSound: { id: 965 },
-    midTick: 2,
-    midAnim: { id: 9598 },
-    transferTick: 4,
-    arriveAnim: { id: -1 },
-    unlockTick: 4,
+
+  tablet: function* (player, dest) {
+    player.playSound("teleport_tablet_break");
+    player.anim("teleport_tablet_break");
+    player.spotAnim("teleport_tablet_glow");
+    yield delay(2);
+    player.anim("teleport_tablet_crouch");
+    yield delay(2);
+    player.telejump(dest);
+    player.clearAnim();
   },
-  standard: {
-    name: "standard",
-    departAnim: { id: 8939 },
-    departSpotAnim: { id: 1576 },
-    departSound: { id: 200 },
-    transferTick: 3,
-    arriveAnim: { id: 8941 },
-    arriveSpotAnim: { id: 1577 },
-    unlockTick: 5,
+
+  standard: function* (player, dest) {
+    player.playSound("teleport_standard");
+    player.anim("teleport_standard_depart");
+    player.spotAnim("teleport_standard_depart");
+    yield delay(3);
+    player.telejump(dest);
+    player.anim("teleport_standard_arrive");
+    player.spotAnim("teleport_standard_arrive");
+    yield delay(2);
   },
-  ancient: {
-    name: "ancient",
-    departAnim: { id: 9599 },
-    departSpotAnim: { id: 1681 },
-    transferTick: 4,
-    arriveAnim: { id: -1 },
-    unlockTick: 5,
+
+  ancient: function* (player, dest) {
+    player.anim("teleport_ancient_depart");
+    player.spotAnim("teleport_ancient_depart");
+    yield delay(4);
+    player.telejump(dest);
+    player.clearAnim();
+    yield delay(1);
   },
-  lunar: {
-    name: "lunar",
-    departAnim: { id: 9606 },
-    departSpotAnim: { id: 1685 },
-    transferTick: 5,
-    arriveAnim: { id: -1 },
-    unlockTick: 6,
+
+  lunar: function* (player, dest) {
+    player.anim("teleport_lunar_depart");
+    player.spotAnim("teleport_lunar_depart");
+    yield delay(5);
+    player.telejump(dest);
+    player.clearAnim();
+    yield delay(1);
   },
 };
 
 /** Named landmark coordinates available to {@code tele <landmark>}. */
-export const TELEPORT_LANDMARKS: ReadonlyMap<string, TeleportDestination> = new Map([
+export const TELEPORT_LANDMARKS: ReadonlyMap<string, Coord> = new Map([
   ["lumbridge", { x: 3222, z: 3218, plane: 0 }],
   ["lumby", { x: 3222, z: 3218, plane: 0 }],
   ["varrock", { x: 3212, z: 3424, plane: 0 }],
@@ -136,7 +119,7 @@ export const TELEPORT_LANDMARKS: ReadonlyMap<string, TeleportDestination> = new 
 ]);
 
 /** Resolves a case-insensitive teleport style name, or {@code undefined} if unrecognized. */
-export function resolveTeleportStyle(raw: string | undefined): TeleportStyle | undefined {
+export function resolveTeleportStyle(raw: string | undefined): TeleportStyleName | undefined {
   if (raw === undefined) {
     return undefined;
   }
@@ -148,121 +131,64 @@ export function resolveTeleportStyle(raw: string | undefined): TeleportStyle | u
     normalized === "ancient" ||
     normalized === "lunar"
   ) {
-    return TELEPORT_STYLES[normalized];
+    return normalized;
   }
   return undefined;
 }
 
 /** Resolves a case-insensitive landmark name to world coordinates, or {@code undefined} if unknown. */
-export function resolveTeleportLandmark(raw: string | undefined): TeleportDestination | undefined {
+export function resolveTeleportLandmark(raw: string | undefined): Coord | undefined {
   if (raw === undefined) {
     return undefined;
   }
   return TELEPORT_LANDMARKS.get(raw.trim().toLowerCase());
 }
 
-/** Result returned by {@link TeleportController.tick} on each 600ms game tick. */
-export interface TeleportTickOutcome {
-  /** True on the tick coordinates actually transferred to the destination. */
-  readonly transferred: boolean;
-}
-
-interface ActiveTeleport {
-  readonly destination: TeleportDestination;
-  readonly style: TeleportStyle;
-  elapsedTicks: number;
-}
-
-function clampDestination(dest: TeleportDestination): TeleportDestination {
-  return {
-    x: Math.max(0, Math.min(16_383, Math.trunc(dest.x))),
-    z: Math.max(0, Math.min(16_383, Math.trunc(dest.z))),
-    plane: Math.max(0, Math.min(3, Math.trunc(dest.plane))),
-  };
-}
-
-function applyAnim(player: Player, anim: AnimRequest | undefined): void {
-  if (anim !== undefined) {
-    player.playAnim(anim.id, anim.delay ?? 0);
+/** Executes an instant or animated teleport on {@code player} using {@link Player.queue} and {@link World.events}. */
+export function performTeleport(
+  player: Player,
+  destination: Coord,
+  styleName: TeleportStyleName = "instant",
+  options: PerformTeleportOptions = {},
+): boolean {
+  if (options.force !== true && player.queue.hasPriority("strong")) {
+    return false;
   }
-}
-
-function applySpotAnim(player: Player, spot: SpotAnimRequest | undefined): void {
-  if (spot !== undefined) {
-    player.playSpotAnim(
-      spot.id,
-      spot.height ?? 0,
-      spot.delay ?? 0,
-      spot.rotation ?? 0,
-      spot.slot ?? 1,
-    );
-  }
-}
-
-/** Deterministic per-session state machine driving instant and animated multi-tick teleports. */
-export class TeleportController {
-  #active: ActiveTeleport | undefined;
-
-  /** Returns true while an animated teleport is in flight and player movement must remain locked. */
-  get isLocked(): boolean {
-    return this.#active !== undefined;
+  if (player.queue.contains("teleport")) {
+    return false;
   }
 
-  /** Initiates a teleport; returns false if another animated teleport is already active. */
-  start(
-    destination: TeleportDestination,
-    style: TeleportStyle,
-    player: Player,
-    emitSound: (sound: SynthSoundRequest) => void,
-  ): boolean {
-    if (this.#active !== undefined) {
-      return false;
-    }
-    const clamped = clampDestination(destination);
-    if (style.departSound !== undefined) {
-      emitSound(style.departSound);
-    }
-    if (style.transferTick === 0) {
-      player.teleportTo(clamped.x, clamped.z, clamped.plane);
-      applyAnim(player, style.arriveAnim);
-      applySpotAnim(player, style.arriveSpotAnim);
-      if (style.unlockTick > 0) {
-        this.#active = { destination: clamped, style, elapsedTicks: -1 };
-      }
-      return true;
-    }
+  const world = player.world;
+  const allowed =
+    options.force === true ||
+    world === undefined ||
+    world.events.allowTeleport({ player, world, style: styleName, destination });
+  if (!allowed) {
+    return false;
+  }
+  if (options.onConsumeCost !== undefined && !options.onConsumeCost()) {
+    return false;
+  }
 
-    applyAnim(player, style.departAnim);
-    applySpotAnim(player, style.departSpotAnim);
-    this.#active = { destination: clamped, style, elapsedTicks: -1 };
+  if (styleName === "instant") {
+    player.closeInterfaces();
+    player.telejump(destination);
+    if (world !== undefined) {
+      world.events.emitTeleportLanded({ player, world, style: styleName, destination });
+    }
     return true;
   }
 
-  /** Advances an active teleport by one 600ms game tick, applying mid-stage, transfer, and unlock events. */
-  tick(player: Player): TeleportTickOutcome {
-    const active = this.#active;
-    if (active === undefined) {
-      return { transferred: false };
+  const present = TELEPORT_PRESENTATIONS[styleName];
+  return player.queue.strong("teleport", function* () {
+    player.closeInterfaces();
+    player.stopMovement();
+    const action = present(player, destination);
+    if (action !== undefined) {
+      yield* action;
     }
-    active.elapsedTicks += 1;
-    const { elapsedTicks, style, destination } = active;
-
-    if (style.midTick !== undefined && elapsedTicks === style.midTick) {
-      applyAnim(player, style.midAnim);
+    if (world !== undefined) {
+      world.events.emitTeleportLanded({ player, world, style: styleName, destination });
     }
-
-    let transferred = false;
-    if (style.transferTick > 0 && elapsedTicks === style.transferTick) {
-      player.teleportTo(destination.x, destination.z, destination.plane);
-      applyAnim(player, style.arriveAnim);
-      applySpotAnim(player, style.arriveSpotAnim);
-      transferred = true;
-    }
-
-    if (elapsedTicks >= style.unlockTick) {
-      this.#active = undefined;
-    }
-
-    return { transferred };
-  }
+  });
 }

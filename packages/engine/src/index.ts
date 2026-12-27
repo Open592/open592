@@ -1,3 +1,11 @@
+export { ActionQueue, delay, waitUntil } from "./actionQueue.ts";
+export type {
+  ActionQueueHost,
+  ActionYield,
+  PlayerAction,
+  PlayerActionFactory,
+  QueuePriority,
+} from "./actionQueue.ts";
 export { CLIP_FLAGS, createFreshClipGrid, wallEdgesFor } from "./clipFlags.ts";
 export type { WallEdge } from "./clipFlags.ts";
 export { ClipMap } from "./collisionMap.ts";
@@ -7,6 +15,25 @@ export type {
   ClipPlacedLoc,
   ClipTerrainSquare,
 } from "./collisionMap.ts";
+export { CommandRegistry } from "./commandRegistry.ts";
+export type {
+  CommandCategory,
+  CommandEvent,
+  CommandHandler,
+  CommandSpec,
+  CommandTriggerValidator,
+  RegisteredCommand,
+} from "./commandRegistry.ts";
+export { ContentEventBus } from "./contentApi.ts";
+export type {
+  ButtonEvent,
+  ContentModule,
+  ContentRegistrar,
+  ItemOpEvent,
+  LocOpEvent,
+  NpcOpEvent,
+  TeleportHookEvent,
+} from "./contentApi.ts";
 export {
   MAX_WORLD_COORD,
   MAX_WORLD_PLANE,
@@ -34,6 +61,7 @@ export {
 export type { PendingAnim, PendingSpotAnim, PlayerAppearance } from "./playerAppearance.ts";
 export { createEffectPlayerMessenger } from "./playerEvents.ts";
 export type { ConsoleOutput, PlayerEffect, PlayerMessenger } from "./playerEvents.ts";
+export { PlayerInterfaces } from "./playerInterfaces.ts";
 export { PlayerState, resolveSkillId } from "./playerState.ts";
 export type { InitialPlayerState, SkillMutationResult } from "./playerState.ts";
 export { SymbolRegistry } from "./symbols.ts";

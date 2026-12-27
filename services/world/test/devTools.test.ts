@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CommandRegistry, World } from "@open592/engine";
 import { Logger, MemorySink } from "@open592/logging";
 import {
   CLIENT_OPCODES,
@@ -7,14 +8,13 @@ import {
   MESSAGE_KIND,
   PacketBuffer,
   SERVER_OPCODES,
-  SERVER_PACKET_SIZES,
   STAFF_RIGHTS,
 } from "@open592/protocol";
 
 import {
   CLIENT_PREFIX_TRAPS,
-  DevCommandRegistry,
-  createDefaultDevCommandRegistry,
+  assertNoClientPrefixTrap,
+  createDevToolsModule,
   findClientPrefixTrap,
   parseCommandInput,
   parseTeleportTarget,
@@ -22,11 +22,8 @@ import {
 import { GameSession } from "../src/world/gameSession.ts";
 import { createDefaultProfile } from "../src/world/playerProfile.ts";
 import { WorldState } from "../src/world/worldState.ts";
-
-interface DecodedPacket {
-  readonly opcode: number;
-  readonly body: Uint8Array;
-}
+import { decodeServerFrames } from "./helpers/serverFrameDecoder.ts";
+import type { CapturedServerPacket } from "./helpers/serverFrameDecoder.ts";
 
 function createTestLogger(): Logger {
   return new Logger("devtools-test", "test", "fatal", {}, [new MemorySink()]);
@@ -52,8 +49,9 @@ function buildClientCheatFrame(
 function createCommandHarness(rights: number): {
   readonly world: WorldState;
   readonly session: GameSession;
-  readonly sendCheat: (command: string, fromShortcut?: boolean) => DecodedPacket[];
-  readonly consoleLines: (packets: readonly DecodedPacket[]) => string[];
+  readonly sendCheat: (command: string, fromShortcut?: boolean) => CapturedServerPacket[];
+  readonly tickWorld: () => CapturedServerPacket[];
+  readonly consoleLines: (packets: readonly CapturedServerPacket[]) => string[];
 } {
   const seed = [5, 6, 7, 8] as const;
   const world = new WorldState({ xteaKeys: new Map() });
@@ -78,46 +76,23 @@ function createCommandHarness(rights: number): {
   world.registerSession(session);
   session.sendLoginBurst();
 
-  const decodeAll = (chunks: Uint8Array[]): DecodedPacket[] => {
-    const merged = new Uint8Array(chunks.reduce((acc, c) => acc + c.length, 0));
-    let off = 0;
-    for (const c of chunks) {
-      merged.set(c, off);
-      off += c.length;
-    }
-    const packets: DecodedPacket[] = [];
-    let pos = 0;
-    while (pos < merged.length) {
-      let opcode = clientDecodeCipher.decodeOpcodeByte(merged[pos++] ?? 0);
-      if (opcode >= 128) {
-        opcode = ((opcode - 128) << 8) + clientDecodeCipher.decodeOpcodeByte(merged[pos++] ?? 0);
-      }
-      const declared = SERVER_PACKET_SIZES.get(opcode) ?? 0;
-      let size = declared;
-      if (declared === -1) {
-        size = merged[pos++] ?? 0;
-      } else if (declared === -2) {
-        size = ((merged[pos++] ?? 0) << 8) | (merged[pos++] ?? 0);
-      }
-      packets.push({ opcode, body: merged.slice(pos, pos + size) });
-      pos += size;
-    }
-    return packets;
-  };
-
   const first = rawChunks.shift();
   const loginBurst = first === undefined ? [] : [first.slice(10), ...rawChunks];
   rawChunks.length = 0;
-  decodeAll(loginBurst);
+  decodeServerFrames(clientDecodeCipher, loginBurst);
 
   return {
     world,
     session,
-    sendCheat: (command: string, fromShortcut = false): DecodedPacket[] => {
+    sendCheat: (command: string, fromShortcut = false): CapturedServerPacket[] => {
       session.handleData(buildClientCheatFrame(clientEncodeCipher, command, fromShortcut));
-      return decodeAll(rawChunks.splice(0));
+      return decodeServerFrames(clientDecodeCipher, rawChunks.splice(0));
     },
-    consoleLines: (packets: readonly DecodedPacket[]): string[] => {
+    tickWorld: (): CapturedServerPacket[] => {
+      world.tick();
+      return decodeServerFrames(clientDecodeCipher, rawChunks.splice(0));
+    },
+    consoleLines: (packets: readonly CapturedServerPacket[]): string[] => {
       const lines: string[] = [];
       for (const pkt of packets) {
         if (pkt.opcode !== SERVER_OPCODES.MESSAGE) {
@@ -140,7 +115,7 @@ function createCommandHarness(rights: number): {
   };
 }
 
-describe("DevCommandRegistry and built-in server commands", () => {
+describe("CommandRegistry and built-in dev-tools ContentModule", () => {
   it("tokenizes command strings, detects all 16 client startsWith prefix traps, and parses tele targets", () => {
     expect(parseCommandInput("  Tele  Varrock   tablet ")).toEqual({
       command: "tele",
@@ -185,18 +160,20 @@ describe("DevCommandRegistry and built-in server commands", () => {
   });
 
   it("rejects commands colliding with client startsWith prefix traps", () => {
-    const registry = new DevCommandRegistry();
+    const registry = new CommandRegistry().addTriggerValidator(assertNoClientPrefixTrap);
     expect(() =>
-      registry.register({
-        name: "pcoords",
-        category: "diagnostics",
-        minRights: STAFF_RIGHTS.JAGEX_MOD,
-        usage: "pcoords",
-        summary: "Collides with client pc prefix",
-        execute: () => {},
-      }),
+      registry.register(
+        {
+          name: "pcoords",
+          category: "diagnostics",
+          minRights: STAFF_RIGHTS.JAGEX_MOD,
+          usage: "pcoords",
+          summary: "Collides with client pc prefix",
+        },
+        () => {},
+      ),
     ).toThrow(/startsWith\("pc"\)/u);
-    expect(() => createDefaultDevCommandRegistry()).not.toThrow();
+    expect(() => new World().registerModule(createDevToolsModule())).not.toThrow();
   });
 
   it("enforces single-path RBAC denying non-JMod players across all privileged commands", () => {
@@ -224,8 +201,10 @@ describe("DevCommandRegistry and built-in server commands", () => {
     expect(sendCheat("fps 30")).toHaveLength(0);
   });
 
-  it("handles 5-part shortcut teleports, landmarks, animated tele styles, and plane stepping", () => {
-    const { session, sendCheat, consoleLines } = createCommandHarness(STAFF_RIGHTS.JAGEX_MOD);
+  it("handles 5-part shortcut teleports, landmarks, animated tele styles, plane stepping, and symbolic audio/visuals", () => {
+    const { session, sendCheat, tickWorld, consoleLines } = createCommandHarness(
+      STAFF_RIGHTS.JAGEX_MOD,
+    );
 
     const shortcutPackets = sendCheat("tele 1,50,53,12,32", true);
     expect(consoleLines(shortcutPackets)).toHaveLength(0);
@@ -242,9 +221,15 @@ describe("DevCommandRegistry and built-in server commands", () => {
     sendCheat("down");
     expect(session.plane).toBe(1);
 
-    const tabPackets = sendCheat("tele varrock tablet");
-    expect(tabPackets.some((p) => p.opcode === SERVER_OPCODES.SYNTH_SOUND)).toBe(true);
+    const animLines = consoleLines(sendCheat("anim teleport_standard_depart"));
+    expect(animLines[0]).toContain("8939");
+    const soundPackets = sendCheat("sound teleport_tablet_break");
+    expect(soundPackets.some((p) => p.opcode === SERVER_OPCODES.SYNTH_SOUND)).toBe(true);
+
+    sendCheat("tele varrock tablet");
     expect(session.isTeleporting).toBe(true);
+    const tick0Packets = tickWorld();
+    expect(tick0Packets.some((p) => p.opcode === SERVER_OPCODES.SYNTH_SOUND)).toBe(true);
   });
 
   it("mutates skills, varps, varbits, run energy, CS2 scripts, and DEBUG_SERVER_TRIGGERS", () => {
